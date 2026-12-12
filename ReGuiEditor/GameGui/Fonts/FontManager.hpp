@@ -29,8 +29,8 @@ namespace gamegui {
 
 		static constexpr const char* FONT_CHARSET_RULES_PATH = "$GAME_DATA/Gui/Fonts/ManualFontDataInput.xml";
 
-		static constexpr float REFERENCE_RESOLUTION_WIDTH = 720.0f;
-		static constexpr float SCALE_EXPONENT = 0.75f;
+		static constexpr float REFERENCE_RESOLUTION_WIDTH = 1280.0f;
+		static constexpr float SCALE_EXPONENT = 1.0f;
 
 		MyGuiRenderManager& renderManager_;
 		ResolutionManager& resolutionManager_;

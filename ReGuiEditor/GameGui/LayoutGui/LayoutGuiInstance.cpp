@@ -62,6 +62,7 @@ bool gamegui::LayoutGuiInstance::load(const std::string& path) {
 	// A layout's own roots would have no layer and MyGUI would complain; they go below a holder that gets the layer.
 	this->holder_ = MyGUI::Gui::getInstance().createWidgetT("Widget", "PanelEmpty", MyGUI::IntCoord(0, 0, view.width, view.height), MyGUI::Align::Stretch, "", this->prefix_ + "Holder");
 	this->holder_->setNeedMouseFocus(false);
+	this->holder_->setInheritsPick(true); // The clicks that miss the layout go through to what is behind
 	this->holder_->setNeedKeyFocus(false);
 
 	MyGUI::VectorWidgetPtr widgets;

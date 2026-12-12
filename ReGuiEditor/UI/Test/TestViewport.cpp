@@ -179,6 +179,9 @@ void ui::TestViewport::wheelEvent(QWheelEvent* event) {
 void ui::TestViewport::keyPressEvent(QKeyEvent* event) {
 	this->gameGui_.injectModifiers((event->modifiers() & Qt::ShiftModifier) != 0, (event->modifiers() & Qt::ControlModifier) != 0);
 
+	if (event->key() == Qt::Key_Shift || event->key() == Qt::Key_Control)
+		return;
+
 	uint32_t character = 0;
 	const QString text = event->text();
 	if (!text.isEmpty()) {

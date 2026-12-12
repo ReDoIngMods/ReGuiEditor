@@ -18,6 +18,7 @@
 #include <MyGui/MyGUI_Delegate.h>
 #include <MyGui/MyGUI_Gui.h>
 #include <MyGui/MyGUI_RenderManager.h>
+#include <MyGui/MyGUI_ResourceManager.h>
 #include <MyGui/MyGUI_SkinManager.h>
 #include <MyGui/MyGUI_TextBox.h>
 #include <MyGui/MyGUI_Types.h>
@@ -57,7 +58,29 @@ int gamegui::JsonGuiInstance::toPixels(float units) const {
 	return static_cast<int>(units * static_cast<float>(this->context_.canvasHeight) / VIEW_HEIGHT);
 }
 
-[[nodiscard]] static MyGUI::Widget* createWidget(MyGUI::Widget* parent, const std::string& layer, const std::string& type, const std::string& skin, const MyGUI::IntCoord& coord, const std::string& name) {
+int gamegui::JsonGuiInstance::toViewUnits(int pixels) const {
+	const uint32_t height = this->context_.canvasHeight;
+	return height == 0 ? 0 : static_cast<int>(static_cast<float>(pixels) * VIEW_HEIGHT / static_cast<float>(height));
+}
+
+void gamegui::JsonGuiInstance::emitEvent(GuiEvent event) {
+	if (!this->eventSink_ || event.handler.empty())
+		return;
+
+	this->context_.events.push(this->eventSink_, std::move(event));
+}
+
+MyGUI::Widget* gamegui::JsonGuiInstance::createWidget(MyGUI::Widget* parent, const std::string& layer, const std::string& type, const std::string& skin, const MyGUI::IntCoord& coord, const std::string& name) const {
+	if (!MyGUI::WidgetManager::getInstance().isFactoryExist(type)) {
+		LOG_ERROR(CATEGORY_GUI, "JsonGui: Error parsing widget, Widget has invalid Type. : '{}' ({})", name, type);
+		return nullptr;
+	}
+
+	if (!skin.empty() && !MyGUI::SkinManager::getInstance().isExist(skin) && !MyGUI::ResourceManager::getInstance().isExist(skin)) {
+		LOG_ERROR(CATEGORY_GUI, "JsonGui: Error parsing widget, Widget has invalid Skin. : '{}' ({})", name, skin);
+		return nullptr;
+	}
+
 	try {
 		if (parent)
 			return parent->createWidgetT(type, skin, coord, MyGUI::Align::Default, name);
@@ -69,11 +92,146 @@ int gamegui::JsonGuiInstance::toPixels(float units) const {
 	}
 }
 
-static void applyAlignment(MyGUI::Widget* widget, const base::JSONValue& node) {
-	const base::JSONValue& horizontalAlign = gamegui::JsonGui::getValue(node, "HorizontalAlign");
-	const base::JSONValue& verticalAlign = gamegui::JsonGui::getValue(node, "VerticalAlign");
-	if (!horizontalAlign.isType(base::JSONType::String) && !verticalAlign.isType(base::JSONType::String))
-		return;
+const base::JSONValue* gamegui::JsonGuiInstance::expandSubLayout(const base::JSONValue& node) {
+	const std::string path = gamegui::JsonGui::getString(node, "SubLayoutPath");
+	if (path.empty()) {
+		LOG_ERROR(CATEGORY_GUI, "JsonGui: SubLayout '{}' has no 'SubLayoutPath'.", gamegui::JsonGui::getString(node, "Name"));
+		return nullptr;
+	}
+
+	base::JSONValue loaded;
+	if (!this->context_.fileSystem.readJsonFile(path, loaded) || !loaded.isType(base::JSONType::Object)) {
+		LOG_ERROR(CATEGORY_GUI, "JsonGui: failed to read or parse SubLayout '{}'.", path);
+		return nullptr;
+	}
+
+	// The root of the file takes the place of the node, at the node's position.
+	base::JSONObject replacement = loaded.as<base::JSONObject>();
+	for (const char* key : { "x", "y" }) {
+		const base::JSONValue& value = gamegui::JsonGui::getValue(node, key);
+		replacement[key] = value.isType(base::JSONType::None) ? base::JSONValue(0) : value;
+	}
+
+	this->expansions_.emplace_back(std::move(replacement));
+	return &this->expansions_.back();
+}
+
+const base::JSONValue* gamegui::JsonGuiInstance::expandHotbar(const base::JSONValue& node) {
+	const base::JSONValue& hotbar = gamegui::JsonGui::getValue(node, "Hotbar");
+	// A Lua table without keys comes out as an empty array; it asks for the hotbar as well.
+	const bool isEmptyTable = hotbar.isType(base::JSONType::Array) && hotbar.as<base::JSONArray>().empty();
+	if (!hotbar.isType(base::JSONType::Object) && !isEmptyTable)
+		return &node;
+
+	const int slots = ContainerRegistry::HOTBAR_SIZE;
+	const double rootWidth = gamegui::JsonGui::getValue(node, "width").getOr(static_cast<double>(DEFAULT_SIZE));
+	const double rootHeight = gamegui::JsonGui::getValue(node, "height").getOr(static_cast<double>(DEFAULT_SIZE));
+	const int width = slots * HOTBAR_SLOT_SIZE;
+
+	base::JSONObject data;
+	data.insert("ContainerId", this->context_.containers.getHotbar().id);
+	data.insert("ContainerWidth", width);
+	data.insert("ContainerHeight", HOTBAR_SLOT_SIZE);
+	data.insert("ContainerOffsetX", 0);
+	data.insert("ContainerOffsetY", 0);
+	for (const char* key : { "DropContainerIds", "ItemEndDragCallback", "AutomaticTransactions" }) {
+		const base::JSONValue& value = gamegui::JsonGui::getValue(hotbar, key);
+		if (!value.isType(base::JSONType::None))
+			data.insert(key, value);
+	}
+
+	base::JSONObject itemSize;
+	itemSize.insert("width", HOTBAR_SLOT_SIZE);
+	itemSize.insert("height", HOTBAR_SLOT_SIZE);
+	data["ItemSize"] = base::JSONValue(std::move(itemSize));
+
+	base::JSONObject box;
+	box.insert("Type", "JsonContainerBox");
+	box.insert("Skin", "PanelEmpty");
+	box.insert("Name", "AutoHotbar");
+	box.insert("x", 0);
+	box.insert("y", 0);
+	box.insert("width", width);
+	box.insert("height", HOTBAR_SLOT_SIZE);
+	box.insert("NeedKey", false);
+	box.insert("NeedMouse", true);
+	box.insert("ContainerData", std::move(data));
+
+	base::JSONObject holder;
+	holder.insert("Type", "Widget");
+	holder.insert("Skin", "PanelEmpty");
+	holder.insert("Name", "HotbarContainerHolder");
+	holder.insert("x", (rootWidth - width) / 2.0);
+	holder.insert("y", rootHeight - HOTBAR_SLOT_SIZE - HOTBAR_MARGIN);
+	holder.insert("width", width);
+	holder.insert("height", HOTBAR_SLOT_SIZE);
+	holder.insert("NeedKey", false);
+	holder.insert("NeedMouse", true);
+	holder.insert("Childs", base::JSONArray{ base::JSONValue(std::move(box)) });
+
+	base::JSONObject replacement = node.as<base::JSONObject>();
+	base::JSONArray childs;
+	if (const base::JSONValue& existing = gamegui::JsonGui::getValue(node, "Childs"); existing.isType(base::JSONType::Array))
+		childs = existing.as<base::JSONArray>();
+
+	childs.emplace_back(std::move(holder));
+	replacement["Childs"] = base::JSONValue(std::move(childs));
+
+	this->expansions_.emplace_back(std::move(replacement));
+	return &this->expansions_.back();
+}
+
+const base::JSONValue* gamegui::JsonGuiInstance::resolveNode(const base::JSONValue& node, bool isRoot, int depth) {
+	const base::JSONValue* current = &node;
+
+	// A SubLayout may lead to another; the nesting limit ends a loop.
+	for (int step = depth; current->isType(base::JSONType::Object) && gamegui::JsonGui::getString(*current, "Type", "Widget") == "SubLayout"; ++step) {
+		if (step > MAX_DEPTH) {
+			LOG_ERROR(CATEGORY_GUI, "JsonGui: Max Depth in JsonLayout {} exceeded.", MAX_DEPTH);
+			return nullptr;
+		}
+
+		current = this->expandSubLayout(*current);
+		if (!current)
+			return nullptr;
+	}
+
+	if (isRoot && current->isType(base::JSONType::Object))
+		current = this->expandHotbar(*current);
+
+	return current;
+}
+
+size_t gamegui::JsonGuiInstance::computeHash(const base::JSONValue& node, const MyGUI::IntCoord& coord, bool isRoot) const {
+	const auto mix = [](size_t hash, std::string_view text) -> size_t {
+		for (const char character : text)
+			hash = (hash ^ static_cast<unsigned char>(character)) * 1099511628211ull;
+
+		return (hash ^ 0xFFull) * 1099511628211ull;
+	};
+
+	size_t total = 1469598103934665603ull;
+	total = mix(total, std::string_view(reinterpret_cast<const char*>(&coord), sizeof(coord)));
+	total = mix(total, std::string_view(reinterpret_cast<const char*>(&this->context_.canvasWidth), sizeof(uint32_t)));
+	total = mix(total, std::string_view(reinterpret_cast<const char*>(&this->context_.canvasHeight), sizeof(uint32_t)));
+	total = mix(total, isRoot ? "root" : "node");
+
+	// Each key counts alone, so that the order of the keys does not.
+	std::string propertyValue;
+	size_t entries = 0;
+	for (const auto& [key, value] : node.as<base::JSONObject>()) {
+		if (key == "Childs" || !gamegui::JsonGui::toPropertyValue(value, propertyValue))
+			continue;
+
+		entries += mix(mix(1469598103934665603ull, key), propertyValue);
+	}
+
+	return total ^ entries;
+}
+
+void gamegui::JsonGuiInstance::applyProperties(JsonDomNode& dom, const base::JSONValue& node) {
+	MyGUI::Widget* widget = dom.widget;
+	const base::JSONValue* wordWrap = nullptr;
 
 	const auto forward = [&](const std::string& key, const base::JSONValue& value) -> void {
 		std::string propertyValue;
