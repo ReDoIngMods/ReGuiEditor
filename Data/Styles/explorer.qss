@@ -1,0 +1,18 @@
+/* Explorer panel. */
+#ExplorerFilterBar { background: #1B1C1F; border-bottom: 1px solid #141517; }
+#ExplorerFilterBar QLineEdit { background: #2B2D31; color: #E3E5E8; border: 1px solid #141517; border-radius: 0px; padding: 0 8px; min-height: 24px; max-height: 24px; selection-background-color: $ACCENT_FILL; selection-color: white; }
+#ExplorerFilterBar QLineEdit:focus { border: 1px solid $ACCENT_FILL; }
+#ExplorerFilterBar QToolButton { background: transparent; color: #E3E5E8; border: 1px solid transparent; border-radius: 0px; font-weight: bold; min-width: 24px; max-width: 24px; min-height: 24px; max-height: 24px; padding: 0; }
+#ExplorerFilterBar QToolButton:hover { background: #34373D; }
+#ExplorerFilterBar QToolButton:pressed { background: $ACCENT_FILL; }
+#ExplorerFilterBar QToolButton:disabled { color: #8B8F96; }
+#ExplorerFilterBar QToolButton::menu-indicator { image: none; width: 0px; }
+#ExplorerTree { background: #25272B; color: #E3E5E8; border: none; outline: 0; }
+#ExplorerTree::item { min-height: 28px; border: 0; }
+#ExplorerTree::item:hover { background: #2B2D31; }
+#ExplorerTree::item:selected, #ExplorerTree::item:selected:hover { background: $ACCENT_FILL; }
+#ExplorerTree::branch { background: transparent; }
+#ExplorerTree::branch:hover { background: #2B2D31; }
+#ExplorerTree::branch:selected { background: $ACCENT_FILL; }
+#ExplorerTree::branch:has-children:closed { image: url("$RGE_DATA/Icons/tree-chevron.png"); }
+#ExplorerTree::branch:has-children:open { image: url("$RGE_DATA/Icons/combo-chevron.png"); }

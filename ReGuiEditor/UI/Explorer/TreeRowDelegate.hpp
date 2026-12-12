@@ -1,0 +1,34 @@
+#pragma once
+#include <UI/Widgets/Scale.hpp>
+#include <UI/Widgets/Spacing.hpp>
+
+#include <QtGui/QColor>
+#include <QtWidgets/QStyledItemDelegate>
+
+#include <array>
+
+namespace ui {
+	class IconCache;
+}
+
+namespace ui {
+	class TreeRowDelegate : public QStyledItemDelegate {
+		static constexpr int ROW_HEIGHT = CONTROL_HEIGHT + SPACE_1;
+		static constexpr int GLYPH_SIZE = 16;
+		static constexpr int GLYPH_GAP = SPACE_2;
+		static constexpr int LEFT_PADDING = SPACE_1;
+
+		static const QColor TEXT_COLOR;
+		static const std::array<QColor, 7> GLYPH_PALETTE;
+
+		IconCache& icons_;
+
+		[[nodiscard]] static QColor glyphColor(const QString& type);
+		[[nodiscard]] static const char* glyphIconName(const QString& type);
+	public:
+		TreeRowDelegate(IconCache& icons, QObject* parent) : QStyledItemDelegate(parent), icons_(icons) {}
+
+		void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
+		[[nodiscard]] QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
+	};
+}

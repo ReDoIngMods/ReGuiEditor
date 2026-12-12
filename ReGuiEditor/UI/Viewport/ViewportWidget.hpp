@@ -1,0 +1,157 @@
+#pragma once
+#include "SelectionGizmo.hpp"
+#include "ViewportCamera.hpp"
+#include "ViewportRenderer.hpp"
+
+#include <QtCore/QPointF>
+#include <QtCore/QSize>
+#include <QtCore/QString>
+#include <QtWidgets/QWidget>
+
+#include <Render/ResourceManager.hpp>
+
+#include <functional>
+
+class QTimer;
+
+namespace editor {
+	class Document;
+}
+
+namespace gamegui {
+	class GameGui;
+}
+
+namespace rend {
+	class Renderer;
+}
+
+namespace scripting {
+	class LuaRuntime;
+}
+
+namespace ui {
+	// A native child window that Direct3D presents into. Draws only on demand: when the document, the view or the window changes,
+	// or continuously while Live Preview is on.
+	class ViewportWidget : public QWidget {
+		Q_OBJECT
+
+		static constexpr float ZOOM_WHEEL_SENSITIVITY = 0.1f;
+		static constexpr float ZOOM_MENU_STEP = 1.1f;
+		static constexpr float GRID_BASE_SIZE = 45.0f;
+		static constexpr double CLICK_SLOP = 4.0; // The mouse travel in pixels up to which a press and a release are a click.
+		static constexpr int LIVE_PREVIEW_INTERVAL_MS = 16;
+
+		enum class Interaction {
+			None,
+			Pan,    // The left button is down and moves the view
+			Gizmo   // The left button is down and moves the selection gizmo
+		};
+
+		editor::Document& document_;
+		rend::Renderer& renderer_;
+		gamegui::GameGui& gameGui_;
+		scripting::LuaRuntime& lua_;
+
+		rend::SwapChainHandle swapChain_;
+		QSize swapChainSize_;
+
+		ViewportRenderer viewportRenderer_;
+		ViewportCamera camera_;
+		SelectionGizmo gizmo_;
+
+		QTimer* livePreviewTimer_ = nullptr;
+
+		bool guiDirty_ = true;
+		bool redrawPending_ = false;
+		bool firstFramePresented_ = false;
+
+		// The view is fitted to the canvas once it has its real size: when the editor opens and when a layout is opened.
+		bool needsFit_ = true;
+
+		bool showGrid_ = true;
+		bool snapToGrid_ = false;
+		bool matchResolution_ = false;
+
+		Interaction interaction_ = Interaction::None;
+		bool isPickCandidate_ = false;
+		QPointF pressPosition_;
+		QPointF lastPosition_;
+
+		int lastZoomPercent_ = -1;
+
+		[[nodiscard]] QSize getPhysicalSize() const;
+		[[nodiscard]] QSizeF getCanvasSize() const;
+		[[nodiscard]] float getSnapCellSize(Qt::KeyboardModifiers modifiers) const;
+
+		void ensureSwapChain();
+		void syncSwapChainSize();
+		void renderNow(bool vsync);
+
+		void cameraChanged();
+		void updateCursor(const QPointF& position);
+		void pickWidget(const QPointF& position);
+
+		// A left press: grabs the gizmo if it is under the mouse, else starts panning (and maybe a click).
+		void beginPress(const QPointF& position);
+
+		// Runs a canvas or resolution change on a worker thread, with a modal dialog if it takes a while. The renderer and the
+		// update loop stay away from the GUI meanwhile.
+		void runGameGuiTask(const QString& message, std::function<bool()> work, std::function<void(bool)> done);
+	public:
+		ViewportWidget(editor::Document& document, rend::Renderer& renderer, gamegui::GameGui& gameGui, scripting::LuaRuntime& lua, QWidget* parent);
+
+		// Posts one frame. `guiChanged` also redraws the game GUI itself, not only the canvas around it.
+		void requestRedraw(bool guiChanged);
+
+		void zoomIn();
+		void zoomOut();
+		void resetZoom();
+		void resetPan();
+		void fit();
+
+		void setShowGrid(bool enabled);
+		void setSnapToGrid(bool enabled);
+		void setLivePreview(bool enabled);
+
+		// Resizes the game GUI's canvas and fits it to the view.
+		void setCanvasSize(int width, int height);
+		// While on, a new canvas size also picks the MyGUI resolution that fits it. Turning it on applies to the current size.
+		void setMatchResolution(bool enabled);
+		// Picks the MyGUI resolution by hand. This turns Match Resolution off, since the user has taken over.
+		void setResolution(int width, int height);
+
+		[[nodiscard]] bool isShowingGrid() const { return this->showGrid_; }
+		[[nodiscard]] bool isSnappingToGrid() const { return this->snapToGrid_; }
+		[[nodiscard]] bool isLivePreview() const;
+		[[nodiscard]] bool isMatchingResolution() const { return this->matchResolution_; }
+
+		[[nodiscard]] QPaintEngine* paintEngine() const override { return nullptr; }
+
+	Q_SIGNALS:
+		// The first frame reached the screen.
+		void onFirstFramePresented();
+
+		// The zoom of the canvas, in percent.
+		void onZoomChanged(int percent);
+
+		// The game GUI's canvas now has this size.
+		void canvasSizeChanged(int width, int height);
+
+		// The MyGUI resolution (the skin and font set) is now this one.
+		void resolutionChanged(int width, int height);
+
+	protected:
+		void paintEvent(QPaintEvent* event) override;
+		void resizeEvent(QResizeEvent* event) override;
+		void showEvent(QShowEvent* event) override;
+		bool event(QEvent* event) override;
+
+		void wheelEvent(QWheelEvent* event) override;
+		void mousePressEvent(QMouseEvent* event) override;
+		void mouseDoubleClickEvent(QMouseEvent* event) override;
+		void mouseMoveEvent(QMouseEvent* event) override;
+		void mouseReleaseEvent(QMouseEvent* event) override;
+		void keyPressEvent(QKeyEvent* event) override;
+	};
+}

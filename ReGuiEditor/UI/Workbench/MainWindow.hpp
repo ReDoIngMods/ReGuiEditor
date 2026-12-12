@@ -1,0 +1,146 @@
+#pragma once
+#include "Menus.hpp"
+#include "Toasts.hpp"
+
+#include <UI/FilePicker/FileIcons.hpp>
+#include <UI/Settings/SettingsDialog.hpp>
+#include <UI/Widgets/IconCache.hpp>
+#include <UI/Widgets/ThumbnailLoader.hpp>
+
+#include <QtCore/qcoreevent.h>
+#include <QtCore/qnamespace.h>
+#include <QtCore/qobject.h>
+#include <QtCore/qpoint.h>
+#include <QtCore/qrect.h>
+#include <QtCore/qtimer.h>
+#include <QtCore/qtmetamacros.h>
+
+#include <QtWidgets/qmainwindow.h>
+
+#include <filesystem>
+
+class QLabel;
+class QMenuBar;
+
+namespace editor {
+	class CommandRegistry;
+	class ContentBrowser;
+	class Document;
+}
+
+namespace gamegui {
+	class GameGui;
+}
+
+namespace base {
+	class HotReloadManager;
+}
+
+namespace platform {
+	class Config;
+	class FileSystem;
+	class UgcCatalog;
+}
+
+namespace rend {
+	class Renderer;
+}
+
+namespace scripting {
+	class LuaRuntime;
+}
+
+namespace ui {
+	class ExplorerPanel;
+	class OutputPanel;
+	class TitleBar;
+	class PropertiesPanel;
+	class SettingsDialog;
+	class StyleSheets;
+	class ViewportPanel;
+
+	struct MainWindowDeps {
+		editor::Document& document;
+		editor::ContentBrowser& browser;
+		editor::CommandRegistry& commands;
+		platform::Config& config;
+		platform::FileSystem& fileSystem;
+		platform::UgcCatalog& ugc;
+		rend::Renderer& renderer;
+		gamegui::GameGui& gameGui;
+		scripting::LuaRuntime& lua;
+		base::HotReloadManager& hotReload;
+		StyleSheets& styleSheets;
+	};
+
+	class MainWindow : public QMainWindow {
+		Q_OBJECT
+
+		static constexpr const char* WINDOW_TITLE = "ReGui Layout Editor";
+		static constexpr const char* APPLICATION_ICON_PATH = "$RGE_DATA/Images/icon.ico";
+		// The docks start as a share of the window; the minimums are what a 1600 x 900 window gets.
+		static constexpr double SIDE_DOCK_WIDTH_SHARE = 0.16;
+		static constexpr double EXPLORER_HEIGHT_SHARE = 0.42;
+		static constexpr double PROPERTIES_HEIGHT_SHARE = 0.47;
+		static constexpr double OUTPUT_HEIGHT_SHARE = 0.19;
+		static constexpr int MIN_SIDE_DOCK_WIDTH = 256;
+		static constexpr int MIN_OUTPUT_HEIGHT = 168;
+		static constexpr int STATS_INTERVAL_MILLISECONDS = 500;
+		static constexpr double LAUNCH_SCREEN_FRACTION = 0.90; // of the side that limits the window
+
+		MainWindowDeps deps_;
+
+		IconCache icons_;
+		ThumbnailLoader thumbnails_;
+		FileIcons fileIcons_;
+		Menus menus_;
+		Toasts toasts_;
+
+		ViewportPanel* viewport_ = nullptr;
+		ExplorerPanel* explorer_ = nullptr;
+		PropertiesPanel* properties_ = nullptr;
+		OutputPanel* output_ = nullptr;
+		SettingsDialog* settings_ = nullptr;
+		bool appliedStartupSettings_ = false;
+		int appliedFontSize_ = 0;
+		TitleBar* titleBar_ = nullptr;
+
+		QLabel* zoomLabel_ = nullptr;
+		QLabel* canvasLabel_ = nullptr;
+		QLabel* memoryLabel_ = nullptr;
+		QTimer statsTimer_;
+
+		std::filesystem::path lastLayoutPath_;
+		std::filesystem::path lastLayoutContentPath_;
+		std::filesystem::path lastScriptPath_;
+		std::filesystem::path lastScriptContentPath_;
+
+		// The largest 16:9 window within LAUNCH_SCREEN_FRACTION of the usable screen, centred.
+		[[nodiscard]] static QRect launchGeometry();
+
+		void registerCommands();
+		void arrangeDocks();
+		void restoreLayout();
+		void saveLayout();
+		void buildMenus();
+		void applySettings();
+		void showSettings(SettingsPage page);
+		void buildStatusBar();
+
+		void updateTitle();
+		void updateMemoryLabel();
+		void openLayout();
+		void runScript();
+	public:
+		explicit MainWindow(const MainWindowDeps& deps);
+
+	protected:
+		void closeEvent(QCloseEvent* event) override;
+
+	public:
+
+	Q_SIGNALS:
+		// The first frame of the viewport reached the screen.
+		void onFirstFramePresented();
+	};
+}

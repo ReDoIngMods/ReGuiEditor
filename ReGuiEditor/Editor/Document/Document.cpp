@@ -1,0 +1,322 @@
+#include "Document.hpp"
+
+#include "LayoutCodec.hpp"
+#include "LayoutTypes.hpp"
+
+#include <Base/Log/LogCategory.hpp>
+#include <Base/Log/Logger.hpp>
+
+#include <Scripting/LuaClassInstance.hpp>
+#include <Scripting/LuaRuntime.hpp>
+
+#include <Base/Uuid/Uuid.hpp>
+
+#include <LuaJIT/lua.h>
+
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+scripting::LuaClassInstance* editor::Document::getLoader() const {
+	scripting::LuaClassInstance* loader = this->lua_.getLoader();
+	if (!loader || !loader->exists())
+		return nullptr;
+	
+	return loader;
+}
+
+void editor::Document::poll(float deltaTime) {
+	if (this->retryTimer_ > 0.0f) {
+		this->retryTimer_ -= deltaTime;
+		return;
+	}
+
+	this->pollTimer_ += deltaTime;
+	if (this->pollTimer_ < POLL_INTERVAL_SECONDS)
+		return;
+
+	this->pollTimer_ = 0.0f;
+	if (!this->refreshAll())
+		this->retryTimer_ = FAILED_REFRESH_RETRY_SECONDS;
+}
+
+void editor::Document::refreshNow() {
+	(void)this->refreshAll();
+}
+
+bool editor::Document::refreshAll() {
+	const bool treeSucceeded = this->refreshTree();
+	const bool selectionSucceeded = this->selection_.refresh();
+	const bool historySucceeded = this->refreshHistory();
+
+	return treeSucceeded && selectionSucceeded && historySucceeded;
+}
+
+bool editor::Document::refreshTree() {
+	scripting::LuaClassInstance* loader = this->getLoader();
+	if (!loader) {
+		LOG_ERROR(CATEGORY_LAYOUT, "No Lua Loader class is loaded.");
+		return false;
+	}
+
+	std::optional<editor::LayoutTreeNode> layoutTree;
+	if (loader) {
+		bool isValid = true;
+
+		const bool success = loader->call("getLayoutTree", [&](lua_State* L, int index) -> void {
+			if (lua_istable(L, index)) {
+				editor::LayoutTreeNode root;
+				isValid = editor::LayoutCodec::readTreeNode(L, index, root);
+				layoutTree = std::move(root);
+			} else {
+				isValid = lua_isnil(L, index);
+			}
+		});
+
+		if (!success)
+			return false;
+
+		if (!isValid) {
+			LOG_ERROR(CATEGORY_LAYOUT, "The Lua 'getLayoutTree' method returned an invalid tree: it must be nil, or a table where every node has a Uuid 'uniqueId'.");
+			return false;
+		}
+	}
+
+	if (layoutTree == this->layoutTree_)
+		return true;
+
+	this->layoutTree_ = std::move(layoutTree);
+	this->widgetInfoCache_.clear();
+
+	if (this->selection_.getId() && !this->selection_.getNode())
+		this->selection_.set(std::nullopt);
+
+	this->onTreeChanged.emit();
+	return true;
+}
+
+std::shared_ptr<const editor::PropertySchema> editor::Document::getWidgetInfo(const std::string& type) {
+	const auto cached = this->widgetInfoCache_.find(type);
+	if (cached != this->widgetInfoCache_.end())
+		return cached->second;
+
+	scripting::LuaClassInstance* loader = this->getLoader();
+	if (!loader)
+		return nullptr;
+
+	PropertySchema schema;
+	bool hasInfo = false;
+
+	const bool success = loader->call("getWidgetInfo", [&](lua_State* L, int index) -> void {
+		hasInfo = lua_istable(L, index);
+
+		if (hasInfo)
+			schema = LayoutCodec::readWidgetInfo(L, index);
+	}, type);
+
+	if (!success)
+		return nullptr;
+
+	if (!hasInfo) {
+		LOG_ERROR(CATEGORY_LAYOUT, "The Lua 'getWidgetInfo' method returned no info for the type '{}'.", type);
+		return nullptr;
+	}
+
+	return this->widgetInfoCache_.emplace(type, std::make_shared<const PropertySchema>(std::move(schema))).first->second;
+}
+
+bool editor::Document::refreshHistory() {
+	scripting::LuaClassInstance* loader = this->getLoader();
+	if (!loader) {
+		LOG_ERROR(CATEGORY_LAYOUT, "No Lua Loader class is loaded.");
+		return false;
+	}
+
+	bool canUndo = false;
+	bool canRedo = false;
+	bool canPaste = false;
+
+	if (loader) {
+		const bool success = loader->call("getHistoryState", [&](lua_State* L, int index) -> void {
+			canUndo = editor::LayoutCodec::readBoolean(L, index, "canUndo");
+			canRedo = editor::LayoutCodec::readBoolean(L, index, "canRedo");
+			canPaste = editor::LayoutCodec::readBoolean(L, index, "canPaste");
+		});
+
+		if (!success)
+			return false;
+	}
+
+	if (canUndo == this->canUndo_ && canRedo == this->canRedo_ && canPaste == this->canPaste_)
+		return true;
+
+	this->canUndo_ = canUndo;
+	this->canRedo_ = canRedo;
+	this->canPaste_ = canPaste;
+
+	this->onHistoryChanged.emit();
+	return true;
+}
+
+bool editor::Document::loadLayout(const std::filesystem::path& layoutPath) {
+	scripting::LuaClassInstance* loader = this->getLoader();
+	if (!loader) {
+		LOG_ERROR(CATEGORY_LAYOUT, "No Lua Loader class is loaded.");
+		return false;
+	}
+
+	if (!loader->callBoolean("loadLayout", layoutPath.string()))
+		return false;
+
+	this->layoutPath_ = layoutPath;
+	this->retryTimer_ = 0.0f;
+
+	this->refreshNow();
+	this->onLoaded.emit();
+	return true;
+}
+
+const editor::LayoutTreeNode* editor::Document::findLayoutNode(const editor::LayoutTreeNode& node, const base::Uuid& uniqueId) {
+	if (node.uniqueId == uniqueId)
+		return &node;
+
+	for (const editor::LayoutTreeNode& child : node.children) {
+		if (const editor::LayoutTreeNode* found = editor::Document::findLayoutNode(child, uniqueId))
+			return found;
+	}
+
+	return nullptr;
+}
+
+std::optional<base::Uuid> editor::Document::getWidgetUnderMouse(float x, float y) {
+	scripting::LuaClassInstance* loader = this->getLoader();
+	if (!loader)
+		return std::nullopt;
+
+	return loader->callUuid("getWidgetUnderMouse", x, y);
+}
+
+bool editor::Document::selectNewWidget(const std::optional<base::Uuid>& uniqueId) {
+	if (!uniqueId)
+		return false;
+
+	// The tree must know the widget before it can be selected; the selection reads it right away.
+	(void)this->refreshTree();
+	this->selection_.set(uniqueId);
+	(void)this->refreshHistory();
+	return true;
+}
+
+std::vector<editor::WidgetTypeInfo> editor::Document::getCreatableWidgetTypes() {
+	std::vector<editor::WidgetTypeInfo> widgetTypes;
+
+	scripting::LuaClassInstance* loader = this->getLoader();
+	if (!loader)
+		return widgetTypes;
+
+	(void)loader->call("getWidgetTypes", [&](lua_State* L, int index) -> void {
+		widgetTypes = editor::LayoutCodec::readWidgetTypes(L, index);
+	});
+
+	return widgetTypes;
+}
+
+bool editor::Document::createWidget(const base::Uuid& parentId, const std::string& widgetType) {
+	scripting::LuaClassInstance* loader = this->getLoader();
+	if (!loader) {
+		this->onOperationFailed.emit("No Lua Loader class is loaded.");
+		return false;
+	}
+
+	if (this->selectNewWidget(loader->callUuid("createWidget", parentId, widgetType)))
+		return true;
+
+	this->onOperationFailed.emit("Failed to create the widget.");
+	return false;
+}
+
+bool editor::Document::deleteWidget(const base::Uuid& uniqueId) {
+	scripting::LuaClassInstance* loader = this->getLoader();
+	if (!loader) {
+		this->onOperationFailed.emit("No Lua Loader class is loaded.");
+		return false;
+	}
+
+	if (!loader->callBoolean("deleteWidget", uniqueId)) {
+		this->onOperationFailed.emit("Failed to delete the widget.");
+		return false;
+	}
+
+	this->refreshNow();
+	return true;
+}
+
+bool editor::Document::moveWidget(const base::Uuid& uniqueId, const base::Uuid& parentId, int index) {
+	scripting::LuaClassInstance* loader = this->getLoader();
+	if (!loader) {
+		this->onOperationFailed.emit("No Lua Loader class is loaded.");
+		return false;
+	}
+
+	if (!loader->callBoolean("moveWidget", uniqueId, parentId, static_cast<double>(index))) {
+		this->onOperationFailed.emit("Failed to move the widget.");
+		return false;
+	}
+
+	this->refreshNow();
+	return true;
+}
+
+bool editor::Document::applyHistoryChange(const char* method) {
+	scripting::LuaClassInstance* loader = this->getLoader();
+	if (!loader) {
+		this->onOperationFailed.emit("No Lua Loader class is loaded.");
+		return false;
+	}
+
+	if (!loader->callBoolean(method))
+		return false;
+
+	this->refreshNow();
+	return true;
+}
+
+bool editor::Document::undo() {
+	return this->applyHistoryChange("undo");
+}
+
+bool editor::Document::redo() {
+	return this->applyHistoryChange("redo");
+}
+
+bool editor::Document::copy(const base::Uuid& uniqueId) {
+	scripting::LuaClassInstance* loader = this->getLoader();
+	if (!loader)
+		return false;
+
+	const bool success = loader->callBoolean("copyWidget", uniqueId);
+
+	(void)this->refreshHistory();
+	return success;
+}
+
+bool editor::Document::cut(const base::Uuid& uniqueId) {
+	return this->copy(uniqueId) && this->deleteWidget(uniqueId);
+}
+
+bool editor::Document::paste(const base::Uuid& parentId) {
+	scripting::LuaClassInstance* loader = this->getLoader();
+	if (!loader) {
+		this->onOperationFailed.emit("No Lua Loader class is loaded.");
+		return false;
+	}
+
+	if (this->selectNewWidget(loader->callUuid("pasteWidget", parentId)))
+		return true;
+
+	this->onOperationFailed.emit("Failed to paste the widget.");
+	return false;
+}

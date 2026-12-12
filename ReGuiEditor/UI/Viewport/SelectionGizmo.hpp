@@ -1,0 +1,123 @@
+#pragma once
+#include "ViewportCamera.hpp"
+
+#include <Editor/Document/LayoutTypes.hpp>
+
+#include <QtCore/QPointF>
+#include <QtCore/QRectF>
+#include <QtCore/QSizeF>
+#include <QtCore/Qt>
+
+#include <array>
+#include <optional>
+
+namespace editor {
+	class Document;
+}
+
+namespace ui {
+	// How far the edges of a widget move, in layout units.
+	struct EdgeDeltas {
+		float left = 0.0f;
+		float top = 0.0f;
+		float right = 0.0f;
+		float bottom = 0.0f;
+	};
+
+	// The outline of the selected widget over the canvas, with handles that resize it, and its body that moves it.
+	// A drag only changes the widget when the mouse is released; until then the outline shows where it will end up.
+	// Mouse positions and rectangles are in logical view pixels.
+	class SelectionGizmo {
+		static constexpr float LAYOUT_VIEW_WIDTH = 1280.0f; // The layout units JsonGui scales to the render target: 1280 by 720.
+		static constexpr float LAYOUT_VIEW_HEIGHT = 720.0f;
+		static constexpr float MIN_WIDGET_SIZE = 1.0f;
+		static constexpr float HANDLE_HIT_RADIUS = 8.0f;
+
+		static constexpr int EDGE_LEFT = 1;
+		static constexpr int EDGE_RIGHT = 2;
+		static constexpr int EDGE_TOP = 4;
+		static constexpr int EDGE_BOTTOM = 8;
+		static constexpr int EDGE_ALL = EDGE_LEFT | EDGE_RIGHT | EDGE_TOP | EDGE_BOTTOM; // Dragging the body moves the widget.
+
+		struct SelectionHandle {
+			int edges;
+			float fractionX;
+			float fractionY;
+		};
+
+		// Corners first, so they win over the edge handles where those meet. Same order as in viewport_gizmo.hlsl.
+		static constexpr std::array<SelectionHandle, 8> SELECTION_HANDLES = { {
+			{ EDGE_LEFT | EDGE_TOP, 0.0f, 0.0f },
+			{ EDGE_RIGHT | EDGE_TOP, 1.0f, 0.0f },
+			{ EDGE_LEFT | EDGE_BOTTOM, 0.0f, 1.0f },
+			{ EDGE_RIGHT | EDGE_BOTTOM, 1.0f, 1.0f },
+			{ EDGE_TOP, 0.5f, 0.0f },
+			{ EDGE_BOTTOM, 0.5f, 1.0f },
+			{ EDGE_LEFT, 0.0f, 0.5f },
+			{ EDGE_RIGHT, 1.0f, 0.5f }
+		} };
+
+		struct Drag {
+			int edges = 0;
+			QPointF startMouse = { 0.0, 0.0 };
+			editor::WidgetBounds startBounds;
+			EdgeDeltas deltas;
+		};
+
+		editor::Document& document_;
+		std::optional<Drag> drag_;
+
+		// Layout units to render target pixels, which is how JsonGui scales a layout.
+		[[nodiscard]] static QSizeF getLayoutScale(const QSizeF& renderTargetSize);
+
+		// The document reports the rectangle in render target pixels; the gizmo works in layout units.
+		[[nodiscard]] static std::optional<editor::WidgetBounds> toLayoutUnits(const std::optional<editor::WidgetBounds>& pixels, const QSizeF& scale);
+
+		[[nodiscard]] static QPointF layoutToScreen(const ViewportCamera& camera, float x, float y, const QSizeF& scale);
+		[[nodiscard]] static QRectF toScreenRect(const ViewportCamera& camera, const editor::WidgetBounds& bounds, const QSizeF& scale);
+		[[nodiscard]] static QPointF getHandleCenter(const QRectF& rect, const SelectionHandle& handle);
+
+		// The edges under the mouse: a handle, else the body (all edges), else none.
+		[[nodiscard]] static int hitTest(const QRectF& rect, const QPointF& mouse);
+
+		[[nodiscard]] static Qt::CursorShape getCursorShape(int edges);
+
+		// The mouse travel moves the grabbed edges: all four when the body is dragged.
+		[[nodiscard]] static EdgeDeltas getEdgeDeltas(int edges, float mouseDeltaX, float mouseDeltaY);
+
+		// The position of an edge after it snapped to the nearest line of a grid whose cells are `cellSize` pixels.
+		[[nodiscard]] static float snapEdge(float edge, float scale, float cellSize);
+
+		// Puts the edges that move on the lines of the grid.
+		[[nodiscard]] static EdgeDeltas snapEdgeDeltas(int edges, const editor::WidgetBounds& start, EdgeDeltas deltas, float scaleX, float scaleY, float cellSize);
+
+		// A resize may not turn the widget inside out.
+		[[nodiscard]] static EdgeDeltas clampEdgeDeltas(const editor::WidgetBounds& start, EdgeDeltas deltas);
+
+		[[nodiscard]] static editor::WidgetBounds applyEdgeDeltas(editor::WidgetBounds bounds, const EdgeDeltas& deltas);
+
+		void updateDeltas(const ViewportCamera& camera, const QSizeF& renderTargetSize, float snapCellSize, const QPointF& mouse);
+	public:
+		explicit SelectionGizmo(editor::Document& document) : document_(document) {}
+
+		[[nodiscard]] bool isBusy() const { return this->drag_.has_value(); }
+
+		// Grabs a handle or the body under the mouse. False if there is nothing selected or under the mouse.
+		[[nodiscard]] bool press(const ViewportCamera& camera, const QSizeF& renderTargetSize, const QPointF& mouse);
+
+		// `snapCellSize` is the size in render target pixels of the grid cells that the dragged edges snap to, or 0 for no snapping.
+		void move(const ViewportCamera& camera, const QSizeF& renderTargetSize, float snapCellSize, const QPointF& mouse);
+
+		// Finishes the drag and applies it to the widget. Returns true if the body was pressed and released without moving: the user clicked what is under the mouse.
+		[[nodiscard]] bool release(const ViewportCamera& camera, const QSizeF& renderTargetSize, float snapCellSize, const QPointF& mouse);
+
+		// Drops the drag without changing the widget. False if there was none.
+		bool cancel();
+
+		// The cursor for what is under the mouse (or being dragged), if any.
+		[[nodiscard]] std::optional<Qt::CursorShape> getCursor(const ViewportCamera& camera, const QSizeF& renderTargetSize, const QPointF& mouse) const;
+
+		// The rectangle on screen, as it will be after a pending drag. Empty if nothing is selected.
+		[[nodiscard]] std::optional<QRectF> getScreenRect(const ViewportCamera& camera, const QSizeF& renderTargetSize) const;
+	};
+}

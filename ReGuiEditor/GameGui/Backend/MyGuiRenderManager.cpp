@@ -1,0 +1,319 @@
+#include "MyGuiRenderManager.hpp"
+
+#include "MyGuiTexture.hpp"
+#include "MyGuiVertexBuffer.hpp"
+
+#include <Base/Log/LogCategory.hpp>
+#include <Base/Log/Logger.hpp>
+
+#include <Render/Common/CullingMode.hpp>
+#include <Render/Common/Format.hpp>
+#include <Render/Common/PrimitiveTopology.hpp>
+#include <Render/Common/RefCounter.hpp>
+#include <Render/Common/SamplerAddressMode.hpp>
+#include <Render/Common/Viewport.hpp>
+
+#include <Render/ResourceManager.hpp>
+
+#include <Render/Resources/PipelineContext.hpp>
+#include <Render/Resources/RenderView.hpp>
+
+#include <Render/Resources/DepthStencilState.hpp>
+#include <Render/Resources/RasterizerState.hpp>
+
+#include <Render/Resources/Shaders/InputLayout.hpp>
+#include <Render/Resources/Shaders/PixelShader.hpp>
+#include <Render/Resources/Shaders/VertexShader.hpp>
+
+#include <MyGui/MyGUI_Gui.h>
+#include <MyGui/MyGUI_ITexture.h>
+#include <MyGui/MyGUI_IVertexBuffer.h>
+#include <MyGui/MyGUI_RenderFormat.h>
+#include <MyGui/MyGUI_Timer.h>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <utility>
+
+rend::RefCountPtr<rend::InputLayout> gamegui::MyGuiRenderManager::createGuiInputLayout(rend::ResourceManager& resourceManager, const rend::RefCountPtr<rend::VertexShader>& vertexShader, bool textured) {
+	rend::InputLayoutDesc desc;
+	desc.addElement("POSITION", 0, rend::Format::RGB32_FLOAT);
+	desc.addElement("COLOR", 0, rend::Format::RGBA8_UNORM);
+
+	if (textured)
+		desc.addElement("TEXCOORD", 0, rend::Format::RG32_FLOAT);
+
+	return resourceManager.createInputLayout(desc, vertexShader);
+}
+
+bool gamegui::MyGuiRenderManager::initialise() {
+	this->vertexFormat = MyGUI::VertexColourType::ColourABGR;
+
+	this->setViewSize(1920, 1080);
+
+	rend::ResourceManager& resourceManager = this->renderer_.getResourceManager();
+	this->samplerState_ = resourceManager.createLinearSamplerState(rend::SamplerAddressMode::Wrap);
+	if (!this->samplerState_) {
+		LOG_ERROR(CATEGORY_GUI, "MyGuiRenderManager::initialise: Failed to create sampler state.");
+		return false;
+	}
+	this->samplerState_->setDebugName("MyGUI::SamplerState");
+
+	this->blendState_ = resourceManager.createDefaultBlendState();
+	if (!this->blendState_) {
+		LOG_ERROR(CATEGORY_GUI, "MyGuiRenderManager::initialise: Failed to create default blend state.");
+		return false;
+	}
+	this->blendState_->setDebugName("MyGUI::BlendState");
+
+	rend::RasterizerDesc rasterizerDesc;
+	rasterizerDesc.cullMode = rend::CullingMode::None;
+	rasterizerDesc.depthClip = false;
+
+	this->rasterizerState_ = resourceManager.createRasterizerState(rasterizerDesc);
+	if (!this->rasterizerState_) {
+		LOG_ERROR(CATEGORY_GUI, "MyGuiRenderManager::initialise: Failed to create rasterizer state.");
+		return false;
+	}
+	this->rasterizerState_->setDebugName("MyGUI::RasterizerState");
+
+	rend::DepthStencilDesc depthStencilDesc;
+	depthStencilDesc.depthEnable = false;
+	depthStencilDesc.depthWriteMask = false;
+
+	this->depthStencilState_ = resourceManager.createDepthStencilState(depthStencilDesc);
+	if (!this->depthStencilState_) {
+		LOG_ERROR(CATEGORY_GUI, "MyGuiRenderManager::initialise: Failed to create depth stencil state.");
+		return false;
+	}
+	this->depthStencilState_->setDebugName("MyGUI::DepthStencilState");
+
+	this->pipelineContext_ = resourceManager.createPipelineContext();
+	if (!this->pipelineContext_) {
+		LOG_ERROR(CATEGORY_GUI, "MyGuiRenderManager::initialise: Failed to create pipeline context.");
+		return false;
+	}
+	this->pipelineContext_->setDebugName("MyGUI::PipelineContext");
+
+	this->shaderPlain.vertexShader = resourceManager.createShader<rend::VertexShader>("$RGE_DATA/Shaders/gui_mygui.hlsl", "vsMain");
+	this->shaderPlain.pixelShader = resourceManager.createShader<rend::PixelShader>("$RGE_DATA/Shaders/gui_mygui.hlsl", "psMain");
+	this->shaderPlain.inputLayout = createGuiInputLayout(resourceManager, this->shaderPlain.vertexShader, false);
+	if (!this->shaderPlain.isValid()) {
+		LOG_ERROR(CATEGORY_GUI, "MyGuiRenderManager::initialise: Failed to create shader for untextured geometry.");
+		return false;
+	}
+	this->shaderPlain.vertexShader->setDebugName("MyGUI::VertexShader (Plain)");
+	this->shaderPlain.pixelShader->setDebugName("MyGUI::PixelShader (Plain)");
+	this->shaderPlain.inputLayout->setDebugName("MyGUI::InputLayout (Plain)");
+
+	this->shaderTextured.vertexShader = resourceManager.createShader<rend::VertexShader>("$RGE_DATA/Shaders/gui_mygui.hlsl", "vsMain", { "TEXTURED" });
+	this->shaderTextured.pixelShader = resourceManager.createShader<rend::PixelShader>("$RGE_DATA/Shaders/gui_mygui.hlsl", "psMain", { "TEXTURED" });
+	this->shaderTextured.inputLayout = createGuiInputLayout(resourceManager, this->shaderTextured.vertexShader, true);
+	if (!this->shaderTextured.isValid()) {
+		LOG_ERROR(CATEGORY_GUI, "MyGuiRenderManager::initialise: Failed to create shader for textured geometry.");
+		return false;
+	}
+	this->shaderTextured.vertexShader->setDebugName("MyGUI::VertexShader (Textured)");
+	this->shaderTextured.pixelShader->setDebugName("MyGUI::PixelShader (Textured)");
+	this->shaderTextured.inputLayout->setDebugName("MyGUI::InputLayout (Textured)");
+
+	return true;
+}
+
+void gamegui::MyGuiRenderManager::shutdown() {
+	this->destroyAllResources();
+
+	this->registeredShaders_.clear();
+	this->shaderTextured.reset();
+	this->shaderPlain.reset();
+
+	this->pipelineContext_.reset();
+	this->renderView_.reset();
+
+	this->depthStencilState_.reset();
+	this->rasterizerState_.reset();
+	this->blendState_.reset();
+	this->samplerState_.reset();
+}
+
+MyGUI::ITexture* gamegui::MyGuiRenderManager::createTexture(const std::string& _name) {
+	auto iterator = this->textures.find(_name);
+	if (iterator != this->textures.end()) {
+		LOG_WARNING(CATEGORY_GUI, "MyGuiRenderManager::createTexture: Texture with name '{}' already exists. Returning existing texture.", _name.c_str());
+		return iterator->second.get();
+	}
+
+	return this->textures.emplace(_name, std::make_unique<MyGuiTexture>(_name, *this)).first->second.get();
+}
+
+void gamegui::MyGuiRenderManager::destroyTexture(MyGUI::ITexture* _texture) {
+	if (!_texture) {
+		LOG_WARNING(CATEGORY_GUI, "MyGuiRenderManager::destroyTexture: Attempted to destroy a null texture.");
+		return;
+	}
+
+	auto iterator = this->textures.find(_texture->getName());
+	if (iterator == this->textures.end()) {
+		LOG_WARNING(CATEGORY_GUI, "MyGuiRenderManager::destroyTexture: Texture with name '{}' not found in manager.", _texture->getName().c_str());
+		return;
+	}
+
+	this->textures.erase(iterator);
+}
+
+MyGUI::ITexture* gamegui::MyGuiRenderManager::getTexture(const std::string& _name) {
+	auto iterator = this->textures.find(_name);
+	if (iterator != this->textures.end())
+		return iterator->second.get();
+
+	return nullptr;
+}
+
+void gamegui::MyGuiRenderManager::registerShader(const std::string& _shaderName, const std::string& _vertexProgramFile, const std::string& _fragmentProgramFile) {
+	rend::ResourceManager& resourceManager = this->renderer_.getResourceManager();
+
+	MyGuiRenderManager::Shader shader;
+	shader.vertexShader = resourceManager.createShader<rend::VertexShader>(_vertexProgramFile, "vsMain");
+	shader.pixelShader = resourceManager.createShader<rend::PixelShader>(_fragmentProgramFile, "psMain");
+	shader.inputLayout = createGuiInputLayout(resourceManager, shader.vertexShader, true);
+
+	if (!shader.isValid()) {
+		LOG_ERROR(CATEGORY_GUI, "MyGuiRenderManager::registerShader: Failed to create shader '{}' ({}, {}).", _shaderName.c_str(), _vertexProgramFile.c_str(), _fragmentProgramFile.c_str());
+		return;
+	}
+
+	shader.vertexShader->setDebugName("MyGUI::VertexShader ({})", _shaderName);
+	shader.pixelShader->setDebugName("MyGUI::PixelShader ({})", _shaderName);
+	shader.inputLayout->setDebugName("MyGUI::InputLayout ({})", _shaderName);
+
+	if (_shaderName == "Default")
+		this->shaderTextured = std::move(shader);
+	else
+		this->registeredShaders_[_shaderName] = std::move(shader);
+}
+
+const gamegui::MyGuiRenderManager::Shader& gamegui::MyGuiRenderManager::getTexturedShader(const MyGuiTexture& texture) const {
+	const std::string& shaderName = texture.getShaderName();
+	if (shaderName.empty())
+		return this->shaderTextured;
+
+	const auto iterator = this->registeredShaders_.find(shaderName);
+	return iterator != this->registeredShaders_.end() ? iterator->second : this->shaderTextured;
+}
+
+void gamegui::MyGuiRenderManager::begin() {
+	if (!this->renderView_) {
+		LOG_ERROR(CATEGORY_GUI, "MyGuiRenderManager::begin: No render view set.");
+		return;
+	}
+
+	if (!this->pipelineContext_->begin())
+		return;
+
+	this->isActive_ = true;
+	this->setupContext(*this->pipelineContext_, this->renderView_, static_cast<float>(this->viewSize.width), static_cast<float>(this->viewSize.height));
+}
+
+void gamegui::MyGuiRenderManager::end() {
+	if (!this->isActive_)
+		return;
+
+	this->isActive_ = false;
+
+	if (!this->pipelineContext_->end())
+		LOG_ERROR(CATEGORY_GUI, "MyGuiRenderManager::end: Failed to end pipeline context.");
+}
+
+void gamegui::MyGuiRenderManager::setupContext(rend::PipelineContext& context, rend::RenderView* renderView, float width, float height) {
+	context.setRenderViews(renderView);
+
+	rend::Viewport viewport;
+	viewport.width = width;
+	viewport.height = height;
+
+	context.setViewports(viewport);
+
+	context.setBlendState(this->blendState_);
+	context.setRasterizerState(this->rasterizerState_);
+	context.setDepthStencilState(this->depthStencilState_);
+	context.setPrimitiveTopology(rend::PrimitiveTopology::TriangleList);
+}
+
+void gamegui::MyGuiRenderManager::doRender(MyGUI::IVertexBuffer* _buffer, MyGUI::ITexture* _texture, size_t _count) {
+	if (this->isActive_)
+		this->drawBatch(*this->pipelineContext_, _buffer, _texture, _count);
+}
+
+void gamegui::MyGuiRenderManager::drawBatch(rend::PipelineContext& context, MyGUI::IVertexBuffer* _buffer, MyGUI::ITexture* _texture, size_t _count) {
+	if (!_buffer || _count == 0)
+		return;
+
+	const MyGuiVertexBuffer* buffer = static_cast<MyGuiVertexBuffer*>(_buffer);
+	if (!buffer->getBuffer())
+		return;
+
+	MyGuiTexture* texture = static_cast<MyGuiTexture*>(_texture);
+	const bool isTextured = texture && texture->getTexture();
+
+	const MyGuiRenderManager::Shader& shader = isTextured ? this->getTexturedShader(*texture) : this->shaderPlain;
+	context.setInputLayout(shader.inputLayout);
+	context.setVertexShader(shader.vertexShader);
+	context.setPixelShader(shader.pixelShader);
+
+	if (isTextured) {
+		context.setShaderResourceViews<rend::ShaderStage::Pixel>(texture->getTexture());
+		context.setSamplerStates<rend::ShaderStage::Pixel>(this->samplerState_);
+	} else {
+		context.clearShaderResourceViews<rend::ShaderStage::Pixel>();
+		context.clearSamplerStates<rend::ShaderStage::Pixel>();
+	}
+
+	context.setVertexBuffers(buffer->getBuffer().get());
+	context.draw(static_cast<uint32_t>(_count), 0);
+}
+
+void gamegui::MyGuiRenderManager::destroyAllResources() {
+	this->textures.clear();
+}
+
+void gamegui::MyGuiRenderManager::drawOneFrame() {
+	MyGUI::Gui* gui = MyGUI::Gui::getInstancePtr();
+	if (!gui) {
+		LOG_WARNING(CATEGORY_GUI, "MyGuiRenderManager::drawOneFrame: Failed to get GUI instance.");
+		return;
+	}
+
+	uint32_t currentTime = this->timer_.getMilliseconds();
+	uint32_t deltaTime = currentTime - this->lastTime_;
+
+	this->onFrameEvent(static_cast<float>(deltaTime) / 1000.0f);
+	this->lastTime_ = currentTime;
+
+	this->begin();
+	if (this->isActive_)
+		this->onRenderToTarget(this, this->needsUpdate_);
+	this->end();
+
+	this->needsUpdate_ = false;
+}
+
+void gamegui::MyGuiRenderManager::setViewSize(int _width, int _height) {
+	_width = std::max(1, _width);
+	_height = std::max(1, _height);
+
+	this->viewSize.set(_width, _height);
+
+	this->info.maximumDepth = 0.0f;
+	this->info.hOffset = 0.0f;
+	this->info.vOffset = 0.0f;
+	this->info.aspectCoef = static_cast<float>(_height) / static_cast<float>(_width);
+	this->info.pixScaleX = 1.0f / static_cast<float>(_width);
+	this->info.pixScaleY = 1.0f / static_cast<float>(_height);
+
+	this->onResizeView(this->viewSize);
+
+	this->needsUpdate_ = true;
+}

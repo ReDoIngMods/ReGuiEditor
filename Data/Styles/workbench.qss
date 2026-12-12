@@ -1,0 +1,47 @@
+/* Window chrome: main title bar, dock title bars, frameless dialogs. */
+#TitleBar { background: #1B1C1F; border-bottom: 1px solid #141517; }
+#TitleBar QMenuBar { background: transparent; border: 0; padding: 0; margin: 0; }
+#TitleBar QMenuBar::item { padding: 8px 12px; margin: 0; background: transparent; }
+#TitleBar QMenuBar::item:selected { background: #34373D; }
+#TitleBar QLabel { color: #E3E5E8; }
+#TitleBar QToolButton { border: 0; border-radius: 0; padding: 0; }
+#TitleBar QToolButton:hover { background: #34373D; }
+#TitleClose:hover { background: #C42B1C; }
+#FramelessDialog { background: #3A3D44; }
+QDockWidget[floating="true"] { border: 1px solid #3A3D44; }
+#DockTitleBar { background: #1B1C1F; border-bottom: 1px solid #141517; }
+#DockTitleBar QLabel { padding-left: 8px; font-weight: 600; }
+#DockTitleBar[floating="true"] { border-bottom: 1px solid #141517; }
+#DockTitleBar[floating="true"] QLabel { padding-left: 12px; }
+#DockTitleBar QToolButton { border: 0; border-radius: 0; padding: 0; }
+#DockTitleBar QToolButton:hover { background: #34373D; }
+#DockClose:hover { background: #C42B1C; }
+#BusyCard { background: #25272B; border: 1px solid #3A3D44; }
+#BusyTitle { font-weight: 600; }
+#BusyDetail { color: #8B8F96; }
+
+/* Notifications. */
+#Toast { background: #25272B; border: 1px solid #3A3D44; border-radius: 4px; }
+#ToastTitle { font-weight: 600; color: #E3E5E8; }
+#ToastMessage { color: #A9ADB4; }
+#ToastAccent { border: 0; border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
+#ToastAccent[type="info"] { background: $ACCENT; }
+#ToastAccent[type="warning"] { background: #E6B428; }
+#ToastAccent[type="error"] { background: #E65046; }
+#ToastClose { border: 0; border-radius: 2px; background: transparent; }
+#ToastClose:hover { background: #34373D; }
+
+/* Settings window */
+#SettingsBody { background: #25272B; }
+#SettingsNavColumn { background: #202227; border-right: 1px solid #141517; }
+#SettingsNav { background: transparent; border: 0; padding: 8px 0; outline: 0; }
+#SettingsNav::item { height: 32px; padding: 0 16px; color: #B4B8BF; border: 0; }
+#SettingsNav::item:hover { background: #2B2D31; color: #E3E5E8; }
+#SettingsNav::item:selected { background: $ACCENT_FILL; color: white; }
+#SettingHeading { font-size: 16px; font-weight: 600; padding-bottom: 12px; }
+#SettingRow { border-bottom: 1px solid #2F3136; }
+#SettingTitle { font-weight: 600; }
+#SettingDescription { color: #8B8F96; }
+#SettingDescription[error="true"] { color: #F0605D; }
+#ShortcutTree::item { min-height: 28px; }
+#ShortcutTree::item:disabled { color: #8B8F96; font-weight: 600; }

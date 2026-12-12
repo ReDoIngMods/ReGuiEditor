@@ -1,0 +1,311 @@
+#include "ExplorerPanel.hpp"
+
+#include "LayoutFilterProxy.hpp"
+#include "LayoutTreeModel.hpp"
+#include "TreeRowDelegate.hpp"
+
+#include <Editor/Document/Document.hpp>
+
+#include <UI/Widgets/IconCache.hpp>
+#include <UI/Widgets/Spacing.hpp>
+#include <UI/Workbench/Menus.hpp>
+
+#include <QtCore/QItemSelectionModel>
+#include <QtGui/QAction>
+#include <QtWidgets/QAbstractItemView>
+#include <QtWidgets/QHBoxLayout>
+#include <QtWidgets/QLabel>
+#include <QtWidgets/QLineEdit>
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QStackedWidget>
+#include <QtWidgets/QToolButton>
+#include <QtWidgets/QTreeView>
+#include <QtWidgets/QVBoxLayout>
+
+#include <vector>
+
+ui::ExplorerPanel::ExplorerPanel(editor::Document& document, Menus& menus, IconCache& icons, QWidget* parent) : QDockWidget("Explorer", parent), document_(document), menus_(menus), icons_(icons) {
+	this->setObjectName("ExplorerPanel");
+
+	this->buildUi();
+	this->connectSignals();
+
+	this->onTreeChanged();
+}
+
+void ui::ExplorerPanel::buildUi() {
+	QWidget* body = new QWidget(this);
+	QVBoxLayout* layout = new QVBoxLayout(body);
+	layout->setContentsMargins(0, 0, 0, 0);
+	layout->setSpacing(0);
+
+	QWidget* bar = new QWidget(body);
+	bar->setObjectName("ExplorerFilterBar");
+	QHBoxLayout* toolbar = new QHBoxLayout(bar);
+	toolbar->setContentsMargins(SPACE_2, SPACE_1, SPACE_2, SPACE_1);
+	toolbar->setSpacing(SPACE_1);
+
+	this->filterEdit_ = new QLineEdit(bar);
+	this->filterEdit_->setClearButtonEnabled(true);
+	this->filterEdit_->setPlaceholderText("Filter workspace");
+	toolbar->addWidget(this->filterEdit_, 1);
+
+	this->createButton_ = new QToolButton(bar);
+	this->createButton_->setIcon(this->icons_.icon("$RGE_DATA/Icons/fluent/add.svg", 16, QColor(0xE3, 0xE5, 0xE8)));
+	this->createButton_->setIconSize(QSize(16, 16));
+	this->createButton_->setToolTip("Create a widget in the root");
+	this->createButton_->setPopupMode(QToolButton::InstantPopup);
+	this->createButton_->setMenu(new QMenu(this->createButton_));
+	toolbar->addWidget(this->createButton_);
+	layout->addWidget(bar);
+
+	this->model_ = new LayoutTreeModel(this->document_, this);
+	this->proxy_ = new LayoutFilterProxy(this);
+	this->proxy_->setSourceModel(this->model_);
+
+	this->view_ = new QTreeView(body);
+	this->view_->setModel(this->proxy_);
+	this->view_->setItemDelegate(new TreeRowDelegate(this->icons_, this->view_));
+	this->view_->setHeaderHidden(true);
+	this->view_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+	this->view_->setUniformRowHeights(true);
+	this->view_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+	this->view_->setSelectionMode(QAbstractItemView::SingleSelection);
+	this->view_->setDragEnabled(true);
+	this->view_->setAcceptDrops(true);
+	this->view_->setDropIndicatorShown(true);
+	this->view_->setDragDropMode(QAbstractItemView::DragDrop);
+	this->view_->setDefaultDropAction(Qt::MoveAction);
+	this->view_->setContextMenuPolicy(Qt::CustomContextMenu);
+	this->view_->setAlternatingRowColors(false);
+	this->view_->setFrameShape(QFrame::NoFrame);
+	this->view_->setIndentation(SPACE_4);
+	this->view_->setMouseTracking(true);
+	this->view_->setObjectName("ExplorerTree");
+
+	this->emptyLabel_ = new QLabel(body);
+	this->emptyLabel_->setAlignment(Qt::AlignCenter);
+	this->emptyLabel_->setWordWrap(true);
+	this->emptyLabel_->setTextFormat(Qt::RichText);
+	this->emptyLabel_->setMargin(SPACE_4);
+	this->emptyLabel_->setContextMenuPolicy(Qt::CustomContextMenu);
+	this->emptyLabel_->setEnabled(false);
+
+	this->stack_ = new QStackedWidget(body);
+	this->stack_->addWidget(this->view_);
+	this->stack_->addWidget(this->emptyLabel_);
+	layout->addWidget(this->stack_, 1);
+
+	this->setWidget(body);
+}
+
+void ui::ExplorerPanel::connectSignals() {
+	QMenu* createMenu = this->createButton_->menu();
+	QObject::connect(createMenu, &QMenu::aboutToShow, this, [this, createMenu]() -> void {
+		createMenu->clear();
+		if (this->document_.getLayoutTree())
+			this->fillCreateMenu(*createMenu, this->model_->getRootId());
+	});
+
+	QObject::connect(this->filterEdit_, &QLineEdit::textChanged, this, [this](const QString& text) -> void {
+		this->onFilterChanged(text);
+	});
+
+	QObject::connect(this->view_->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this]() -> void {
+		this->onViewSelectionChanged();
+	});
+
+	QObject::connect(this->view_, &QTreeView::expanded, this, [this](const QModelIndex& index) -> void {
+		if (this->restoringExpansion_ || this->proxy_->hasFilter())
+			return;
+
+		if (const std::optional<base::Uuid> id = this->model_->idFor(this->proxy_->mapToSource(index)))
+			this->collapsed_.erase(*id);
+	});
+
+	QObject::connect(this->view_, &QTreeView::collapsed, this, [this](const QModelIndex& index) -> void {
+		if (this->restoringExpansion_ || this->proxy_->hasFilter())
+			return;
+
+		if (const std::optional<base::Uuid> id = this->model_->idFor(this->proxy_->mapToSource(index)))
+			this->collapsed_.insert(*id);
+	});
+
+	QObject::connect(this->view_, &QWidget::customContextMenuRequested, this, [this](const QPoint& position) -> void {
+		this->showContextMenu(position);
+	});
+
+	QObject::connect(this->emptyLabel_, &QWidget::customContextMenuRequested, this, [this](const QPoint& position) -> void {
+		this->showRootContextMenu(this->emptyLabel_->mapToGlobal(position));
+	});
+
+	this->document_.onTreeChanged.connect([this]() -> void {
+		this->onTreeChanged();
+	});
+
+	this->document_.getSelection().onChanged.connect([this]() -> void {
+		this->syncSelectionFromDocument(true);
+	});
+}
+
+void ui::ExplorerPanel::onTreeChanged() {
+	this->syncingSelection_ = true;
+
+	this->model_->reload();
+	this->applyExpansion();
+
+	this->syncingSelection_ = false;
+
+	this->syncSelectionFromDocument(false);
+	this->updatePage();
+	this->createButton_->setEnabled(this->document_.getLayoutTree().has_value());
+}
+
+void ui::ExplorerPanel::onFilterChanged(const QString& text) {
+	this->syncingSelection_ = true;
+
+	this->proxy_->setFilterText(text);
+	this->applyExpansion();
+
+	this->syncingSelection_ = false;
+
+	this->syncSelectionFromDocument(false);
+	this->updatePage();
+}
+
+void ui::ExplorerPanel::onViewSelectionChanged() {
+	if (this->syncingSelection_)
+		return;
+
+	const QModelIndexList selected = this->view_->selectionModel()->selectedIndexes();
+	std::optional<base::Uuid> id;
+	if (!selected.isEmpty())
+		id = this->model_->idFor(this->proxy_->mapToSource(selected.first()));
+
+	this->syncingSelection_ = true;
+	this->document_.getSelection().set(id);
+	this->syncingSelection_ = false;
+}
+
+void ui::ExplorerPanel::applyExpansion() {
+	this->restoringExpansion_ = true;
+
+	this->view_->expandAll();
+	if (!this->proxy_->hasFilter()) {
+		for (const base::Uuid& id : this->collapsed_) {
+			const QModelIndex index = this->proxy_->mapFromSource(this->model_->indexForId(id));
+			if (index.isValid())
+				this->view_->collapse(index);
+		}
+	}
+
+	this->restoringExpansion_ = false;
+}
+
+void ui::ExplorerPanel::syncSelectionFromDocument(bool scrollToSelection) {
+	if (this->syncingSelection_)
+		return;
+
+	this->syncingSelection_ = true;
+
+	QModelIndex index;
+	if (const std::optional<base::Uuid>& id = this->document_.getSelection().getId())
+		index = this->proxy_->mapFromSource(this->model_->indexForId(*id));
+
+	if (index.isValid()) {
+		this->view_->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+		if (scrollToSelection)
+			this->view_->scrollTo(index);
+	} else {
+		this->view_->selectionModel()->clear();
+	}
+
+	this->syncingSelection_ = false;
+}
+
+void ui::ExplorerPanel::updatePage() {
+	const std::optional<editor::LayoutTreeNode>& tree = this->document_.getLayoutTree();
+
+	QString title;
+	QString hint;
+	if (!tree) {
+		title = "No layout loaded";
+		hint = "Open one from File &gt; Open Layout.";
+	} else if (tree->children.empty()) {
+		title = "Layout is empty";
+		hint = "Right-click to create a widget.";
+	} else if (this->proxy_->rowCount() == 0) {
+		title = "No widget matches the filter.";
+	}
+
+	if (title.isEmpty()) {
+		this->stack_->setCurrentWidget(this->view_);
+		return;
+	}
+
+	this->emptyLabel_->setText(hint.isEmpty() ? title : QString("<b>%1</b><br>%2").arg(title, hint));
+	this->stack_->setCurrentWidget(this->emptyLabel_);
+}
+
+void ui::ExplorerPanel::fillCreateMenu(QMenu& menu, const base::Uuid& parentId) {
+	const std::vector<editor::WidgetTypeInfo> types = this->document_.getCreatableWidgetTypes();
+	if (types.empty()) {
+		menu.addAction("No widget types")->setEnabled(false);
+		return;
+	}
+
+	for (const editor::WidgetTypeInfo& widgetType : types) {
+		QAction* action = menu.addAction(QString::fromStdString(widgetType.displayName));
+		QObject::connect(action, &QAction::triggered, this, [this, parentId, type = widgetType.type]() -> void {
+			static_cast<void>(this->document_.createWidget(parentId, type));
+		});
+	}
+}
+
+void ui::ExplorerPanel::showContextMenu(const QPoint& viewportPosition) {
+	if (!this->document_.getLayoutTree())
+		return;
+
+	const QModelIndex index = this->view_->indexAt(viewportPosition);
+	if (!index.isValid()) {
+		this->view_->clearSelection(); // so Paste goes to the root
+		this->showRootContextMenu(this->view_->viewport()->mapToGlobal(viewportPosition));
+		return;
+	}
+
+	this->view_->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+
+	const std::optional<base::Uuid> rowId = this->model_->idFor(this->proxy_->mapToSource(index));
+	if (!rowId)
+		return;
+
+	QMenu menu(this);
+	this->fillCreateMenu(*menu.addMenu("Create"), *rowId);
+	menu.addSeparator();
+
+	for (const char* commandId : { "edit.cut", "edit.copy", "edit.paste" }) {
+		if (QAction* action = this->menus_.actionFor(commandId))
+			menu.addAction(action);
+	}
+
+	menu.addSeparator();
+	if (QAction* action = this->menus_.actionFor("edit.delete"))
+		menu.addAction(action);
+
+	this->menus_.refresh();
+	menu.exec(this->view_->viewport()->mapToGlobal(viewportPosition));
+}
+
+void ui::ExplorerPanel::showRootContextMenu(const QPoint& globalPosition) {
+	if (!this->document_.getLayoutTree())
+		return;
+
+	QMenu menu(this);
+	this->fillCreateMenu(*menu.addMenu("Create"), this->model_->getRootId());
+
+	if (QAction* action = this->menus_.actionFor("edit.paste"))
+		menu.addAction(action);
+
+	this->menus_.refresh();
+	menu.exec(globalPosition);
+}

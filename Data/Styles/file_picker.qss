@@ -1,0 +1,10 @@
+/* Open-file dialog. */
+#PickerBar, #PickerFooter { background: #25272B; }
+#PickerBar { border-bottom: 1px solid #141517; }
+#PickerFooter { border-top: 1px solid #141517; }
+#PickerNav { background: #1B1C1F; }
+#PickerNav QTreeView { background: transparent; border: 0; }
+#PickerContent, #PickerContent QTreeView { background: #202227; border: 0; }
+#PickerContent QTreeView::item { min-height: 24px; padding: 0 8px; }
+#PickerBar QLineEdit, #PickerNav QLineEdit, #PickerFooter QLineEdit { padding: 0 8px; }
+#PickerSplitter::handle { background: #141517; }

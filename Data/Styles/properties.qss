@@ -1,0 +1,26 @@
+/* Properties panel and its editors. */
+#PropertiesFilterBar { background: #1B1C1F; border-bottom: 1px solid #141517; }
+#PropertiesFilter { background: #2B2D31; color: #E3E5E8; border: 1px solid #141517; padding: 0 8px; selection-background-color: $ACCENT_FILL; }
+#PropertiesFilter:focus { border-color: $ACCENT_FILL; }
+
+#SectionHeader { text-align: left; padding: 0 8px; font-weight: 600; color: #E3E5E8; background: #202227; border: 0; border-bottom: 1px solid #141517; border-radius: 0; }
+#SectionHeader:hover { background: #272A2F; }
+
+QFrame#propertyRow { border: 0; border-bottom: 1px solid #2B2D31; }
+QFrame#propertyRow:hover { background: #292B2F; }
+#PropertyName { color: #A9ADB4; padding-left: 16px; }
+#PropertyDim { color: #8B8F96; padding-left: 4px; }
+#PropertyDivider { background: #2B2D31; border: 0; }
+
+#PropertyInput { background: #1B1C1F; color: #E3E5E8; border: 1px solid #30333A; border-radius: 2px; padding: 0 8px; selection-background-color: $ACCENT_FILL; }
+#PropertyInput:hover { border-color: #4A4E56; }
+#PropertyInput:focus { border-color: $ACCENT_FILL; }
+
+#PropertyAxis { color: #8B8F96; font-weight: 600; min-width: 8px; }
+#PropertyAxis[axis="x"] { color: #E8685C; }
+#PropertyAxis[axis="y"] { color: #6CC56C; }
+#PropertyAxis[axis="z"] { color: #5C9CE8; }
+
+#PropertyColorText { background: transparent; color: #A9ADB4; border: 0; text-align: left; padding: 0; }
+#PropertyColorText:hover { color: #FFFFFF; }
+#PropertyColorSwatch { border: 1px solid #4A4E56; border-radius: 2px; }

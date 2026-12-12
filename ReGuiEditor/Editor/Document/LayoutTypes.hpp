@@ -1,0 +1,82 @@
+#pragma once
+#include <Base/Uuid/Uuid.hpp>
+
+#include <cstddef>
+#include <string>
+#include <vector>
+
+namespace editor {
+	struct LayoutTreeNode {
+		base::Uuid uniqueId;
+
+		std::string type;
+		std::string typeDisplayName;
+		std::string name;
+		
+		std::vector<LayoutTreeNode> children;
+
+		[[nodiscard]] bool operator==(const LayoutTreeNode& other) const = default;
+	};
+
+	// What a property is. Cached per widget type; never changes while the widget exists.
+	struct PropertyDescriptor {
+		std::string name;
+		std::string displayName;
+		std::string description;
+
+		std::string type;
+
+		[[nodiscard]] bool operator==(const PropertyDescriptor& other) const = default;
+	};
+
+	struct PropertyGroupSchema {
+		std::string name;
+		std::string displayName;
+		std::string description;
+
+		std::vector<PropertyDescriptor> properties;
+
+		[[nodiscard]] bool operator==(const PropertyGroupSchema& other) const = default;
+	};
+
+	// The property layout of a widget type. The flat property order (groups in order, properties in order)
+	// is the order of the PropertyValue vector that goes with it.
+	struct PropertySchema {
+		std::vector<PropertyGroupSchema> groups;
+
+		[[nodiscard]] bool operator==(const PropertySchema& other) const = default;
+
+		[[nodiscard]] size_t countProperties() const {
+			size_t count = 0;
+			for (const PropertyGroupSchema& group : this->groups)
+				count += group.properties.size();
+
+			return count;
+		}
+	};
+
+	// The current value of one property of the selected widget.
+	struct PropertyValue {
+		std::string text;            // String
+		std::vector<double> numbers; // Float and Integer: 1; UDim, Vector2: 2; Vector3: 3; Color: 4; UDim2: 4 (x scale, x offset, y scale, y offset)
+		bool boolean = false;        // Boolean
+
+		bool hasValue = false;       // False when Lua gave no value that fits the property type
+
+		[[nodiscard]] bool operator==(const PropertyValue& other) const = default;
+	};
+
+	struct WidgetTypeInfo {
+		std::string type;
+		std::string displayName;
+	};
+
+	struct WidgetBounds {
+		float x = 0.0f;
+		float y = 0.0f;
+		float width = 0.0f;
+		float height = 0.0f;
+
+		[[nodiscard]] bool operator==(const WidgetBounds& other) const = default;
+	};
+}

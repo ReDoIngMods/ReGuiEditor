@@ -1,0 +1,22 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <QtMocExe>$(ProjectDir)Dependencies\Qt\tools\moc.exe</QtMocExe>
+    <QtMocDir>$(IntDir)moc\</QtMocDir>
+  </PropertyGroup>
+  <!-- Always runs: the compiler must know the generated files even when moc is up to date. -->
+  <Target Name="QtMocItems" BeforeTargets="ClCompile">
+    <ItemGroup>
+      <!-- The generated files lie outside the project directory, so their object files are placed explicitly. -->
+      <ClCompile Include="@(QtMoc->'$(QtMocDir)moc_%(Filename).cpp')">
+        <ObjectFileName>$(QtMocDir)</ObjectFileName>
+        <AssemblerListingLocation></AssemblerListingLocation>
+      </ClCompile>
+    </ItemGroup>
+  </Target>
+  <Target Name="QtMoc" BeforeTargets="ClCompile" DependsOnTargets="QtMocItems"
+          Inputs="@(QtMoc);$(QtMocExe)" Outputs="@(QtMoc->'$(QtMocDir)moc_%(Filename).cpp')">
+    <MakeDir Directories="$(QtMocDir)" />
+    <!-- moc.exe loads Qt6Core.dll from the committed Release folder. -->
+    <Exec Command="set &quot;PATH=$(ProjectDir)Dependencies\Libraries\Release;%PATH%&quot; &amp;&amp; &quot;$(QtMocExe)&quot; --compiler-flavor msvc -DQT_NO_KEYWORDS -DUNICODE -D_UNICODE -DWIN32 -DWIN64 -DNOMINMAX -I&quot;$(ProjectDir)Dependencies\Qt\include&quot; -I&quot;$(ProjectDir).&quot; &quot;%(QtMoc.FullPath)&quot; -o &quot;$(QtMocDir)moc_%(QtMoc.Filename).cpp&quot;" />
+  </Target>
+</Project>

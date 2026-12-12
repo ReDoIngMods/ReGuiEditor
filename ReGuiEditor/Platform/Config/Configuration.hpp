@@ -1,0 +1,56 @@
+#pragma once
+#include <Base/Json/JSONArchive.hpp>
+#include <Base/Json/JSONConvert.hpp> // VCIC-Excluded
+#include <Base/Json/JSONSerializable.hpp>
+
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace platform {
+	// The editor's settings, saved as JSON. Every field has a default, so older files keep working.
+	struct Configuration final : base::JSONFieldSerializable {
+		int canvasWidth = 1920;
+		int canvasHeight = 1080;
+
+		bool showHotReloadToasts = true;
+
+		int fontSize = 12;
+
+		// Viewport: what the editor starts with
+		bool showGrid = true;
+		bool snapToGrid = false;
+		bool matchResolution = false;
+
+		int consoleFontSize = 13;
+		int consoleMaxEntries = 5000;
+		bool consoleWordWrap = false;
+		bool consoleShowTimestamps = true;
+		bool consoleAutoScroll = true;
+
+		// The window as it was left: Qt's saved geometry and dock state, in base64. Empty = the default layout.
+		std::string windowGeometry;
+		std::string windowState;
+
+		// Command id -> shortcuts. A command that is listed with no shortcuts is unbound; a missing one keeps its default.
+		std::unordered_map<std::string, std::vector<std::string>> keybindings;
+	protected:
+		void bind(base::JSONArchive& archive) override {
+			archive.optional("canvasWidth", this->canvasWidth);
+			archive.optional("canvasHeight", this->canvasHeight);
+			archive.optional("showHotReloadToasts", this->showHotReloadToasts);
+			archive.optional("fontSize", this->fontSize);
+			archive.optional("showGrid", this->showGrid);
+			archive.optional("snapToGrid", this->snapToGrid);
+			archive.optional("matchResolution", this->matchResolution);
+			archive.optional("consoleFontSize", this->consoleFontSize);
+			archive.optional("consoleMaxEntries", this->consoleMaxEntries);
+			archive.optional("consoleWordWrap", this->consoleWordWrap);
+			archive.optional("consoleShowTimestamps", this->consoleShowTimestamps);
+			archive.optional("consoleAutoScroll", this->consoleAutoScroll);
+			archive.optional("windowGeometry", this->windowGeometry);
+			archive.optional("windowState", this->windowState);
+			archive.optional("keybindings", this->keybindings);
+		}
+	};
+}

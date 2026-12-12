@@ -406,5 +406,10 @@ enc_temp_folder/*
 ### REGUIEDITOR SPECIFIC
 
 Cache/
+Logs/
 !ReGuiEditor/Dependencies/Libraries/**/*.pdb
 Intermediate/
+.claude/
+# Per-project build output
+/ReGuiEditor/Debug/
+/ReGuiEditor/Release/
