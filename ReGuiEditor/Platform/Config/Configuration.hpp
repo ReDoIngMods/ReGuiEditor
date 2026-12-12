@@ -34,6 +34,9 @@ namespace platform {
 		std::string windowGeometry;
 		std::string windowState;
 
+		// The layouts opened or saved lately, newest first.
+		std::vector<std::string> recentLayouts;
+
 		// Command id -> shortcuts. A command that is listed with no shortcuts is unbound; a missing one keeps its default.
 		std::unordered_map<std::string, std::vector<std::string>> keybindings;
 	protected:
@@ -54,6 +57,7 @@ namespace platform {
 			archive.optional("consoleAutoScroll", this->consoleAutoScroll);
 			archive.optional("windowGeometry", this->windowGeometry);
 			archive.optional("windowState", this->windowState);
+			archive.optional("recentLayouts", this->recentLayouts);
 			archive.optional("keybindings", this->keybindings);
 		}
 	};

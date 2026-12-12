@@ -8,6 +8,7 @@
 
 #include "JsonGuiLayout.hpp"
 #include "JsonGuiOverlay.hpp"
+#include "Behaviors/PreviewBoxBehavior.hpp"
 #include "JsonGuiParsing.hpp"
 
 #include <Base/Json/JSONFwd.hpp>
@@ -654,4 +655,29 @@ MyGUI::Widget* gamegui::JsonGuiInstance::findWidgetByPath(const std::vector<std:
 	}
 
 	return widget;
+}
+
+// The behavior of the node of `widget`, or nullptr.
+static gamegui::PreviewBoxBehavior* findPreviewBehavior(const gamegui::JsonDomNode& dom, const MyGUI::Widget* widget) {
+	if (dom.widget == widget)
+		return dynamic_cast<gamegui::PreviewBoxBehavior*>(dom.behavior.get());
+
+	for (const std::unique_ptr<gamegui::JsonDomNode>& child : dom.children) {
+		if (!child)
+			continue;
+
+		if (gamegui::PreviewBoxBehavior* found = findPreviewBehavior(*child, widget))
+			return found;
+	}
+
+	return nullptr;
+}
+
+bool gamegui::JsonGuiInstance::setPreview(const MyGUI::Widget* widget, PreviewKind kind, std::string value) {
+	PreviewBoxBehavior* behavior = this->rootNode_ ? findPreviewBehavior(*this->rootNode_, widget) : nullptr;
+	if (!behavior)
+		return false;
+
+	behavior->setPreview(kind, std::move(value));
+	return true;
 }

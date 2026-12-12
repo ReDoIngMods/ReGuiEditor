@@ -98,6 +98,14 @@ namespace gamegui {
 		}
 	};
 
+	// What a script sets a PreviewBox to with `setPreview`.
+	enum class PreviewKind {
+		Clear,
+		Item,      // A uuid of an item
+		Path,      // The path of a blueprint
+		Blueprint, // The data of a blueprint
+	};
+
 	struct GuiContext {
 		platform::FileSystem& fileSystem;
 		GuiEventQueue& events;

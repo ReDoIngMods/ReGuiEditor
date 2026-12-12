@@ -25,6 +25,22 @@ bool platform::StandardPaths::getUserProfileDirectory(uint64_t steamId, std::fil
 	return true;
 }
 
+std::filesystem::path platform::StandardPaths::findEngineRoot() {
+	wchar_t modulePath[MAX_PATH] = {};
+	const DWORD length = GetModuleFileNameW(nullptr, modulePath, MAX_PATH);
+
+	// The data lies next to the build output directories, however deep the executable is and whatever the working directory is.
+	if (length > 0 && length < MAX_PATH) {
+		for (std::filesystem::path directory = std::filesystem::path(modulePath).parent_path(); directory.has_parent_path() && directory != directory.parent_path(); directory = directory.parent_path()) {
+			std::error_code error;
+			if (std::filesystem::is_directory(directory / "Data" / "Fonts", error))
+				return directory;
+		}
+	}
+
+	return std::filesystem::path("..");
+}
+
 bool platform::mountStandardPaths(platform::FileSystem& fileSystem, const platform::SteamClient& steam) {
 	std::filesystem::path userProfile;
 	if (!StandardPaths::getUserProfileDirectory(steam.getSteamId(), userProfile)) {
@@ -34,8 +50,9 @@ bool platform::mountStandardPaths(platform::FileSystem& fileSystem, const platfo
 
 	const std::filesystem::path& gameRoot = steam.getInstallDirectory();
 
-	(void)fileSystem.mount("$RGE_DATA", "../Data");
-	(void)fileSystem.mount("$RGE_CACHE_DATA", "../Cache");
+	const std::filesystem::path engineRoot = StandardPaths::findEngineRoot();
+	(void)fileSystem.mount("$RGE_DATA", engineRoot / "Data");
+	(void)fileSystem.mount("$RGE_CACHE_DATA", engineRoot / "Cache");
 	(void)fileSystem.mount("$RGE_USER_DATA", userProfile);
 	(void)fileSystem.mount("$GAME_DATA", gameRoot / "Data");
 	(void)fileSystem.mount("$CHALLENGE_DATA", gameRoot / "ChallengeData");

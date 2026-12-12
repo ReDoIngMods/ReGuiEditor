@@ -9,14 +9,19 @@
 #include <UI/Widgets/Scale.hpp>
 #include <UI/Widgets/Spacing.hpp>
 
+#include <UI/Widgets/IconCache.hpp>
+
 #include <QtGui/QPalette>
+#include <QtWidgets/QComboBox>
 #include <QtWidgets/QFrame>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QLineEdit>
+#include <QtWidgets/QPushButton>
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QStackedWidget>
 #include <QtWidgets/QStyle>
+#include <QtWidgets/QToolButton>
 #include <QtWidgets/QVBoxLayout>
 
 #include <algorithm>
@@ -77,6 +82,11 @@ ui::PropertiesPanel::PropertiesPanel(editor::Document& document, IconCache& icon
 void ui::PropertiesPanel::clearRows() {
 	this->rows_.clear();
 	this->groups_.clear();
+	this->customRows_.clear();
+	this->customSection_ = nullptr;
+	this->customRowsLayout_ = nullptr;
+	this->customNameEdit_ = nullptr;
+	this->customTypeCombo_ = nullptr;
 	this->builtId_.reset();
 	this->builtSchema_ = nullptr;
 
@@ -103,6 +113,7 @@ void ui::PropertiesPanel::refresh() {
 
 	this->pages_->setCurrentWidget(this->scrollArea_);
 	this->updateValues();
+	this->updateCustomProperties();
 }
 
 void ui::PropertiesPanel::rebuild(const editor::PropertySchema& schema) {
@@ -180,9 +191,187 @@ void ui::PropertiesPanel::rebuild(const editor::PropertySchema& schema) {
 		layout->addWidget(section);
 	}
 
+	this->buildCustomSection(content, layout);
+
 	layout->addStretch(1);
 	this->scrollArea_->setWidget(content);
 	this->applyFilter();
+}
+
+void ui::PropertiesPanel::buildCustomSection(QWidget* content, QVBoxLayout* layout) {
+	this->customSection_ = new CollapsibleSection("Custom Properties", this->icons_, content);
+	this->customSection_->setHeaderToolTip("JsonGui values that this widget type has no property for, like NeedMouse or onClick. They are written into the layout as they are.");
+
+	auto* body = new QVBoxLayout(this->customSection_->body());
+	body->setContentsMargins(0, 0, 0, 0);
+	body->setSpacing(0);
+
+	auto* rowsHost = new QWidget(this->customSection_->body());
+	this->customRowsLayout_ = new QVBoxLayout(rowsHost);
+	this->customRowsLayout_->setContentsMargins(0, 0, 0, 0);
+	this->customRowsLayout_->setSpacing(0);
+	body->addWidget(rowsHost);
+
+	auto* addRow = new QFrame(this->customSection_->body());
+	addRow->setObjectName("propertyRow");
+	auto* addLayout = new QHBoxLayout(addRow);
+	addLayout->setContentsMargins(SPACE_2, SPACE_1, SPACE_2, SPACE_1);
+	addLayout->setSpacing(SPACE_1);
+
+	this->customNameEdit_ = new QLineEdit(addRow);
+	this->customNameEdit_->setPlaceholderText("Name, like NeedMouse");
+	this->customNameEdit_->setObjectName("PropertyInput");
+	fixHeight(this->customNameEdit_, CONTROL_HEIGHT);
+	addLayout->addWidget(this->customNameEdit_, 1);
+
+	this->customTypeCombo_ = new QComboBox(addRow);
+	this->customTypeCombo_->addItem("Text", "String");
+	this->customTypeCombo_->addItem("Number", "Float");
+	this->customTypeCombo_->addItem("Boolean", "Boolean");
+	fixHeight(this->customTypeCombo_, CONTROL_HEIGHT);
+	addLayout->addWidget(this->customTypeCombo_);
+
+	auto* addButton = new QPushButton("Add", addRow);
+	addButton->setObjectName("PropertyAdd");
+	fixHeight(addButton, CONTROL_HEIGHT);
+	addLayout->addWidget(addButton);
+	body->addWidget(addRow);
+
+	QObject::connect(addButton, &QPushButton::clicked, this, [this] { this->addCustomProperty(); });
+	QObject::connect(this->customNameEdit_, &QLineEdit::returnPressed, this, [this] { this->addCustomProperty(); });
+
+	layout->addWidget(this->customSection_);
+}
+
+void ui::PropertiesPanel::addCustomProperty() {
+	const std::string name = this->customNameEdit_->text().trimmed().toStdString();
+	const std::string type = this->customTypeCombo_->currentData().toString().toStdString();
+	if (name.empty())
+		return;
+
+	for (const editor::CustomProperty& existing : this->selection_.getCustomProperties()) {
+		if (existing.name == name) {
+			this->customNameEdit_->selectAll();
+			return;
+		}
+	}
+
+	editor::PropertyValue value;
+	value.hasValue = true;
+	if (type == "Float")
+		value.numbers.assign(1, 0.0);
+
+	if (this->selection_.setCustomProperty(name, type, value))
+		this->customNameEdit_->clear();
+}
+
+void ui::PropertiesPanel::rebuildCustomRows(const std::vector<editor::CustomProperty>& properties) {
+	while (QLayoutItem* item = this->customRowsLayout_->takeAt(0)) {
+		if (QWidget* widget = item->widget())
+			widget->deleteLater();
+
+		delete item;
+	}
+
+	this->customRows_.clear();
+
+	QWidget* host = this->customRowsLayout_->parentWidget();
+	const QColor tint(0x8B, 0x8F, 0x96);
+
+	for (const editor::CustomProperty& property : properties) {
+		CustomRow row;
+		row.name = property.name;
+		row.type = property.type;
+
+		row.widget = new QFrame(host);
+		row.widget->setObjectName("propertyRow");
+		row.widget->setMinimumHeight(px(ROW_HEIGHT + 1));
+
+		auto* rowLayout = new QHBoxLayout(row.widget);
+		rowLayout->setContentsMargins(0, 0, 0, 1);
+		rowLayout->setAlignment(Qt::AlignVCenter);
+		rowLayout->setSpacing(0);
+
+		auto* label = new QLabel(QString::fromStdString(property.name), row.widget);
+		label->setToolTip(QString::fromStdString(property.name + " (" + property.type + ")"));
+		label->setObjectName("PropertyName");
+		label->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+		rowLayout->addWidget(label, NAME_COLUMN_STRETCH);
+
+		auto* divider = new QFrame(row.widget);
+		fixWidth(divider, 1);
+		divider->setObjectName("PropertyDivider");
+		rowLayout->addWidget(divider);
+
+		auto* valueHost = new QWidget(row.widget);
+		valueHost->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+		auto* valueLayout = new QHBoxLayout(valueHost);
+		valueLayout->setContentsMargins(SPACE_2, 0, SPACE_1, 0);
+		valueLayout->setSpacing(SPACE_1);
+
+		editor::PropertyDescriptor descriptor;
+		descriptor.name = property.name;
+		descriptor.type = property.type;
+
+		row.editor = createPropertyEditor(descriptor, valueHost);
+		if (row.editor) {
+			valueLayout->addWidget(row.editor, 1);
+			row.editor->setValue(property.value);
+
+			QObject::connect(row.editor, &PropertyEditor::onCommitted, row.editor, [this, name = property.name, type = property.type](const editor::PropertyValue& value) {
+				(void)this->selection_.setCustomProperty(name, type, value);
+			});
+		} else {
+			auto* text = new QLabel(QString::fromStdString(property.value.text), valueHost);
+			styleDim(text);
+			text->setToolTip(QString::fromStdString(property.value.text));
+			valueLayout->addWidget(text, 1);
+		}
+
+		auto* remove = new QToolButton(valueHost);
+		remove->setObjectName("PropertyRemove");
+		remove->setToolTip("Remove the custom property");
+		remove->setIcon(this->icons_.icon("$RGE_DATA/Icons/trash.svg", SPACE_3, tint));
+		remove->setIconSize(QSize(px(SPACE_3), px(SPACE_3)));
+		fixSize(remove, CONTROL_HEIGHT, CONTROL_HEIGHT);
+		valueLayout->addWidget(remove);
+
+		QObject::connect(remove, &QToolButton::clicked, this, [this, name = property.name] {
+			(void)this->selection_.removeCustomProperty(name);
+		});
+
+		rowLayout->addWidget(valueHost, VALUE_COLUMN_STRETCH);
+
+		this->customRowsLayout_->addWidget(row.widget);
+		this->customRows_.push_back(row);
+	}
+}
+
+void ui::PropertiesPanel::updateCustomProperties() {
+	if (!this->customSection_)
+		return;
+
+	const bool isSupported = this->selection_.supportsCustomProperties();
+	this->customSection_->setVisible(isSupported);
+	if (!isSupported)
+		return;
+
+	const std::vector<editor::CustomProperty>& properties = this->selection_.getCustomProperties();
+
+	bool sameRows = properties.size() == this->customRows_.size();
+	for (size_t index = 0; sameRows && index < properties.size(); ++index)
+		sameRows = properties[index].name == this->customRows_[index].name && properties[index].type == this->customRows_[index].type;
+
+	if (!sameRows) {
+		this->rebuildCustomRows(properties);
+		return;
+	}
+
+	for (size_t index = 0; index < properties.size(); ++index) {
+		const CustomRow& row = this->customRows_[index];
+		if (row.editor && !row.editor->hasInputFocus())
+			row.editor->setValue(properties[index].value);
+	}
 }
 
 void ui::PropertiesPanel::applyFilter() {

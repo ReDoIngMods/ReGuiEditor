@@ -58,5 +58,11 @@ namespace editor {
 
 		// Pushes `value` in the shape setWidgetProperty expects for `descriptor`.
 		static void pushPropertyValue(lua_State* L, const PropertyDescriptor& descriptor, const PropertyValue& value);
+
+		// Reads the list getCustomProperties returns.
+		static void readCustomProperties(lua_State* L, int index, std::vector<CustomProperty>& properties);
+
+		// Pushes the plain Lua value of a custom property of `type` ("String", "Float" or "Boolean").
+		static void pushCustomValue(lua_State* L, const std::string& type, const PropertyValue& value);
 	};
 }

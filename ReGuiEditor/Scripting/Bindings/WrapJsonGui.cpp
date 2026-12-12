@@ -8,6 +8,7 @@
 
 #include <GameGui/GameGui.hpp>
 #include <GameGui/JsonGui/JsonGuiInstance.hpp>
+#include <GameGui/JsonGui/JsonGuiParsing.hpp>
 #include <GameGui/JsonGui/JsonGuiTypes.hpp>
 #include <Scripting/LuaRuntime.hpp>
 #include <Scripting/LuaUserdata.hpp>
@@ -27,6 +28,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -515,12 +517,48 @@ int scripting::WrapJsonGui::jsonWidget_getEffect(lua_State* L) {
 	return 1;
 }
 
-// A preview needs a PreviewBox on a 'Canvas' skin, which this implementation does not have; the game logs the same when the widget cannot show one.
+// The editor has no 3D preview; the PreviewBox shows the icon or thumbnail, or a warning.
 int scripting::WrapJsonGui::jsonWidget_setPreview(lua_State* L) {
 	checkArgCount(L, 2, 2);
 
+	const JsonWidgetHandle& handle = LuaUserdata::check<JsonWidgetHandle>(L, 1);
 	const MyGUI::Widget& widget = checkWidget(L);
-	LOG_WARNING(CATEGORY_GUI, "BlueprintPreview was added to widget not of type 'Canvas'. No blueprint preview window will be created for widget: {}", widget.getName());
+
+	gamegui::PreviewKind kind = gamegui::PreviewKind::Clear;
+	std::string value;
+
+	switch (lua_type(L, 2)) {
+	case LUA_TTABLE: {
+		base::JSONValue json;
+		std::string error;
+		if (!WrapJson::toJson(L, 2, json, error))
+			return luaL_error(L, "%s", error.c_str());
+
+		if (gamegui::JsonGui::isEmptyDocument(json)) {
+			LOG_WARNING(CATEGORY_GUI, "Passed empty table to previewbox. No blueprint preview window will be created for widget: {}", widget.getName());
+			break;
+		}
+
+		kind = gamegui::PreviewKind::Blueprint;
+		break;
+	}
+	case LUA_TSTRING:
+		value = lua_tostring(L, 2);
+		kind = base::Uuid::fromString(value) ? gamegui::PreviewKind::Item : gamegui::PreviewKind::Path;
+		break;
+	case LUA_TUSERDATA:
+		if (const std::optional<base::Uuid> uuid = LuaUtils::readUuid(L, 2)) {
+			value = uuid->toString();
+			kind = gamegui::PreviewKind::Item;
+		}
+		break;
+	default:
+		break;
+	}
+
+	if (!handle.gui->setPreview(&widget, kind, std::move(value)))
+		LOG_WARNING(CATEGORY_GUI, "BlueprintPreview was added to widget not of type 'Canvas'. No blueprint preview window will be created for widget: {}", widget.getName());
+
 	return 0;
 }
 

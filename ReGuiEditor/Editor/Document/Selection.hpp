@@ -47,6 +47,9 @@ namespace editor {
 		std::vector<PropertyValue> scratchValues_;
 		std::optional<WidgetBounds> bounds_;
 		std::optional<WidgetBounds> parentBounds_;
+		std::vector<CustomProperty> customProperties_;
+		std::vector<CustomProperty> scratchCustomProperties_;
+		bool supportsCustomProperties_ = false;
 
 		// Writes one property through Lua and stores it on success. Does not refresh.
 		[[nodiscard]] bool applyProperty(size_t index, const PropertyValue& value);
@@ -123,6 +126,16 @@ namespace editor {
 		[[nodiscard]] size_t findPropertyIndex(std::string_view name) const;
 
 		[[nodiscard]] bool setPropertyValue(const std::string& name, const PropertyValue& value);
+
+		// The primary widget's JsonGui values that no property of its type covers. False when its type takes none.
+		[[nodiscard]] bool supportsCustomProperties() const { return this->supportsCustomProperties_; }
+		[[nodiscard]] const std::vector<CustomProperty>& getCustomProperties() const { return this->customProperties_; }
+
+		// Adds or changes a custom property of `type` ("String", "Float" or "Boolean") on every selected widget that takes custom properties. One undo step.
+		[[nodiscard]] bool setCustomProperty(const std::string& name, const std::string& type, const PropertyValue& value);
+
+		// Removes the custom property from every selected widget that has it. One undo step.
+		[[nodiscard]] bool removeCustomProperty(const std::string& name);
 
 		// Moves the edges of every selected widget by its own deltas, in the order of getIds(). One undo step.
 		[[nodiscard]] bool transformMembers(const std::vector<EdgeDeltas>& deltas);

@@ -17,6 +17,12 @@ QLabel#PropertyName[mixed="true"] { color: $ACCENT; }
 #PropertyInput:hover { border-color: #4A4E56; }
 #PropertyInput:focus { border-color: $ACCENT_FILL; }
 
+#PropertyAdd { background: #2B2D31; color: #E3E5E8; border: 1px solid #30333A; border-radius: 2px; padding: 0 12px; }
+#PropertyAdd:hover { border-color: $ACCENT_FILL; }
+#PropertyAdd:pressed { background: $ACCENT_FILL; color: $ACCENT_TEXT; }
+#PropertyRemove { background: transparent; border: 0; border-radius: 2px; }
+#PropertyRemove:hover { background: #3A3D44; }
+
 #PropertyAxis { color: #8B8F96; font-weight: 600; min-width: 8px; }
 #PropertyAxis[axis="x"] { color: #E8685C; }
 #PropertyAxis[axis="y"] { color: #6CC56C; }

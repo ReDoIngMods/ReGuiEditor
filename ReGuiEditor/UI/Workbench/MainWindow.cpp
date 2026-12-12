@@ -38,6 +38,7 @@
 #include <QtCore/QString>
 #include <QtGui/QAction>
 #include <QtGui/QCursor>
+#include <QtGui/QFontMetrics>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QScreen>
 #include <QtWidgets/QApplication>
@@ -71,6 +72,7 @@ QRect ui::MainWindow::launchGeometry() {
 
 ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 	deps_(deps),
+	recentFiles_(deps.config),
 	icons_(deps.fileSystem),
 	thumbnails_(deps.fileSystem, deps.hotReload, this),
 	fileIcons_(deps.fileSystem, this->icons_),
@@ -134,6 +136,7 @@ ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 
 	deps.document.onLoaded.connect([this]() -> void {
 		this->updateTitle();
+		this->recentFiles_.add(this->deps_.document.getLayoutPath());
 	});
 
 	deps.hotReload.onReloaded.connect([this](const std::string& name) -> void {
@@ -331,6 +334,7 @@ void ui::MainWindow::openLayout() {
 	request.title = "Open Layout";
 	request.defaultPath = this->lastLayoutPath_.parent_path().string();
 	request.defaultContentPath = this->lastLayoutContentPath_;
+	request.extensions = { ".relayout", ".gui", ".layout" };
 
 	const std::optional<editor::FilePickerResult> result = FilePickerDialog::pick(this, this->deps_.browser, request, this->icons_, this->thumbnails_, this->fileIcons_);
 	if (!result)
@@ -351,6 +355,7 @@ void ui::MainWindow::openLayout() {
 		LOG_ERROR(CATEGORY_UI, "Failed to load the layout: {}", fullPath);
 		this->toasts_.show(Toasts::Type::Error, "Failed to load the layout", QString::fromStdString(fullPath.generic_string()));
 	}
+	this->recentFiles_.add(target);
 }
 
 void ui::MainWindow::runScript() {

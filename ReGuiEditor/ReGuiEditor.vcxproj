@@ -64,6 +64,7 @@
     <ClCompile Include="GameGui\JsonGui\Behaviors\Behaviors.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\ContainerBoxBehavior.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\HyperTextBehavior.cpp" />
+    <ClCompile Include="GameGui\JsonGui\Behaviors\PreviewBoxBehavior.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\SliderBehavior.cpp" />
     <ClCompile Include="GameGui\JsonGui\JsonGuiInstance.cpp" />
     <ClCompile Include="GameGui\JsonGui\JsonGuiInstanceEvents.cpp" />
@@ -250,6 +251,7 @@
     <ClInclude Include="GameGui\Widgets\ItemIcons.hpp" />
     <ClInclude Include="GameGui\JsonGui\Behaviors\ContainerBoxBehavior.hpp" />
     <ClInclude Include="GameGui\JsonGui\Behaviors\HyperTextBehavior.hpp" />
+    <ClInclude Include="GameGui\JsonGui\Behaviors\PreviewBoxBehavior.hpp" />
     <ClInclude Include="GameGui\JsonGui\Behaviors\SliderBehavior.hpp" />
     <ClInclude Include="GameGui\JsonGui\JsonGuiInstance.hpp" />
     <ClInclude Include="GameGui\JsonGui\NodeBehavior.hpp" />

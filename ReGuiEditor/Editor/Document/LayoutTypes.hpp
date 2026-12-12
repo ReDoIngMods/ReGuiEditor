@@ -66,6 +66,15 @@ namespace editor {
 		[[nodiscard]] bool operator==(const PropertyValue& other) const = default;
 	};
 
+	// A JsonGui value that no property of the widget type covers. `type` is "String", "Float", "Boolean" or "Object"; an Object holds JSON text in value.text and cannot be edited.
+	struct CustomProperty {
+		std::string name;
+		std::string type;
+		PropertyValue value;
+
+		[[nodiscard]] bool operator==(const CustomProperty& other) const = default;
+	};
+
 	struct WidgetTypeInfo {
 		std::string type;
 		std::string displayName;

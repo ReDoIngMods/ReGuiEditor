@@ -2,6 +2,7 @@
 #include "Menus.hpp"
 #include "Toasts.hpp"
 
+#include <Editor/Files/RecentFiles.hpp>
 #include <UI/FilePicker/FileIcons.hpp>
 #include <UI/Settings/SettingsDialog.hpp>
 #include <UI/Widgets/IconCache.hpp>
@@ -20,6 +21,7 @@
 #include <filesystem>
 
 class QLabel;
+class QMenu;
 class QMenuBar;
 
 namespace editor {
@@ -86,9 +88,11 @@ namespace ui {
 		static constexpr int MIN_SIDE_DOCK_WIDTH = 256;
 		static constexpr int MIN_OUTPUT_HEIGHT = 168;
 		static constexpr int STATS_INTERVAL_MILLISECONDS = 500;
+		static constexpr int RECENT_MENU_TEXT_WIDTH = 480;
 		static constexpr double LAUNCH_SCREEN_FRACTION = 0.90; // of the side that limits the window
 
 		MainWindowDeps deps_;
+		editor::RecentFiles recentFiles_;
 
 		IconCache icons_;
 		ThumbnailLoader thumbnails_;
@@ -104,6 +108,7 @@ namespace ui {
 		bool appliedStartupSettings_ = false;
 		int appliedFontSize_ = 0;
 		TitleBar* titleBar_ = nullptr;
+		QMenu* recentMenu_ = nullptr;
 
 		QLabel* zoomLabel_ = nullptr;
 		QLabel* canvasLabel_ = nullptr;
@@ -130,6 +135,9 @@ namespace ui {
 		void updateTitle();
 		void updateMemoryLabel();
 		void openLayout();
+		// Opens a file after asking what to do with unsaved changes.
+		void openLayoutFile(const std::filesystem::path& fullPath);
+		void rebuildRecentMenu();
 		void runScript();
 	public:
 		explicit MainWindow(const MainWindowDeps& deps);

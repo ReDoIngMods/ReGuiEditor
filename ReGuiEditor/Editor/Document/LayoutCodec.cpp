@@ -283,6 +283,42 @@ double editor::LayoutCodec::getNumber(const PropertyValue& value, size_t index) 
 	return index < value.numbers.size() ? value.numbers[index] : 0.0;
 }
 
+void editor::LayoutCodec::readCustomProperties(lua_State* L, int index, std::vector<CustomProperty>& properties) {
+	properties.clear();
+	if (!lua_istable(L, index) || !lua_checkstack(L, 4))
+		return;
+
+	(void)forEachElement(L, index, [&](int entry) -> bool {
+		CustomProperty property;
+		property.name = readString(L, entry, "name");
+		property.type = readString(L, entry, "type");
+
+		lua_getfield(L, entry, "value");
+		property.value.hasValue = true;
+		if (property.type == "Float")
+			property.value.numbers.assign(1, lua_tonumber(L, -1));
+		else if (property.type == "Boolean")
+			property.value.boolean = lua_toboolean(L, -1) != 0;
+		else if (lua_type(L, -1) == LUA_TSTRING)
+			property.value.text.assign(lua_tostring(L, -1), lua_objlen(L, -1));
+		lua_pop(L, 1);
+
+		if (!property.name.empty())
+			properties.push_back(std::move(property));
+
+		return true;
+	});
+}
+
+void editor::LayoutCodec::pushCustomValue(lua_State* L, const std::string& type, const PropertyValue& value) {
+	if (type == "Float")
+		lua_pushnumber(L, getNumber(value, 0));
+	else if (type == "Boolean")
+		lua_pushboolean(L, value.boolean);
+	else
+		lua_pushlstring(L, value.text.data(), value.text.size());
+}
+
 void editor::LayoutCodec::pushPropertyValue(lua_State* L, const PropertyDescriptor& descriptor, const PropertyValue& value) {
 	if (descriptor.type == "String") {
 		lua_pushlstring(L, value.text.data(), value.text.size());

@@ -277,7 +277,7 @@ bool editor::Selection::selectAt(float x, float y) {
 }
 
 void editor::Selection::clearState() {
-	const bool hadState = this->schema_ || !this->values_.empty() || this->bounds_ || this->parentBounds_ || !this->othersBounds_.empty();
+	const bool hadState = this->schema_ || !this->values_.empty() || this->bounds_ || this->parentBounds_ || !this->othersBounds_.empty() || this->supportsCustomProperties_ || !this->customProperties_.empty();
 
 	this->schema_.reset();
 	this->values_.clear();
@@ -286,6 +286,8 @@ void editor::Selection::clearState() {
 	this->othersBounds_.clear();
 	this->othersProperties_.clear();
 	this->propertyStates_.clear();
+	this->customProperties_.clear();
+	this->supportsCustomProperties_ = false;
 
 	if (hadState)
 		this->onPropertiesChanged.emit();
@@ -383,6 +385,47 @@ bool editor::Selection::setPropertyValue(const std::string& name, const Property
 			}) && success;
 		}
 	}
+
+	if (isGrouped)
+		(void)loader->callVoid("endChangeGroup");
+
+	(void)this->refresh();
+	return success;
+}
+
+bool editor::Selection::setCustomProperty(const std::string& name, const std::string& type, const PropertyValue& value) {
+	scripting::LuaClassInstance* loader = this->document_.getLoader();
+	if (!loader || !this->id_ || name.empty() || !value.hasValue)
+		return false;
+
+	const bool isGroup = !this->others_.empty();
+	const bool isGrouped = isGroup && loader->callVoid("beginChangeGroup");
+
+	bool success = false;
+	for (const base::Uuid& id : this->getIds()) {
+		success = loader->callBoolean("setCustomProperty", id, name, [&](lua_State* L) -> void {
+			LayoutCodec::pushCustomValue(L, type, value);
+		}) || success;
+	}
+
+	if (isGrouped)
+		(void)loader->callVoid("endChangeGroup");
+
+	(void)this->refresh();
+	return success;
+}
+
+bool editor::Selection::removeCustomProperty(const std::string& name) {
+	scripting::LuaClassInstance* loader = this->document_.getLoader();
+	if (!loader || !this->id_ || name.empty())
+		return false;
+
+	const bool isGroup = !this->others_.empty();
+	const bool isGrouped = isGroup && loader->callVoid("beginChangeGroup");
+
+	bool success = false;
+	for (const base::Uuid& id : this->getIds())
+		success = loader->callBoolean("removeCustomProperty", id, name) || success;
 
 	if (isGrouped)
 		(void)loader->callVoid("endChangeGroup");
@@ -542,6 +585,18 @@ bool editor::Selection::refresh() {
 
 	if (this->scratchValues_ != this->values_) {
 		this->values_.swap(this->scratchValues_);
+		hasChanged = true;
+	}
+
+	bool supportsCustomProperties = false;
+	const bool customSucceeded = loader->call("getCustomProperties", [&](lua_State* L, int index) -> void {
+		supportsCustomProperties = lua_istable(L, index);
+		LayoutCodec::readCustomProperties(L, index, this->scratchCustomProperties_);
+	}, selected->uniqueId);
+
+	if (customSucceeded && (supportsCustomProperties != this->supportsCustomProperties_ || this->scratchCustomProperties_ != this->customProperties_)) {
+		this->supportsCustomProperties_ = supportsCustomProperties;
+		this->customProperties_.swap(this->scratchCustomProperties_);
 		hasChanged = true;
 	}
 

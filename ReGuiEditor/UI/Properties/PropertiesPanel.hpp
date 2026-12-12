@@ -6,16 +6,20 @@
 #include <QtWidgets/QDockWidget>
 
 #include <optional>
+#include <string>
 #include <vector>
 
+class QComboBox;
 class QLabel;
 class QLineEdit;
 class QScrollArea;
 class QStackedWidget;
+class QVBoxLayout;
 
 namespace editor {
 	class Document;
 	class Selection;
+	struct CustomProperty;
 	struct PropertySchema;
 }
 
@@ -49,6 +53,14 @@ namespace ui {
 			size_t count = 0;
 		};
 
+		// One custom property row. The editor is nullptr for an Object, which is only shown.
+		struct CustomRow {
+			QWidget* widget = nullptr;
+			PropertyEditor* editor = nullptr;
+			std::string name;
+			std::string type;
+		};
+
 		editor::Selection& selection_;
 		IconCache& icons_;
 
@@ -59,6 +71,12 @@ namespace ui {
 
 		std::vector<Row> rows_; // flat property order
 		std::vector<Group> groups_;
+
+		CollapsibleSection* customSection_ = nullptr;
+		QVBoxLayout* customRowsLayout_ = nullptr;
+		QLineEdit* customNameEdit_ = nullptr;
+		QComboBox* customTypeCombo_ = nullptr;
+		std::vector<CustomRow> customRows_;
 		std::optional<base::Uuid> builtId_;
 		const editor::PropertySchema* builtSchema_ = nullptr;
 
@@ -69,6 +87,11 @@ namespace ui {
 		void rebuild(const editor::PropertySchema& schema);
 		void updateValues();
 		void clearRows();
+
+		void buildCustomSection(QWidget* content, QVBoxLayout* layout);
+		void rebuildCustomRows(const std::vector<editor::CustomProperty>& properties);
+		void updateCustomProperties();
+		void addCustomProperty();
 	public:
 		PropertiesPanel(editor::Document& document, IconCache& icons, QWidget* parent);
 	};
