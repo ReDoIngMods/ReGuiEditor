@@ -30,6 +30,9 @@ namespace gamegui {
 		SliderChanged,
 		SliderReleased,
 		ItemEndDrag,
+		GridButton,
+		GridItemClicked,
+		DropDownChanged,
 
 		COUNT
 	};

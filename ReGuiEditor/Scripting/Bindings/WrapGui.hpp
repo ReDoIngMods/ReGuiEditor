@@ -18,9 +18,7 @@ namespace scripting {
 	class WrapGui final {
 		// Methods that work in the game but need what the editor does not have (containers, effects, 3D previews): they do nothing, and say so once.
 		static constexpr auto UNSUPPORTED_METHODS = std::to_array<const char*>({
-			"setContainer", "setContainers", "setGridItem", "setGridButtonCallback", "setGridItemClickedCallback", "setGridMouseFocusCallback",
-			"createGridFromJson", "addGridItemsFromFile", "clearGrid", "playGridEffect", "playEffect", "stopEffect", "setOpenCloseEffect",
-			"setMeshPreview", "createDropDown", "setSelectedDropDownItem", "setAllowDrop", "setItemIcon", "setRequireNumberInput"
+			"setGridMouseFocusCallback", "playGridEffect", "playEffect", "stopEffect", "setOpenCloseEffect", "setMeshPreview"
 		});
 
 		// The functions of sm.gui that only matter in a running game.
@@ -88,6 +86,19 @@ namespace scripting {
 		static int gui_setSliderPosition(lua_State* L);
 		static int gui_setSliderRangeLimit(lua_State* L);
 		static int gui_setSliderCallback(lua_State* L);
+		static int gui_setContainer(lua_State* L);
+		static int gui_setContainers(lua_State* L);
+		static int gui_setAllowDrop(lua_State* L);
+		static int gui_setItemIcon(lua_State* L);
+		static int gui_setRequireNumberInput(lua_State* L);
+		static int gui_createDropDown(lua_State* L);
+		static int gui_setSelectedDropDownItem(lua_State* L);
+		static int gui_createGridFromJson(lua_State* L);
+		static int gui_setGridItem(lua_State* L);
+		static int gui_clearGrid(lua_State* L);
+		static int gui_addGridItemsFromFile(lua_State* L);
+		static int gui_setGridButtonCallback(lua_State* L);
+		static int gui_setGridItemClickedCallback(lua_State* L);
 	public:
 		static void wrap(lua_State* L);
 	};

@@ -56,6 +56,7 @@
     <ClCompile Include="GameGui\Fonts\FreeTypeFont.cpp" />
     <ClCompile Include="GameGui\GameGui.cpp" />
     <ClCompile Include="GameGui\Content\KeyBindings.cpp" />
+    <ClCompile Include="GameGui\LayoutGui\LayoutGrid.cpp" />
     <ClCompile Include="GameGui\LayoutGui\LayoutGuiInstance.cpp" />
     <ClCompile Include="GameGui\LayoutGui\LayoutSlider.cpp" />
     <ClCompile Include="GameGui\Widgets\ItemIcons.cpp" />
@@ -243,6 +244,7 @@
     <ClInclude Include="GameGui\GameGui.hpp" />
     <ClInclude Include="GameGui\Containers\ContainerRegistry.hpp" />
     <ClInclude Include="GameGui\Content\KeyBindings.hpp" />
+    <ClInclude Include="GameGui\LayoutGui\LayoutGrid.hpp" />
     <ClInclude Include="GameGui\LayoutGui\LayoutGuiInstance.hpp" />
     <ClInclude Include="GameGui\LayoutGui\LayoutSlider.hpp" />
     <ClInclude Include="GameGui\Widgets\ItemIcons.hpp" />

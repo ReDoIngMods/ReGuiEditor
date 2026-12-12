@@ -46,6 +46,15 @@ gamegui::Container& gamegui::ContainerRegistry::getHotbar() {
 	return hotbar;
 }
 
+gamegui::Container& gamegui::ContainerRegistry::getInventory() {
+	if (Container* inventory = this->find(this->inventoryId_))
+		return *inventory;
+
+	Container& inventory = this->create(INVENTORY_SIZE);
+	this->inventoryId_ = inventory.id;
+	return inventory;
+}
+
 void gamegui::ContainerRegistry::touch(Container& container) {
 	if (!this->isInTransaction_)
 		return;

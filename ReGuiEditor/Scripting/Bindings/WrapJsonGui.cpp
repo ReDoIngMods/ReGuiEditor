@@ -141,6 +141,19 @@ void scripting::WrapJsonGui::dispatchGuiEvent(LuaRuntime& lua, const base::Uuid&
 		lua_pushinteger(L, event.slot);
 		argCount = 3;
 		break;
+	case gamegui::GuiEventType::GridButton:
+	case gamegui::GuiEventType::GridItemClicked:
+		// The button or the grid, the index of the item, and the item as the script gave it.
+		lua_pushlstring(L, event.widget.data(), event.widget.size());
+		lua_pushinteger(L, event.slot);
+		WrapJson::pushJson(L, event.data);
+		argCount = 3;
+		break;
+	case gamegui::GuiEventType::DropDownChanged:
+		// The option the user picked, as the script gave it.
+		lua_pushlstring(L, event.text.data(), event.text.size());
+		argCount = 1;
+		break;
 	default:
 		// onOpen and onClose are called with the script alone.
 		break;

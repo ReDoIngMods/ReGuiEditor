@@ -1,5 +1,7 @@
 #include "WrapGui.hpp"
 
+#include "WrapContainer.hpp"
+#include "WrapJson.hpp"
 #include "WrapJsonGui.hpp"
 
 #include <Base/Log/LogCategory.hpp>
@@ -28,6 +30,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 struct LayoutGuiHandle {
 	std::shared_ptr<gamegui::LayoutGuiInstance> gui;
@@ -443,6 +446,179 @@ int scripting::WrapGui::gui_setSliderCallback(lua_State* L) {
 	return 0;
 }
 
+int scripting::WrapGui::gui_setContainer(lua_State* L) {
+	gamegui::LayoutGuiInstance& gui = checkGui(L);
+	const std::string name = checkString(L, 2);
+
+	if (!gui.setContainers(name, { WrapContainer::checkContainerId(L, 3) }))
+		reportMissing("setContainer", name);
+
+	return 0;
+}
+
+// The containers are a list; a grid shows them one after the other.
+int scripting::WrapGui::gui_setContainers(lua_State* L) {
+	gamegui::LayoutGuiInstance& gui = checkGui(L);
+	const std::string name = checkString(L, 2);
+	luaL_checktype(L, 3, LUA_TTABLE);
+
+	std::vector<int> ids;
+	const int count = static_cast<int>(lua_objlen(L, 3));
+	for (int index = 1; index <= count; ++index) {
+		lua_rawgeti(L, 3, index);
+		ids.push_back(WrapContainer::checkContainerId(L, -1));
+		lua_pop(L, 1);
+	}
+
+	if (!gui.setContainers(name, ids))
+		reportMissing("setContainers", name);
+
+	return 0;
+}
+
+int scripting::WrapGui::gui_setAllowDrop(lua_State* L) {
+	luaL_checktype(L, 2, LUA_TBOOLEAN);
+
+	checkGui(L).setAllowDrop(lua_toboolean(L, 2) != 0);
+	return 0;
+}
+
+// setItemIcon( widget, resource, group, name ): an icon of an image set, as getItemIconFromUuid gives them.
+int scripting::WrapGui::gui_setItemIcon(lua_State* L) {
+	gamegui::LayoutGuiInstance& gui = checkGui(L);
+	const std::string name = checkString(L, 2);
+
+	if (!gui.setItemIcon(name, checkString(L, 3), checkString(L, 4), checkString(L, 5)))
+		reportMissing("setItemIcon", name);
+
+	return 0;
+}
+
+// setRequireNumberInput( editBox[, required] ): the box takes digits only.
+int scripting::WrapGui::gui_setRequireNumberInput(lua_State* L) {
+	gamegui::LayoutGuiInstance& gui = checkGui(L);
+	const std::string name = checkString(L, 2);
+	const bool required = lua_isnoneornil(L, 3) || lua_toboolean(L, 3) != 0;
+
+	if (!gui.setRequireNumberInput(name, required))
+		reportMissing("setRequireNumberInput", name);
+
+	return 0;
+}
+
+// createDropDown( widget, callback, options ): the callback gets the option the user picks, as the script gave it.
+int scripting::WrapGui::gui_createDropDown(lua_State* L) {
+	gamegui::LayoutGuiInstance& gui = checkGui(L);
+	const std::string name = checkString(L, 2);
+	const std::string handler = checkString(L, 3);
+	luaL_checktype(L, 4, LUA_TTABLE);
+
+	std::vector<std::string> options;
+	const int count = static_cast<int>(lua_objlen(L, 4));
+	for (int index = 1; index <= count; ++index) {
+		lua_rawgeti(L, 4, index);
+		options.push_back(checkString(L, -1));
+		lua_pop(L, 1);
+	}
+
+	if (!gui.createDropDown(name, handler, std::move(options)))
+		reportMissing("createDropDown", name);
+
+	return 0;
+}
+
+int scripting::WrapGui::gui_setSelectedDropDownItem(lua_State* L) {
+	gamegui::LayoutGuiInstance& gui = checkGui(L);
+	const std::string name = checkString(L, 2);
+
+	if (!gui.setSelectedDropDownItem(name, checkString(L, 3)))
+		reportMissing("setSelectedDropDownItem", name);
+
+	return 0;
+}
+
+// { type, layout, itemWidth, itemHeight, itemCount }: the layout draws each item; sizes are in view units. The type only picks what the game draws around it.
+int scripting::WrapGui::gui_createGridFromJson(lua_State* L) {
+	gamegui::LayoutGuiInstance& gui = checkGui(L);
+	const std::string name = checkString(L, 2);
+	luaL_checktype(L, 3, LUA_TTABLE);
+
+	const auto field = [L](const char* key) -> lua_Number {
+		lua_getfield(L, 3, key);
+		const lua_Number value = lua_tonumber(L, -1);
+		lua_pop(L, 1);
+		return value;
+	};
+
+	lua_getfield(L, 3, "layout");
+	const std::string layout = lua_isstring(L, -1) ? lua_tostring(L, -1) : "";
+	lua_pop(L, 1);
+
+	if (layout.empty())
+		return luaL_error(L, "createGridFromJson: the grid has no layout");
+
+	if (!gui.createGrid(name, layout, static_cast<int>(field("itemWidth")), static_cast<int>(field("itemHeight")), static_cast<int>(field("itemCount"))))
+		reportMissing("createGridFromJson", name);
+
+	return 0;
+}
+
+// The item is a table, or nil to empty the place.
+int scripting::WrapGui::gui_setGridItem(lua_State* L) {
+	gamegui::LayoutGuiInstance& gui = checkGui(L);
+	const std::string name = checkString(L, 2);
+	const int index = static_cast<int>(luaL_checkinteger(L, 3));
+
+	base::JSONValue data;
+	if (!lua_isnoneornil(L, 4)) {
+		luaL_checktype(L, 4, LUA_TTABLE);
+
+		std::string error;
+		if (!WrapJson::toJson(L, 4, data, error))
+			return luaL_error(L, "failed to convert table to JSON: %s", error.c_str());
+	}
+
+	if (!gui.setGridItem(name, index, std::move(data)))
+		reportMissing("setGridItem", name);
+
+	return 0;
+}
+
+int scripting::WrapGui::gui_clearGrid(lua_State* L) {
+	gamegui::LayoutGuiInstance& gui = checkGui(L);
+	const std::string name = checkString(L, 2);
+
+	if (!gui.clearGrid(name))
+		reportMissing("clearGrid", name);
+
+	return 0;
+}
+
+int scripting::WrapGui::gui_addGridItemsFromFile(lua_State* L) {
+	gamegui::LayoutGuiInstance& gui = checkGui(L);
+	const std::string name = checkString(L, 2);
+
+	if (!gui.addGridItemsFromFile(name, checkString(L, 3)))
+		reportMissing("addGridItemsFromFile", name);
+
+	return 0;
+}
+
+int scripting::WrapGui::gui_setGridButtonCallback(lua_State* L) {
+	checkGui(L).setGridButtonCallback(checkString(L, 2), checkString(L, 3));
+	return 0;
+}
+
+int scripting::WrapGui::gui_setGridItemClickedCallback(lua_State* L) {
+	gamegui::LayoutGuiInstance& gui = checkGui(L);
+	const std::string name = checkString(L, 2);
+
+	if (!gui.setGridItemClickedCallback(name, checkString(L, 3)))
+		reportMissing("setGridItemClickedCallback", name);
+
+	return 0;
+}
+
 void scripting::WrapGui::wrap(lua_State* L) {
 	static const luaL_Reg functions[] = {
 		{ "createGuiFromLayout", sm_gui_createGuiFromLayout },
@@ -491,6 +667,19 @@ void scripting::WrapGui::wrap(lua_State* L) {
 	definition->addMethod("setSliderPosition", gui_setSliderPosition);
 	definition->addMethod("setSliderRangeLimit", gui_setSliderRangeLimit);
 	definition->addMethod("setSliderCallback", gui_setSliderCallback);
+	definition->addMethod("setContainer", gui_setContainer);
+	definition->addMethod("setContainers", gui_setContainers);
+	definition->addMethod("setAllowDrop", gui_setAllowDrop);
+	definition->addMethod("setItemIcon", gui_setItemIcon);
+	definition->addMethod("setRequireNumberInput", gui_setRequireNumberInput);
+	definition->addMethod("createDropDown", gui_createDropDown);
+	definition->addMethod("setSelectedDropDownItem", gui_setSelectedDropDownItem);
+	definition->addMethod("createGridFromJson", gui_createGridFromJson);
+	definition->addMethod("setGridItem", gui_setGridItem);
+	definition->addMethod("clearGrid", gui_clearGrid);
+	definition->addMethod("addGridItemsFromFile", gui_addGridItemsFromFile);
+	definition->addMethod("setGridButtonCallback", gui_setGridButtonCallback);
+	definition->addMethod("setGridItemClickedCallback", gui_setGridItemClickedCallback);
 
 	addGuiStubs(definition, std::make_index_sequence<UNSUPPORTED_METHODS.size()>());
 	definition->addMethod("setData", gui_unimplemented);

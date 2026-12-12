@@ -64,6 +64,8 @@ namespace scripting {
 		static int instance_eq(lua_State* L);
 	public:
 		static void pushContainer(lua_State* L, const gamegui::Container& container);
+		// The id of the container at the index, which must be a Container.
+		[[nodiscard]] static int checkContainerId(lua_State* L, int index);
 		static void wrap(lua_State* L);
 	};
 }

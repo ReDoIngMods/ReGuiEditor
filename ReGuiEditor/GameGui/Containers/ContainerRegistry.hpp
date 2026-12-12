@@ -49,6 +49,7 @@ namespace gamegui {
 		std::vector<std::unique_ptr<Container>> containers_;
 		int nextId_ = 1;
 		int hotbarId_ = 0;
+		int inventoryId_ = 0;
 
 		bool isInTransaction_ = false;
 		std::vector<Saved> saved_;
@@ -57,12 +58,16 @@ namespace gamegui {
 		void changed(Container& container);
 	public:
 		static constexpr int HOTBAR_SIZE = 10;
+		static constexpr int INVENTORY_SIZE = 40;
 
 		[[nodiscard]] Container& create(int size, int maxStackSize = Container::MAX_STACK_SIZE);
 		[[nodiscard]] Container* find(int id);
 
 		// The container of the hotbar a gui with a `Hotbar` shows.
 		[[nodiscard]] Container& getHotbar();
+
+		// The player's backpack, which a gui shows in its lower grid.
+		[[nodiscard]] Container& getInventory();
 
 		[[nodiscard]] bool isInTransaction() const { return this->isInTransaction_; }
 		[[nodiscard]] bool beginTransaction();

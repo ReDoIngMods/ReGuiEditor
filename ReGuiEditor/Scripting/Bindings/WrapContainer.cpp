@@ -44,6 +44,10 @@ void scripting::WrapContainer::pushContainer(lua_State* L, const gamegui::Contai
 	LuaUserdata::create<ContainerHandle>(L, ContainerHandle{ container.id });
 }
 
+int scripting::WrapContainer::checkContainerId(lua_State* L, int index) {
+	return checkContainer(L, index).id;
+}
+
 void scripting::WrapContainer::pushItem(lua_State* L, const gamegui::ContainerItem& item) {
 	lua_createtable(L, 0, 3);
 

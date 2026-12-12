@@ -16,9 +16,18 @@ int scripting::WrapLocalPlayer::localPlayer_getHotbar(lua_State* L) {
 	return 1;
 }
 
+int scripting::WrapLocalPlayer::localPlayer_getInventory(lua_State* L) {
+	if (lua_gettop(L) != 0)
+		return luaL_error(L, "sm.localPlayer.getInventory expects no arguments");
+
+	WrapContainer::pushContainer(L, getEnvironment(L).gameGui.getContainers().getInventory());
+	return 1;
+}
+
 void scripting::WrapLocalPlayer::wrap(lua_State* L) {
 	static const luaL_Reg functions[] = {
 		{ "getHotbar", localPlayer_getHotbar },
+		{ "getInventory", localPlayer_getInventory },
 		{ nullptr, nullptr }
 	};
 
