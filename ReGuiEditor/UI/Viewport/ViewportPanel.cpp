@@ -115,7 +115,8 @@ ui::ViewportPanel::ViewportPanel(editor::Document& document, editor::CommandRegi
 	addButton(fitAction);
 
 	addCommand("view.showGrid", "grid", "Toggle grid");
-	addCommand("view.snapToGrid", "snap", "Snap to grid (hold Alt to skip)");
+	addCommand("view.snapToGrid", "snap", "Snap to grid (hold Shift to skip)");
+	addCommand("view.showSnapGrid", "snap-grid", "Show the snap grid while snapping");
 
 	bar->addStretch(1);
 
@@ -215,6 +216,10 @@ ui::ViewportPanel::ViewportPanel(editor::Document& document, editor::CommandRegi
 	});
 }
 
+void ui::ViewportPanel::setSnapGridSize(int size) {
+	this->viewport_->setSnapGridSize(size);
+}
+
 void ui::ViewportPanel::registerCommands() {
 	ViewportWidget* viewport = this->viewport_;
 	editor::CommandRegistry& commands = this->commands_;
@@ -225,10 +230,17 @@ void ui::ViewportPanel::registerCommands() {
 	commands.add({ "view.resetZoom", "Reset Zoom", { "Ctrl+0" }, {}, {}, [viewport]() -> void { viewport->resetZoom(); } });
 	commands.add({ "view.resetPan", "Reset Pan", {}, {}, {}, [viewport]() -> void { viewport->resetPan(); } });
 
-	commands.add({ "view.showGrid", "Show Grid", {}, {},
+	commands.add({ "view.showGrid", "Show Background Grid", { "Ctrl+G" }, {},
 		[viewport]() -> bool { return viewport->isShowingGrid(); },
 		[viewport, &commands]() -> void {
 			viewport->setShowGrid(!viewport->isShowingGrid());
+			commands.onStateChanged.emit();
+		} });
+
+	commands.add({ "view.showSnapGrid", "Show Snap Grid", {}, {},
+		[viewport]() -> bool { return viewport->isShowingSnapGrid(); },
+		[viewport, &commands]() -> void {
+			viewport->setShowSnapGrid(!viewport->isShowingSnapGrid());
 			commands.onStateChanged.emit();
 		} });
 

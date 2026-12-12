@@ -43,11 +43,12 @@ bool editor::Selection::selectAt(float x, float y) {
 }
 
 void editor::Selection::clearState() {
-	const bool hadState = this->schema_ || !this->values_.empty() || this->bounds_;
+	const bool hadState = this->schema_ || !this->values_.empty() || this->bounds_ || this->parentBounds_;
 
 	this->schema_.reset();
 	this->values_.clear();
 	this->bounds_.reset();
+	this->parentBounds_.reset();
 
 	if (hadState)
 		this->onPropertiesChanged.emit();
@@ -63,6 +64,18 @@ const editor::PropertyDescriptor& editor::Selection::getDescriptor(size_t index)
 
 	static const editor::PropertyDescriptor empty;
 	return empty;
+}
+
+const editor::LayoutTreeNode* editor::Selection::findParentNode(const LayoutTreeNode& node, const base::Uuid& uniqueId) {
+	for (const LayoutTreeNode& child : node.children) {
+		if (child.uniqueId == uniqueId)
+			return &node;
+
+		if (const LayoutTreeNode* found = findParentNode(child, uniqueId))
+			return found;
+	}
+
+	return nullptr;
 }
 
 size_t editor::Selection::findPropertyIndex(std::string_view name) const {
@@ -194,6 +207,22 @@ bool editor::Selection::refresh() {
 		if (lua_istable(L, index))
 			bounds = LayoutCodec::readBounds(L, index);
 	}, selected->uniqueId);
+
+	std::optional<WidgetBounds> parentBounds;
+	if (boundsSucceeded && this->document_.getLayoutTree()) {
+		const LayoutTreeNode* parent = findParentNode(*this->document_.getLayoutTree(), selected->uniqueId);
+		if (parent && parent->uniqueId != this->document_.getLayoutTree()->uniqueId) {
+			(void)loader->call("getWidgetBounds", [&](lua_State* L, int index) -> void {
+				if (lua_istable(L, index))
+					parentBounds = LayoutCodec::readBounds(L, index);
+			}, parent->uniqueId);
+		}
+	}
+
+	if (boundsSucceeded && parentBounds != this->parentBounds_) {
+		this->parentBounds_ = parentBounds;
+		hasChanged = true;
+	}
 
 	if (boundsSucceeded && bounds != this->bounds_) {
 		this->bounds_ = bounds;

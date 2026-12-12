@@ -72,22 +72,33 @@ ui::EdgeDeltas ui::SelectionGizmo::getEdgeDeltas(int edges, float mouseDeltaX, f
 	return deltas;
 }
 
-float ui::SelectionGizmo::snapEdge(float edge, float scale, float cellSize) {
-	return std::round(edge * scale / cellSize) * cellSize / scale;
+QPointF ui::SelectionGizmo::getGridOrigin(const std::optional<editor::WidgetBounds>& parentPixels, const QSizeF& scale) {
+	if (!parentPixels || scale.width() <= 0.0 || scale.height() <= 0.0)
+		return { 0.0, 0.0 };
+
+	return { parentPixels->x / scale.width(), parentPixels->y / scale.height() };
 }
 
-ui::EdgeDeltas ui::SelectionGizmo::snapEdgeDeltas(int edges, const editor::WidgetBounds& start, EdgeDeltas deltas, float scaleX, float scaleY, float cellSize) {
+float ui::SelectionGizmo::snapEdge(float edge, float origin, int step) {
+	const int local = static_cast<int>(std::lround(edge - origin));
+	return static_cast<float>(editor::GridSnap::toGrid(local, step)) + origin;
+}
+
+ui::EdgeDeltas ui::SelectionGizmo::snapEdgeDeltas(int edges, const editor::WidgetBounds& start, EdgeDeltas deltas, const QPointF& origin, int step) {
+	const float originX = static_cast<float>(origin.x());
+	const float originY = static_cast<float>(origin.y());
+
 	if (edges == EDGE_ALL) {
 		// The size stays, so only the top left corner snaps.
-		deltas.left = deltas.right = snapEdge(start.x + deltas.left, scaleX, cellSize) - start.x;
-		deltas.top = deltas.bottom = snapEdge(start.y + deltas.top, scaleY, cellSize) - start.y;
+		deltas.left = deltas.right = snapEdge(start.x + deltas.left, originX, step) - start.x;
+		deltas.top = deltas.bottom = snapEdge(start.y + deltas.top, originY, step) - start.y;
 		return deltas;
 	}
 
-	if (edges & EDGE_LEFT) deltas.left = snapEdge(start.x + deltas.left, scaleX, cellSize) - start.x;
-	if (edges & EDGE_RIGHT) deltas.right = snapEdge(start.x + start.width + deltas.right, scaleX, cellSize) - (start.x + start.width);
-	if (edges & EDGE_TOP) deltas.top = snapEdge(start.y + deltas.top, scaleY, cellSize) - start.y;
-	if (edges & EDGE_BOTTOM) deltas.bottom = snapEdge(start.y + start.height + deltas.bottom, scaleY, cellSize) - (start.y + start.height);
+	if (edges & EDGE_LEFT) deltas.left = snapEdge(start.x + deltas.left, originX, step) - start.x;
+	if (edges & EDGE_RIGHT) deltas.right = snapEdge(start.x + start.width + deltas.right, originX, step) - (start.x + start.width);
+	if (edges & EDGE_TOP) deltas.top = snapEdge(start.y + deltas.top, originY, step) - start.y;
+	if (edges & EDGE_BOTTOM) deltas.bottom = snapEdge(start.y + start.height + deltas.bottom, originY, step) - (start.y + start.height);
 	return deltas;
 }
 
@@ -127,7 +138,7 @@ bool ui::SelectionGizmo::press(const ViewportCamera& camera, const QSizeF& rende
 	return true;
 }
 
-void ui::SelectionGizmo::updateDeltas(const ViewportCamera& camera, const QSizeF& renderTargetSize, float snapCellSize, const QPointF& mouse) {
+void ui::SelectionGizmo::updateDeltas(const ViewportCamera& camera, const QSizeF& renderTargetSize, int snapStep, const QPointF& mouse) {
 	Drag& drag = *this->drag_;
 
 	const QSizeF scale = getLayoutScale(renderTargetSize);
@@ -139,8 +150,8 @@ void ui::SelectionGizmo::updateDeltas(const ViewportCamera& camera, const QSizeF
 	const float mouseDeltaY = static_cast<float>(mouse.y() - drag.startMouse.y()) / (camera.zoom * scaleY);
 
 	EdgeDeltas deltas = getEdgeDeltas(drag.edges, mouseDeltaX, mouseDeltaY);
-	if (snapCellSize > 0.0f)
-		deltas = snapEdgeDeltas(drag.edges, drag.startBounds, deltas, scaleX, scaleY, snapCellSize);
+	if (snapStep > 0)
+		deltas = snapEdgeDeltas(drag.edges, drag.startBounds, deltas, getGridOrigin(this->document_.getSelection().getParentBounds(), scale), snapStep);
 
 	if (drag.edges != EDGE_ALL)
 		deltas = clampEdgeDeltas(drag.startBounds, deltas);
@@ -148,7 +159,7 @@ void ui::SelectionGizmo::updateDeltas(const ViewportCamera& camera, const QSizeF
 	drag.deltas = deltas;
 }
 
-void ui::SelectionGizmo::move(const ViewportCamera& camera, const QSizeF& renderTargetSize, float snapCellSize, const QPointF& mouse) {
+void ui::SelectionGizmo::move(const ViewportCamera& camera, const QSizeF& renderTargetSize, int snapStep, const QPointF& mouse) {
 	if (!this->drag_)
 		return;
 
@@ -159,14 +170,14 @@ void ui::SelectionGizmo::move(const ViewportCamera& camera, const QSizeF& render
 		return;
 	}
 
-	this->updateDeltas(camera, renderTargetSize, snapCellSize, mouse);
+	this->updateDeltas(camera, renderTargetSize, snapStep, mouse);
 }
 
-bool ui::SelectionGizmo::release(const ViewportCamera& camera, const QSizeF& renderTargetSize, float snapCellSize, const QPointF& mouse) {
+bool ui::SelectionGizmo::release(const ViewportCamera& camera, const QSizeF& renderTargetSize, int snapStep, const QPointF& mouse) {
 	if (!this->drag_)
 		return false;
 
-	this->move(camera, renderTargetSize, snapCellSize, mouse);
+	this->move(camera, renderTargetSize, snapStep, mouse);
 	if (!this->drag_)
 		return false;
 
@@ -179,6 +190,68 @@ bool ui::SelectionGizmo::release(const ViewportCamera& camera, const QSizeF& ren
 
 	(void)this->document_.getSelection().transform(finished.deltas.left, finished.deltas.top, finished.deltas.right, finished.deltas.bottom);
 	return false;
+}
+
+bool ui::SelectionGizmo::nudge(const QSizeF& renderTargetSize, int key, Qt::KeyboardModifiers modifiers, int gridStep) {
+	if (this->drag_ || (key != Qt::Key_Left && key != Qt::Key_Right && key != Qt::Key_Up && key != Qt::Key_Down))
+		return false;
+
+	const QSizeF scale = getLayoutScale(renderTargetSize);
+	const std::optional<editor::WidgetBounds> bounds = toLayoutUnits(this->document_.getSelection().getBounds(), scale);
+	if (!bounds)
+		return false;
+
+	const QPointF origin = getGridOrigin(this->document_.getSelection().getParentBounds(), scale);
+	const int left = static_cast<int>(std::lround(bounds->x - origin.x()));
+	const int top = static_cast<int>(std::lround(bounds->y - origin.y()));
+	const int right = static_cast<int>(std::lround(bounds->x + bounds->width - origin.x()));
+	const int bottom = static_cast<int>(std::lround(bounds->y + bounds->height - origin.y()));
+
+	const bool isHorizontal = key == Qt::Key_Left || key == Qt::Key_Right;
+	const bool isForward = key == Qt::Key_Right || key == Qt::Key_Down;
+	const bool isShift = (modifiers & Qt::ShiftModifier) != 0;
+	const bool isControl = (modifiers & Qt::ControlModifier) != 0;
+	const int unit = isForward ? 1 : -1;
+	const editor::GridSnap::Line line = isForward ? editor::GridSnap::Line::Next : editor::GridSnap::Line::Previous;
+
+	EdgeDeltas deltas;
+	if (isControl && isShift) {
+		// Resize by one unit.
+		(isHorizontal ? deltas.right : deltas.bottom) = static_cast<float>(unit);
+	} else if (isControl) {
+		// Put the right or bottom edge on the previous or next grid line.
+		if (isHorizontal)
+			deltas.right = static_cast<float>(editor::GridSnap::toGrid(right, gridStep, line) - right);
+		else
+			deltas.bottom = static_cast<float>(editor::GridSnap::toGrid(bottom, gridStep, line) - bottom);
+	} else if (isShift) {
+		// Move by one unit.
+		(isHorizontal ? deltas.left : deltas.top) = static_cast<float>(unit);
+		(isHorizontal ? deltas.right : deltas.bottom) = static_cast<float>(unit);
+	} else {
+		// Put the left or top edge on the previous or next grid line.
+		const float change = isHorizontal ? static_cast<float>(editor::GridSnap::toGrid(left, gridStep, line) - left) : static_cast<float>(editor::GridSnap::toGrid(top, gridStep, line) - top);
+		(isHorizontal ? deltas.left : deltas.top) = change;
+		(isHorizontal ? deltas.right : deltas.bottom) = change;
+	}
+
+	if (isControl)
+		deltas = clampEdgeDeltas(*bounds, deltas);
+
+	(void)this->document_.getSelection().transform(deltas.left, deltas.top, deltas.right, deltas.bottom);
+	return true;
+}
+
+ui::SnapGrid ui::SelectionGizmo::getSnapGrid(const QSizeF& renderTargetSize, int step) const {
+	SnapGrid grid;
+	if (step < 1)
+		return grid;
+
+	const QSizeF scale = getLayoutScale(renderTargetSize);
+	const QPointF origin = getGridOrigin(this->document_.getSelection().getParentBounds(), scale);
+	grid.origin = { origin.x() * scale.width(), origin.y() * scale.height() };
+	grid.cell = { step * scale.width(), step * scale.height() };
+	return grid;
 }
 
 bool ui::SelectionGizmo::cancel() {

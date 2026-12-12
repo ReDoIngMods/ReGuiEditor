@@ -38,7 +38,6 @@ namespace ui {
 
 		static constexpr float ZOOM_WHEEL_SENSITIVITY = 0.1f;
 		static constexpr float ZOOM_MENU_STEP = 1.1f;
-		static constexpr float GRID_BASE_SIZE = 45.0f;
 		static constexpr double CLICK_SLOP = 4.0; // The mouse travel in pixels up to which a press and a release are a click.
 		static constexpr int LIVE_PREVIEW_INTERVAL_MS = 16;
 
@@ -70,7 +69,9 @@ namespace ui {
 		bool needsFit_ = true;
 
 		bool showGrid_ = true;
-		bool snapToGrid_ = false;
+		bool snapToGrid_ = true;
+		int snapGridSize_ = 5;
+		bool showSnapGrid_ = true;
 		bool matchResolution_ = false;
 
 		Interaction interaction_ = Interaction::None;
@@ -82,7 +83,8 @@ namespace ui {
 
 		[[nodiscard]] QSize getPhysicalSize() const;
 		[[nodiscard]] QSizeF getCanvasSize() const;
-		[[nodiscard]] float getSnapCellSize(Qt::KeyboardModifiers modifiers) const;
+		// The snap step for a drag with these modifiers: 0 while Shift is held or snapping is off.
+		[[nodiscard]] int getSnapStep(Qt::KeyboardModifiers modifiers) const;
 
 		void ensureSwapChain();
 		void syncSwapChainSize();
@@ -112,6 +114,8 @@ namespace ui {
 
 		void setShowGrid(bool enabled);
 		void setSnapToGrid(bool enabled);
+		void setSnapGridSize(int size);
+		void setShowSnapGrid(bool enabled);
 		void setLivePreview(bool enabled);
 
 		// Resizes the game GUI's canvas and fits it to the view.
@@ -123,6 +127,7 @@ namespace ui {
 
 		[[nodiscard]] bool isShowingGrid() const { return this->showGrid_; }
 		[[nodiscard]] bool isSnappingToGrid() const { return this->snapToGrid_; }
+		[[nodiscard]] bool isShowingSnapGrid() const { return this->showSnapGrid_; }
 		[[nodiscard]] bool isLivePreview() const;
 		[[nodiscard]] bool isMatchingResolution() const { return this->matchResolution_; }
 

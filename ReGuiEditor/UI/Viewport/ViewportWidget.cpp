@@ -2,6 +2,8 @@
 
 #include <UI/Widgets/BusyTask.hpp>
 
+#include <algorithm>
+
 #include <Base/Log/LogCategory.hpp>
 #include <Base/Log/Logger.hpp>
 
@@ -69,8 +71,8 @@ QSizeF ui::ViewportWidget::getCanvasSize() const {
 	return QSizeF(static_cast<qreal>(this->gameGui_.getRenderTargetWidth()), static_cast<qreal>(this->gameGui_.getRenderTargetHeight()));
 }
 
-float ui::ViewportWidget::getSnapCellSize(Qt::KeyboardModifiers modifiers) const {
-	return this->snapToGrid_ && !(modifiers & Qt::AltModifier) ? GRID_BASE_SIZE : 0.0f;
+int ui::ViewportWidget::getSnapStep(Qt::KeyboardModifiers modifiers) const {
+	return this->snapToGrid_ && !(modifiers & Qt::ShiftModifier) ? this->snapGridSize_ : 0;
 }
 
 void ui::ViewportWidget::ensureSwapChain() {
@@ -148,6 +150,8 @@ void ui::ViewportWidget::renderNow(bool vsync) {
 	state.gameGuiView = this->gameGui_.getRenderShaderResourceView();
 	state.gizmoRect = this->gizmo_.getScreenRect(this->camera_, canvasSize);
 	state.showGrid = this->showGrid_;
+	if (this->snapToGrid_ && this->showSnapGrid_)
+		state.snapGrid = this->gizmo_.getSnapGrid(canvasSize, this->snapGridSize_);
 
 	this->viewportRenderer_.render(*this->swapChain_, state);
 
@@ -210,6 +214,16 @@ void ui::ViewportWidget::fit() {
 
 void ui::ViewportWidget::setShowGrid(bool enabled) {
 	this->showGrid_ = enabled;
+	this->requestRedraw(false);
+}
+
+void ui::ViewportWidget::setSnapGridSize(int size) {
+	this->snapGridSize_ = std::max(1, size);
+	this->requestRedraw(false);
+}
+
+void ui::ViewportWidget::setShowSnapGrid(bool enabled) {
+	this->showSnapGrid_ = enabled;
 	this->requestRedraw(false);
 }
 
@@ -395,7 +409,7 @@ void ui::ViewportWidget::mouseMoveEvent(QMouseEvent* event) {
 
 	switch (this->interaction_) {
 	case Interaction::Gizmo:
-		this->gizmo_.move(this->camera_, this->getCanvasSize(), this->getSnapCellSize(event->modifiers()), position);
+		this->gizmo_.move(this->camera_, this->getCanvasSize(), this->getSnapStep(event->modifiers()), position);
 		this->requestRedraw(false);
 		break;
 	case Interaction::Pan: {
@@ -426,7 +440,7 @@ void ui::ViewportWidget::mouseReleaseEvent(QMouseEvent* event) {
 	this->interaction_ = Interaction::None;
 
 	if (interaction == Interaction::Gizmo) {
-		if (this->gizmo_.release(this->camera_, this->getCanvasSize(), this->getSnapCellSize(event->modifiers()), position))
+		if (this->gizmo_.release(this->camera_, this->getCanvasSize(), this->getSnapStep(event->modifiers()), position))
 			this->pickWidget(position);
 	} else if (interaction == Interaction::Pan && this->isPickCandidate_) {
 		const QPointF travel = position - this->pressPosition_;
@@ -446,6 +460,12 @@ void ui::ViewportWidget::keyPressEvent(QKeyEvent* event) {
 		this->isPickCandidate_ = false;
 
 		this->updateCursor(this->mapFromGlobal(QCursor::pos()));
+		this->requestRedraw(false);
+		event->accept();
+		return;
+	}
+
+	if (this->gizmo_.nudge(this->getCanvasSize(), event->key(), event->modifiers(), this->snapGridSize_)) {
 		this->requestRedraw(false);
 		event->accept();
 		return;

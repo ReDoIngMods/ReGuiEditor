@@ -243,9 +243,21 @@ QWidget* ui::SettingsDialog::buildViewportPage() {
 	QWidget* page = beginPage(layout, "Viewport");
 
 	const platform::Configuration& config = this->config_.get();
-	this->addToggle(layout, page, "Show grid", "Draw the grid over the canvas when the editor starts.", &platform::Configuration::showGrid);
-	this->addToggle(layout, page, "Snap to grid", "Snap dragged widgets to the grid when the editor starts. Hold Alt while dragging to skip it.", &platform::Configuration::snapToGrid);
+	this->addToggle(layout, page, "Show grid", "Draw the background checkerboard when the editor starts.", &platform::Configuration::showGrid);
+	this->addToggle(layout, page, "Snap to grid", "Snap dragged widgets to the snap grid when the editor starts. Hold Shift while dragging to skip it.", &platform::Configuration::snapToGrid);
 	this->addToggle(layout, page, "Auto MyGUI resolution", "Pick the MyGUI resolution (skins and fonts) that fits the canvas size when the editor starts.", &platform::Configuration::matchResolution);
+
+	this->addToggle(layout, page, "Show snap grid", "Draw the snap grid over the canvas while Snap to grid is on.", &platform::Configuration::showSnapGrid);
+	QSpinBox* snapSize = new QSpinBox(page);
+	snapSize->setRange(1, 256);
+	snapSize->setSuffix(" px");
+	snapSize->setValue(config.snapGridSize);
+	fixWidth(snapSize, ui::SPACE_4 * 8);
+	addRow(layout, "Snap grid size", "The spacing widgets snap to, in layout units, measured from the top left of their parent. It also sets the steps of the arrow keys.", snapSize);
+	QObject::connect(snapSize, &QSpinBox::valueChanged, this, [this](int value) -> void {
+		this->config_.edit().snapGridSize = value;
+		this->save();
+	});
 
 	QWidget* size = new QWidget(page);
 	QHBoxLayout* sizeLayout = new QHBoxLayout(size);
@@ -384,6 +396,8 @@ void ui::SettingsDialog::resetPage(SettingsPage page) {
 	case SettingsPage::Viewport:
 		config.showGrid = defaults.showGrid;
 		config.snapToGrid = defaults.snapToGrid;
+		config.showSnapGrid = defaults.showSnapGrid;
+		config.snapGridSize = defaults.snapGridSize;
 		config.matchResolution = defaults.matchResolution;
 		config.canvasWidth = defaults.canvasWidth;
 		config.canvasHeight = defaults.canvasHeight;

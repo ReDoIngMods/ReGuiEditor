@@ -6,6 +6,8 @@
 #include <Render/Common/Viewport.hpp>
 #include <Render/Resources/SwapChain.hpp>
 
+#include <algorithm>
+
 bool ui::ViewportRenderer::initialize(rend::ResourceManager& resourceManager) {
 	bool isOk = true;
 
@@ -23,6 +25,7 @@ bool ui::ViewportRenderer::initialize(rend::ResourceManager& resourceManager) {
 
 	initPass(this->gridPass_, "$RGE_DATA/Shaders/gui_grid.hlsl", sizeof(GridConstants), "Viewport::Grid");
 	initPass(this->canvasPass_, "$RGE_DATA/Shaders/viewport_canvas.hlsl", sizeof(CanvasConstants), "Viewport::Canvas");
+	initPass(this->snapGridPass_, "$RGE_DATA/Shaders/viewport_snap_grid.hlsl", sizeof(SnapGridConstants), "Viewport::SnapGrid");
 	initPass(this->gizmoPass_, "$RGE_DATA/Shaders/viewport_gizmo.hlsl", sizeof(GizmoConstants), "Viewport::Gizmo");
 
 	this->sampler_ = resourceManager.createLinearSamplerState(rend::SamplerAddressMode::Clamp);
@@ -80,6 +83,29 @@ void ui::ViewportRenderer::render(rend::SwapChain& swapChain, const ViewState& s
 		params.blendState = this->blendState_.get();
 
 		(void)this->canvasPass_.draw(params);
+	}
+
+	const float snapSpacing = static_cast<float>(std::min(state.snapGrid.cell.width(), state.snapGrid.cell.height()));
+	if (snapSpacing * zoomPhysical >= MIN_SNAP_LINE_SPACING && state.canvasSize.width() > 0.0 && state.canvasSize.height() > 0.0) {
+		SnapGridConstants constants;
+		constants.pan[0] = static_cast<float>(state.pan.x());
+		constants.pan[1] = static_cast<float>(state.pan.y());
+		constants.canvasSize[0] = static_cast<float>(state.canvasSize.width());
+		constants.canvasSize[1] = static_cast<float>(state.canvasSize.height());
+		constants.zoom = state.zoom;
+		constants.dpr = state.dpr;
+		constants.origin[0] = static_cast<float>(state.snapGrid.origin.x());
+		constants.origin[1] = static_cast<float>(state.snapGrid.origin.y());
+		constants.cellSize[0] = static_cast<float>(state.snapGrid.cell.width());
+		constants.cellSize[1] = static_cast<float>(state.snapGrid.cell.height());
+
+		rend::FullscreenDrawParams params;
+		params.target = target.get();
+		params.viewport = viewport;
+		params.constants = &constants;
+		params.blendState = this->blendState_.get();
+
+		(void)this->snapGridPass_.draw(params);
 	}
 
 	if (state.gizmoRect) {

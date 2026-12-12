@@ -19,7 +19,9 @@ namespace platform {
 
 		// Viewport: what the editor starts with
 		bool showGrid = true;
-		bool snapToGrid = false;
+		bool snapToGrid = true;
+		bool showSnapGrid = true;
+		int snapGridSize = 5; // In layout units; the default grid step of the MyGUI LayoutEditor.
 		bool matchResolution = false;
 
 		int consoleFontSize = 13;
@@ -42,6 +44,8 @@ namespace platform {
 			archive.optional("fontSize", this->fontSize);
 			archive.optional("showGrid", this->showGrid);
 			archive.optional("snapToGrid", this->snapToGrid);
+			archive.optional("showSnapGrid", this->showSnapGrid);
+			archive.optional("snapGridSize", this->snapGridSize);
 			archive.optional("matchResolution", this->matchResolution);
 			archive.optional("consoleFontSize", this->consoleFontSize);
 			archive.optional("consoleMaxEntries", this->consoleMaxEntries);

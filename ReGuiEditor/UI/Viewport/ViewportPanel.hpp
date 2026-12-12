@@ -47,6 +47,8 @@ namespace ui {
 	public:
 		ViewportPanel(editor::Document& document, editor::CommandRegistry& commands, Menus& menus, IconCache& icons, rend::Renderer& renderer, gamegui::GameGui& gameGui, scripting::LuaRuntime& lua, QWidget* parent);
 
+		void setSnapGridSize(int size);
+
 	Q_SIGNALS:
 		// The first frame reached the screen.
 		void onFirstFramePresented();

@@ -35,6 +35,7 @@
     <ClCompile Include="Editor\Content\ContentBrowser.cpp" />
     <ClCompile Include="Editor\Document\Document.cpp" />
     <ClCompile Include="Editor\Document\LayoutCodec.cpp" />
+    <ClCompile Include="Editor\Snapping\GridSnap.cpp" />
     <ClCompile Include="Editor\Document\Selection.cpp" />
     <ClCompile Include="GameGui\Backend\MyGuiRenderManager.cpp" />
     <ClCompile Include="GameGui\Backend\MyGuiRenderTexture.cpp" />
@@ -203,6 +204,7 @@
     <ClInclude Include="Editor\Content\ContentBrowser.hpp" />
     <ClInclude Include="Editor\Document\Document.hpp" />
     <ClInclude Include="Editor\Document\LayoutCodec.hpp" />
+    <ClInclude Include="Editor\Snapping\GridSnap.hpp" />
     <ClInclude Include="Editor\Document\LayoutTypes.hpp" />
     <ClInclude Include="Editor\Document\Selection.hpp" />
     <ClInclude Include="GameGui\Backend\MyGuiRenderManager.hpp" />

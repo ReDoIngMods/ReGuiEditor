@@ -23,10 +23,13 @@ namespace editor {
 		std::vector<PropertyValue> values_;
 		std::vector<PropertyValue> scratchValues_;
 		std::optional<WidgetBounds> bounds_;
+		std::optional<WidgetBounds> parentBounds_;
 
 		// Writes one property through Lua and stores it on success. Does not refresh.
 		[[nodiscard]] bool applyProperty(size_t index, const PropertyValue& value);
 		[[nodiscard]] const PropertyDescriptor& getDescriptor(size_t index) const;
+
+		[[nodiscard]] static const LayoutTreeNode* findParentNode(const LayoutTreeNode& node, const base::Uuid& uniqueId);
 
 		// Drops schema, values and bounds. Emits onPropertiesChanged if there was something.
 		void clearState();
@@ -47,6 +50,8 @@ namespace editor {
 		[[nodiscard]] const PropertySchema* getSchema() const { return this->schema_.get(); }
 		[[nodiscard]] const std::vector<PropertyValue>& getValues() const { return this->values_; }
 		[[nodiscard]] const std::optional<WidgetBounds>& getBounds() const { return this->bounds_; }
+		// The parent of the selected widget; empty for the root, whose children measure from the top left of the canvas.
+		[[nodiscard]] const std::optional<WidgetBounds>& getParentBounds() const { return this->parentBounds_; }
 
 		// Index into getValues(), or npos.
 		[[nodiscard]] size_t findPropertyIndex(std::string_view name) const;

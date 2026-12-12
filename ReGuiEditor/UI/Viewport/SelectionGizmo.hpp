@@ -2,6 +2,7 @@
 #include "ViewportCamera.hpp"
 
 #include <Editor/Document/LayoutTypes.hpp>
+#include <Editor/Snapping/GridSnap.hpp>
 
 #include <QtCore/QPointF>
 #include <QtCore/QRectF>
@@ -22,6 +23,12 @@ namespace ui {
 		float top = 0.0f;
 		float right = 0.0f;
 		float bottom = 0.0f;
+	};
+
+	// Where the snap grid sits on the canvas, in render target pixels.
+	struct SnapGrid {
+		QPointF origin = { 0.0, 0.0 };
+		QSizeF cell = { 0.0, 0.0 };
 	};
 
 	// The outline of the selected widget over the canvas, with handles that resize it, and its body that moves it.
@@ -85,18 +92,21 @@ namespace ui {
 		// The mouse travel moves the grabbed edges: all four when the body is dragged.
 		[[nodiscard]] static EdgeDeltas getEdgeDeltas(int edges, float mouseDeltaX, float mouseDeltaY);
 
-		// The position of an edge after it snapped to the nearest line of a grid whose cells are `cellSize` pixels.
-		[[nodiscard]] static float snapEdge(float edge, float scale, float cellSize);
+		// Like the MyGUI LayoutEditor, a widget snaps in the coordinates of its parent: the grid starts at the parent's top left, and positions round to whole units.
+		[[nodiscard]] static QPointF getGridOrigin(const std::optional<editor::WidgetBounds>& parentPixels, const QSizeF& scale);
+
+		// The position of an edge after it snapped to the nearest line of the grid, which starts at `origin`.
+		[[nodiscard]] static float snapEdge(float edge, float origin, int step);
 
 		// Puts the edges that move on the lines of the grid.
-		[[nodiscard]] static EdgeDeltas snapEdgeDeltas(int edges, const editor::WidgetBounds& start, EdgeDeltas deltas, float scaleX, float scaleY, float cellSize);
+		[[nodiscard]] static EdgeDeltas snapEdgeDeltas(int edges, const editor::WidgetBounds& start, EdgeDeltas deltas, const QPointF& origin, int step);
 
 		// A resize may not turn the widget inside out.
 		[[nodiscard]] static EdgeDeltas clampEdgeDeltas(const editor::WidgetBounds& start, EdgeDeltas deltas);
 
 		[[nodiscard]] static editor::WidgetBounds applyEdgeDeltas(editor::WidgetBounds bounds, const EdgeDeltas& deltas);
 
-		void updateDeltas(const ViewportCamera& camera, const QSizeF& renderTargetSize, float snapCellSize, const QPointF& mouse);
+		void updateDeltas(const ViewportCamera& camera, const QSizeF& renderTargetSize, int snapStep, const QPointF& mouse);
 	public:
 		explicit SelectionGizmo(editor::Document& document) : document_(document) {}
 
@@ -105,11 +115,18 @@ namespace ui {
 		// Grabs a handle or the body under the mouse. False if there is nothing selected or under the mouse.
 		[[nodiscard]] bool press(const ViewportCamera& camera, const QSizeF& renderTargetSize, const QPointF& mouse);
 
-		// `snapCellSize` is the size in render target pixels of the grid cells that the dragged edges snap to, or 0 for no snapping.
-		void move(const ViewportCamera& camera, const QSizeF& renderTargetSize, float snapCellSize, const QPointF& mouse);
+		// `snapStep` is the spacing in layout units of the grid that the dragged edges snap to, or 0 for no snapping.
+		void move(const ViewportCamera& camera, const QSizeF& renderTargetSize, int snapStep, const QPointF& mouse);
 
 		// Finishes the drag and applies it to the widget. Returns true if the body was pressed and released without moving: the user clicked what is under the mouse.
-		[[nodiscard]] bool release(const ViewportCamera& camera, const QSizeF& renderTargetSize, float snapCellSize, const QPointF& mouse);
+		[[nodiscard]] bool release(const ViewportCamera& camera, const QSizeF& renderTargetSize, int snapStep, const QPointF& mouse);
+
+		// Arrow keys, as in the MyGUI LayoutEditor: the arrows move the widget to the previous or next grid line, with Ctrl they move its right or bottom edge,
+		// with Shift they move it one unit, with Ctrl and Shift they resize it one unit. True if the key was one of these and a widget is selected.
+		[[nodiscard]] bool nudge(const QSizeF& renderTargetSize, int key, Qt::KeyboardModifiers modifiers, int gridStep);
+
+		// The grid the selected widget snaps to, or the one that starts at the canvas corner if nothing is selected. Empty cells for a step below 1.
+		[[nodiscard]] SnapGrid getSnapGrid(const QSizeF& renderTargetSize, int step) const;
 
 		// Drops the drag without changing the widget. False if there was none.
 		bool cancel();

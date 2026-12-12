@@ -234,6 +234,7 @@ void ui::MainWindow::applySettings() {
 	}
 
 	this->output_->applySettings(config);
+	this->viewport_->setSnapGridSize(config.snapGridSize);
 
 	// The viewport toggles are start-up defaults; they are applied once, when the window is made.
 	if (this->appliedStartupSettings_)
@@ -248,6 +249,7 @@ void ui::MainWindow::applySettings() {
 	};
 	setChecked("view.showGrid", config.showGrid);
 	setChecked("view.snapToGrid", config.snapToGrid);
+	setChecked("view.showSnapGrid", config.showSnapGrid);
 	setChecked("view.matchResolution", config.matchResolution);
 }
 
@@ -284,7 +286,7 @@ void ui::MainWindow::buildMenus() {
 	addCommands(zoomMenu, { "view.zoomIn", "view.zoomOut", "view.resetZoom", "", "view.fit", "view.resetPan" });
 
 	viewMenu->addSeparator();
-	addCommands(viewMenu, { "view.showGrid", "view.snapToGrid", "", "view.matchResolution", "view.livePreview", "", "view.resetLayout" });
+	addCommands(viewMenu, { "view.showGrid", "view.snapToGrid", "view.showSnapGrid", "", "view.matchResolution", "view.livePreview", "", "view.resetLayout" });
 
 	QMenu* helpMenu = bar->addMenu("&Help");
 	addCommands(helpMenu, { "help.shortcuts" });
