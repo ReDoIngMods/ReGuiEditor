@@ -12,7 +12,8 @@ void gamegui::JsonGuiInstance::registerWidgetFactories() {
 
 	const char* types[] = {
 		"SubLayout",        "EffectBox",  "PreviewBox",
-		"JsonContainerBox", "EditorMenu", "HorizontalSliderBox"
+		"JsonContainerBox", "EditorMenu", "HorizontalSliderBox",
+		"HyperTextLine",    "HyperTextBox"
 	};
 
 	for (const char* type : types)

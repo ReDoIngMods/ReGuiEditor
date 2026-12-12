@@ -1,4 +1,5 @@
 #pragma once
+#include "PresentSurface.hpp"
 #include "SelectionGizmo.hpp"
 #include "ViewportCamera.hpp"
 #include "ViewportRenderer.hpp"
@@ -43,17 +44,15 @@ namespace ui {
 
 		enum class Interaction {
 			None,
-			Pan,    // The left button is down and moves the view
-			Gizmo   // The left button is down and moves the selection gizmo
+			Pan,   // A button is down and moves the view
+			Gizmo  // The left button is down and moves the selection gizmo
 		};
 
 		editor::Document& document_;
-		rend::Renderer& renderer_;
 		gamegui::GameGui& gameGui_;
 		scripting::LuaRuntime& lua_;
 
-		rend::SwapChainHandle swapChain_;
-		QSize swapChainSize_;
+		PresentSurface surface_;
 
 		ViewportRenderer viewportRenderer_;
 		ViewportCamera camera_;
@@ -82,17 +81,15 @@ namespace ui {
 
 		int lastZoomPercent_ = -1;
 
-		[[nodiscard]] QSize getPhysicalSize() const;
 		[[nodiscard]] QSizeF getCanvasSize() const;
 		// The snap step for a drag with these modifiers: 0 while Shift is held or snapping is off.
 		[[nodiscard]] int getSnapStep(Qt::KeyboardModifiers modifiers) const;
 
-		void ensureSwapChain();
-		void syncSwapChainSize();
 		void renderNow(bool vsync);
 
 		void cameraChanged();
 		void updateCursor(const QPointF& position);
+
 		void pickWidget(const QPointF& position, bool addToSelection);
 
 		// A left press: grabs the gizmo if it is under the mouse, else starts panning (and maybe a click).

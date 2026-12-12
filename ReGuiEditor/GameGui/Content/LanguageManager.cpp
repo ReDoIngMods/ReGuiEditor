@@ -70,6 +70,7 @@ void gamegui::LanguageManager::setCurrentLanguage(const std::string& language) {
 	}
 
 	this->currentLanguage_ = selected->name;
+	this->currentFolder_ = selected->folderName;
 
 	MyGUI::LanguageManager& languageManager = MyGUI::LanguageManager::getInstance();
 	languageManager.clearUserTags();

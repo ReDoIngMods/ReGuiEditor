@@ -286,7 +286,7 @@ void ui::MainWindow::buildMenus() {
 	addCommands(zoomMenu, { "view.zoomIn", "view.zoomOut", "view.resetZoom", "", "view.fit", "view.resetPan" });
 
 	viewMenu->addSeparator();
-	addCommands(viewMenu, { "view.showGrid", "view.snapToGrid", "view.showSnapGrid", "", "view.matchResolution", "view.livePreview", "", "view.resetLayout" });
+	addCommands(viewMenu, { "view.showGrid", "view.snapToGrid", "view.showSnapGrid", "", "view.matchResolution", "view.livePreview", "", "view.testMode", "", "view.resetLayout" });
 
 	QMenu* helpMenu = bar->addMenu("&Help");
 	addCommands(helpMenu, { "help.shortcuts" });

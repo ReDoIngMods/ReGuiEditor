@@ -25,6 +25,7 @@ namespace scripting {
 namespace ui {
 	class IconCache;
 	class Menus;
+	class TestWindow;
 	class ViewportWidget;
 
 	// The render view with its toolbar. Registers the `view.*` commands.
@@ -38,12 +39,17 @@ namespace ui {
 		static constexpr int MAX_CANVAS_SIDE = 8192;
 
 		editor::CommandRegistry& commands_;
+		IconCache& icons_;
+		rend::Renderer& renderer_;
+		gamegui::GameGui& gameGui_;
 		ViewportWidget* viewport_ = nullptr;
+		TestWindow* testWindow_ = nullptr;
 
 		// "1920 x 1080", "1920x1080" and "1920 * 1080" all work. Sides outside the supported range are rejected.
 		[[nodiscard]] static std::optional<QSize> parseCanvasSize(const QString& text);
 
 		void registerCommands();
+		void toggleTestMode();
 	public:
 		ViewportPanel(editor::Document& document, editor::CommandRegistry& commands, Menus& menus, IconCache& icons, rend::Renderer& renderer, gamegui::GameGui& gameGui, scripting::LuaRuntime& lua, QWidget* parent);
 

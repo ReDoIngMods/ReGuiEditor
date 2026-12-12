@@ -7,7 +7,7 @@
 #TitleBar QToolButton { border: 0; border-radius: 0; padding: 0; }
 #TitleBar QToolButton:hover { background: #34373D; }
 #TitleClose:hover { background: #C42B1C; }
-#FramelessDialog { background: #3A3D44; }
+#FramelessDialog, #TestWindow { background: #3A3D44; }
 QDockWidget[floating="true"] { border: 1px solid #3A3D44; }
 #DockTitleBar { background: #1B1C1F; border-bottom: 1px solid #141517; }
 #DockTitleBar QLabel { padding-left: 8px; font-weight: 600; }

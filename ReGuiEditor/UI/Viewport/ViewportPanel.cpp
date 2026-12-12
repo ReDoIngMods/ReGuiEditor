@@ -8,6 +8,7 @@
 
 #include <GameGui/GameGui.hpp>
 
+#include <UI/Test/TestWindow.hpp>
 #include <UI/Widgets/IconCache.hpp>
 #include <UI/Widgets/Scale.hpp>
 #include <UI/Widgets/Spacing.hpp>
@@ -44,7 +45,10 @@ std::optional<QSize> ui::ViewportPanel::parseCanvasSize(const QString& text) {
 
 ui::ViewportPanel::ViewportPanel(editor::Document& document, editor::CommandRegistry& commands, Menus& menus, IconCache& icons, rend::Renderer& renderer, gamegui::GameGui& gameGui, scripting::LuaRuntime& lua, QWidget* parent) :
 	QWidget(parent),
-	commands_(commands) {
+	commands_(commands),
+	icons_(icons),
+	renderer_(renderer),
+	gameGui_(gameGui) {
 
 	QVBoxLayout* layout = new QVBoxLayout(this);
 	layout->setContentsMargins(0, 0, 0, 0);
@@ -117,6 +121,10 @@ ui::ViewportPanel::ViewportPanel(editor::Document& document, editor::CommandRegi
 	addCommand("view.showGrid", "grid", "Toggle grid");
 	addCommand("view.snapToGrid", "snap", "Snap to grid (hold Shift to skip)");
 	addCommand("view.showSnapGrid", "snap-grid", "Show the snap grid while snapping");
+
+	addSeparator();
+
+	addCommand("view.testMode", "play", "Test Mode: work the GUI like in the game, in a window of its own");
 
 	bar->addStretch(1);
 
@@ -220,6 +228,20 @@ void ui::ViewportPanel::setSnapGridSize(int size) {
 	this->viewport_->setSnapGridSize(size);
 }
 
+void ui::ViewportPanel::toggleTestMode() {
+	if (!this->testWindow_) {
+		this->testWindow_ = new TestWindow(this->window(), this->icons_, this->renderer_, this->gameGui_);
+		QObject::connect(this->testWindow_, &TestWindow::onVisibilityChanged, this, [this](bool) -> void {
+			this->commands_.onStateChanged.emit();
+		});
+	}
+
+	if (this->testWindow_->isVisible())
+		this->testWindow_->hide();
+	else
+		this->testWindow_->open();
+}
+
 void ui::ViewportPanel::registerCommands() {
 	ViewportWidget* viewport = this->viewport_;
 	editor::CommandRegistry& commands = this->commands_;
@@ -257,6 +279,10 @@ void ui::ViewportPanel::registerCommands() {
 			viewport->setMatchResolution(!viewport->isMatchingResolution());
 			commands.onStateChanged.emit();
 		} });
+
+	commands.add({ "view.testMode", "Test Mode", { "F5" }, {},
+		[this]() -> bool { return this->testWindow_ && this->testWindow_->isVisible(); },
+		[this]() -> void { this->toggleTestMode(); } });
 
 	commands.add({ "view.livePreview", "Live Preview", {}, {},
 		[viewport]() -> bool { return viewport->isLivePreview(); },

@@ -8,22 +8,29 @@
 
 #include <algorithm>
 #include <array>
-#include <cctype>
 #include <format>
 #include <string>
 #include <string_view>
 #include <utility>
 
 
-constexpr std::array<std::string_view, 8> RESERVED_KEYS = { "Type", "Skin", "Name", "x", "y", "width", "height", "Childs" };
+// The structural keys and the engine's own keys of WidgetDOM, in the order the game lists them.
+constexpr auto ENGINE_KEYS = std::to_array<std::string_view>({
+	"Type", "Skin", "Name", "LayoutRule", "Effects", "ContainerData",
 
-constexpr auto HANDLED_KEYS = std::to_array<std::string_view>({
-	"Anchor",             "LayoutRule",          "GridItemSize",   "HorizontalAlign",   "VerticalAlign",
-	"RenderDepth",        "Layer",               "Hotbar",         "ToolTip",           "Popup",
-	"Cursor",             "DisableOnFocusSound", "HeightFromText", "BottomAnchored",    "GridScrollOffset",
-	"NeedScroll",         "CropEffect",          "CroppingWidget", "Effects",           "ContainerData",
-	"BlueprintPreview",   "ItemPreview",         "SubLayoutPath",  "RotatingSkinAngle", "RotatingSkinCenterX",
-	"RotatingSkinCenterY"
+	"x", "y", "width", "height", "Childs",
+	"onClick", "onClickData", "onClose", "onOpen",
+	"SubLayoutPath", "HorizontalAlign", "VerticalAlign",
+	"GridItemSize", "GridScrollOffset", "BottomAnchored",
+	"onTextEdit", "onTextEnter", "onPressed", "onReleased", "onDrag",
+	"onSliderChanged", "onSliderReleased", "onMouseWheel",
+	"PropagateButtonHighlight", "CaptionDisableReplacing",
+	"RotatingSkinAngle", "RotatingSkinCenterX", "RotatingSkinCenterY",
+	"Popup", "RenderDepth", "Layer", "Cursor", "BlueprintPreview",
+	"CropEffect", "InEffectLayer", "NeedScroll",
+	"Hotbar", "HotbarSettings", "Anchor", "CroppingWidget", "HeightFromText",
+	"DisableOnFocusSound", "OnFocusEffect", "DisableOnClickSound", "OnClickEffect",
+	"MaxTextWidth", "MaxTextWidthFontOverride"
 });
 
 struct EventKey {
@@ -41,16 +48,8 @@ constexpr auto EVENT_KEYS = std::to_array<EventKey>({
 	{"onTextEnter",  gamegui::GuiEventType::TextEnter }
 });
 
-bool gamegui::JsonGui::isReservedKey(std::string_view key) {
-	return std::find(RESERVED_KEYS.begin(), RESERVED_KEYS.end(), key) != RESERVED_KEYS.end();
-}
-
-bool gamegui::JsonGui::isHandledKey(std::string_view key) {
-	return std::find(HANDLED_KEYS.begin(), HANDLED_KEYS.end(), key) != HANDLED_KEYS.end();
-}
-
-bool gamegui::JsonGui::isEventKey(std::string_view key) {
-	return key.size() > 2 && key.starts_with("on") && std::isupper(static_cast<unsigned char>(key[2]));
+bool gamegui::JsonGui::isEngineKey(std::string_view key) {
+	return std::find(ENGINE_KEYS.begin(), ENGINE_KEYS.end(), key) != ENGINE_KEYS.end();
 }
 
 bool gamegui::JsonGui::toEventType(std::string_view key, gamegui::GuiEventType& type) {
@@ -67,6 +66,9 @@ bool gamegui::JsonGui::toEventType(std::string_view key, gamegui::GuiEventType& 
 
 bool gamegui::JsonGui::toPropertyValue(const base::JSONValue& value, std::string& output) {
 	switch (value.getType()) {
+	case base::JSONType::Null:
+		output.clear();
+		return true;
 	case base::JSONType::String:
 		output = value.as<std::string>();
 		return true;
@@ -95,4 +97,19 @@ const base::JSONValue& gamegui::JsonGui::getValue(const base::JSONValue& node, c
 std::string gamegui::JsonGui::getString(const base::JSONValue& node, const std::string& key, std::string fallback) {
 	const base::JSONValue& value = gamegui::JsonGui::getValue(node, key);
 	return value.isType(base::JSONType::String) ? value.as<std::string>() : std::move(fallback);
+}
+
+bool gamegui::JsonGui::getBool(const base::JSONValue& node, const std::string& key, bool fallback) {
+	const base::JSONValue& value = gamegui::JsonGui::getValue(node, key);
+	return value.isType(base::JSONType::Boolean) ? value.as<bool>() : fallback;
+}
+
+bool gamegui::JsonGui::isEmptyDocument(const base::JSONValue& document) {
+	if (document.isType(base::JSONType::Object))
+		return document.as<base::JSONObject>().empty();
+
+	if (document.isType(base::JSONType::Array))
+		return document.as<base::JSONArray>().empty();
+
+	return document.isType(base::JSONType::Null) || document.isType(base::JSONType::None);
 }

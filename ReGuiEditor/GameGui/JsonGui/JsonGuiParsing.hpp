@@ -8,15 +8,19 @@
 
 namespace gamegui {
 	namespace JsonGui {
-		[[nodiscard]] bool isReservedKey(std::string_view key);
-		[[nodiscard]] bool isHandledKey(std::string_view key);
+		// The keys the engine handles itself: they are never passed on to MyGUI.
+		[[nodiscard]] bool isEngineKey(std::string_view key);
 
-		[[nodiscard]] bool isEventKey(std::string_view key);
 		[[nodiscard]] bool toEventType(std::string_view key, GuiEventType& type);
 
+		// A scalar as the string MyGUI's setProperty takes. Null is an empty string.
 		[[nodiscard]] bool toPropertyValue(const base::JSONValue& value, std::string& output);
 
 		[[nodiscard]] const base::JSONValue& getValue(const base::JSONValue& node, const std::string& key);
 		[[nodiscard]] std::string getString(const base::JSONValue& node, const std::string& key, std::string fallback = "");
+		[[nodiscard]] bool getBool(const base::JSONValue& node, const std::string& key, bool fallback = false);
+
+		// Null, or an object or array without elements: what render does not open a gui for.
+		[[nodiscard]] bool isEmptyDocument(const base::JSONValue& document);
 	}
 }

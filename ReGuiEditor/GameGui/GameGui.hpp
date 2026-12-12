@@ -5,11 +5,14 @@
 #include "Blur/BlurrySubSkinRegistry.hpp"
 #include "Blur/BlurrySubSkinRenderer.hpp"
 #include "Content/DataManager.hpp"
+#include "Content/KeyBindings.hpp"
 #include "Content/LanguageManager.hpp"
 #include "Content/ResolutionManager.hpp"
 #include "Fonts/FontManager.hpp"
+#include "Containers/ContainerRegistry.hpp"
 #include "JsonGui/JsonGuiInstance.hpp"
 #include "JsonGui/JsonGuiTypes.hpp"
+#include "LayoutGui/LayoutGuiInstance.hpp"
 #include "LogListener.hpp"
 
 #include <Base/Cache/ICache.hpp>
@@ -39,6 +42,12 @@ namespace platform {
 }
 
 namespace gamegui {
+	enum class PointerButton {
+		Left,
+		Right,
+		Middle
+	};
+
 	class GameGui final {
 	public:
 		struct Deps {
@@ -93,11 +102,13 @@ namespace gamegui {
 		});
 
 		Deps deps_;
+		KeyBindings keyBindings_;
 
 		// Where progress texts go. Replaceable from any thread, e.g. by a dialog that shows resource names while a resolution loads.
 		std::mutex statusMutex_;
 		base::StatusSink statusSink_;
 		std::atomic<bool> isBusy_ = false;
+		std::atomic<uint32_t> nextGuiId_ = 1;
 
 		void reportStatus(std::string_view text);
 
@@ -119,6 +130,10 @@ namespace gamegui {
 		std::unique_ptr<BackgroundImageHelper> backgroundHelper_;
 
 		GuiEventQueue eventQueue_;
+		ContainerRegistry containers_;
+		int mouseWheel_ = 0;
+		bool isShiftDown_ = false;
+		bool isControlDown_ = false;
 
 		rend::RenderViewHandle renderView_;
 		uint32_t renderTargetWidth_ = 0;
@@ -136,7 +151,7 @@ namespace gamegui {
 		bool initializeLocalization();
 		bool initializeBackground();
 	public:
-		explicit GameGui(Deps deps) : deps_(std::move(deps)), statusSink_(deps_.status) {}
+		explicit GameGui(Deps deps) : deps_(std::move(deps)), keyBindings_(deps_.fileSystem), statusSink_(deps_.status) {}
 		~GameGui();
 
 		GameGui(const GameGui&) = delete;
@@ -159,6 +174,33 @@ namespace gamegui {
 		[[nodiscard]] uint32_t getResolutionHeight() const { return this->resolutionManager_ ? this->resolutionManager_->getResolutionHeight() : 0; }
 
 		[[nodiscard]] std::unique_ptr<JsonGuiInstance> createJsonGuiInstance(GuiSettings settings);
+
+		// Null if the file is not a layout.
+		[[nodiscard]] std::unique_ptr<LayoutGuiInstance> createLayoutGuiInstance(const std::string& layout, bool destroyOnClose, GuiSettings settings);
+
+		// The key the player bound to an action ("Use", "Create", ...), as it is written on screen.
+		[[nodiscard]] std::string getKeyBinding(const std::string& action) { return this->keyBindings_.getName(action); }
+
+		// Replaces the localisation tags (#{NAME}) of a text with what the current language says.
+		[[nodiscard]] std::string translateTags(const std::string& text) const;
+
+		// The folder of the current language's files, e.g. "English".
+		[[nodiscard]] std::string getLanguageFolder() const { return this->languageManager_ ? this->languageManager_->getCurrentFolder() : std::string(); }
+
+		// The size a text takes in a font, in the 720 units tall space of the scripts. A width of 0 keeps it on one line.
+		[[nodiscard]] std::pair<int, int> computeTextSize(const std::string& text, const std::string& fontName, int maxWidth) const;
+
+		[[nodiscard]] ContainerRegistry& getContainers() { return this->containers_; }
+
+		// The mouse and the keyboard, for testing the GUI like the game. Positions are in canvas pixels; a key is its scan code
+		// (DirectInput numbering) and the character it types, 0 for none.
+		void injectMouseMove(int x, int y);
+		void injectMouseButton(int x, int y, PointerButton button, bool pressed);
+		void injectMouseWheel(int x, int y, int delta);
+		void injectKeyPress(int scanCode, uint32_t character);
+		void injectKeyRelease(int scanCode);
+		// Shift and Control are not sent as keys; the GUI only asks whether they are down.
+		void injectModifiers(bool shift, bool control);
 		void dispatchPendingEvents() { this->eventQueue_.dispatch(); }
 
 		// Set while a canvas or resolution change runs on another thread. Nothing else may use the GUI then, so the update loop

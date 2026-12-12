@@ -1,5 +1,9 @@
 #include "GameGui.hpp"
 
+#include <MyGui/MyGUI_InputManager.h>
+#include <MyGui/MyGUI_MouseButton.h>
+#include <MyGui/MyGUI_KeyCode.h>
+
 #include "Background/BackgroundImageHelper.hpp"
 #include "Backend/MyGuiRenderManager.hpp"
 #include "Blur/BlurManager.hpp"
@@ -24,11 +28,15 @@
 #include <FreeImage/FreeImage.h>
 
 #include <MyGui/MyGUI_Exception.h>
+#include <MyGui/MyGUI_FontManager.h>
 #include <MyGui/MyGUI_Gui.h>
+#include <MyGui/MyGUI_IFont.h>
+#include <MyGui/MyGUI_LanguageManager.h>
 #include <MyGui/MyGUI_LogManager.h>
 #include <MyGui/MyGUI_LogSource.h>
 #include <MyGui/MyGUI_ResourceManager.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <string_view>
@@ -243,14 +251,177 @@ void gamegui::GameGui::shutdown() {
 }
 
 std::unique_ptr<gamegui::JsonGuiInstance> gamegui::GameGui::createJsonGuiInstance(GuiSettings settings) {
-	JsonGuiContext context = {
+	GuiContext context = {
 		.fileSystem = this->deps_.fileSystem,
 		.events = this->eventQueue_,
+		.containers = this->containers_,
 		.canvasWidth = this->renderTargetWidth_,
 		.canvasHeight = this->renderTargetHeight_
 	};
 
-	return std::make_unique<JsonGuiInstance>(std::move(settings), std::move(context));
+	return std::make_unique<JsonGuiInstance>(this->nextGuiId_++, std::move(settings), std::move(context));
+}
+
+std::unique_ptr<gamegui::LayoutGuiInstance> gamegui::GameGui::createLayoutGuiInstance(const std::string& layout, bool destroyOnClose, GuiSettings settings) {
+	GuiContext context = {
+		.fileSystem = this->deps_.fileSystem,
+		.events = this->eventQueue_,
+		.containers = this->containers_,
+		.canvasWidth = this->renderTargetWidth_,
+		.canvasHeight = this->renderTargetHeight_
+	};
+
+	auto gui = std::make_unique<LayoutGuiInstance>(this->nextGuiId_++, std::move(settings), std::move(context), destroyOnClose);
+	if (!gui->load(layout))
+		return nullptr;
+
+	return gui;
+}
+
+std::string gamegui::GameGui::translateTags(const std::string& text) const {
+	return MyGUI::LanguageManager::getInstance().replaceTags(text).asUTF8();
+}
+
+std::pair<int, int> gamegui::GameGui::computeTextSize(const std::string& text, const std::string& fontName, int maxWidth) const {
+	constexpr float VIEW_HEIGHT = 720.0f;
+	constexpr int COLOUR_CODE_LENGTH = 7; // #RRGGBB
+
+	MyGUI::FontManager& fonts = MyGUI::FontManager::getInstance();
+	MyGUI::IFont* font = fonts.getByName(fontName);
+	if (!font)
+		font = fonts.getByName(fonts.getDefaultFont());
+
+	if (!font || this->renderTargetHeight_ == 0)
+		return { 0, 0 };
+
+	const float scale = static_cast<float>(this->renderTargetHeight_) / VIEW_HEIGHT;
+	const float limit = static_cast<float>(maxWidth) * scale;
+
+	const auto isHexDigit = [](MyGUI::Char character) -> bool {
+		return (character >= '0' && character <= '9') || (character >= 'a' && character <= 'f') || (character >= 'A' && character <= 'F');
+	};
+
+	const auto advance = [font](MyGUI::Char character) -> float {
+		const MyGUI::GlyphInfo* glyph = font->getGlyphInfo(character);
+		return glyph ? glyph->advance : 0.0f;
+	};
+
+	const MyGUI::UString translated = MyGUI::LanguageManager::getInstance().replaceTags(text);
+	const auto& characters = translated.asUTF32();
+
+	float widest = 0.0f;
+	float lineWidth = 0.0f;
+	float wordWidth = 0.0f;
+	int lines = 1;
+
+	// A word moves to the next line when it does not fit on this one.
+	const auto endWord = [&]() -> void {
+		if (limit > 0.0f && lineWidth > 0.0f && lineWidth + wordWidth > limit) {
+			widest = std::max(widest, lineWidth);
+			lineWidth = 0.0f;
+			++lines;
+		}
+
+		lineWidth += wordWidth;
+		wordWidth = 0.0f;
+	};
+
+	for (size_t index = 0; index < characters.size(); ++index) {
+		const MyGUI::Char character = characters[index];
+
+		// A colour code takes no room.
+		if (character == '#' && index + COLOUR_CODE_LENGTH <= characters.size()) {
+			bool isCode = true;
+			for (size_t offset = 1; offset < COLOUR_CODE_LENGTH; ++offset)
+				isCode = isCode && isHexDigit(characters[index + offset]);
+
+			if (isCode) {
+				index += COLOUR_CODE_LENGTH - 1;
+				continue;
+			}
+		}
+
+		if (character == '\n') {
+			endWord();
+			widest = std::max(widest, lineWidth);
+			lineWidth = 0.0f;
+			++lines;
+		} else if (character == ' ') {
+			endWord();
+			lineWidth += advance(character);
+		} else {
+			wordWidth += advance(character);
+		}
+	}
+
+	endWord();
+	widest = std::max(widest, lineWidth);
+
+	const float height = static_cast<float>(lines * font->getDefaultHeight());
+	return { static_cast<int>(widest / scale), static_cast<int>(height / scale) };
+}
+
+void gamegui::GameGui::injectMouseMove(int x, int y) {
+	if (!this->isBusy_)
+		MyGUI::InputManager::getInstance().injectMouseMove(x, y, this->mouseWheel_);
+}
+
+void gamegui::GameGui::injectMouseButton(int x, int y, PointerButton button, bool pressed) {
+	if (this->isBusy_)
+		return;
+
+	MyGUI::MouseButton id = MyGUI::MouseButton::Left;
+	if (button == PointerButton::Right)
+		id = MyGUI::MouseButton::Right;
+	else if (button == PointerButton::Middle)
+		id = MyGUI::MouseButton::Middle;
+
+	MyGUI::InputManager& input = MyGUI::InputManager::getInstance();
+	if (pressed)
+		input.injectMousePress(x, y, id);
+	else
+		input.injectMouseRelease(x, y, id);
+}
+
+void gamegui::GameGui::injectMouseWheel(int x, int y, int delta) {
+	if (this->isBusy_)
+		return;
+
+	this->mouseWheel_ += delta;
+	MyGUI::InputManager::getInstance().injectMouseMove(x, y, this->mouseWheel_);
+}
+
+void gamegui::GameGui::injectKeyPress(int scanCode, uint32_t character) {
+	if (!this->isBusy_)
+		MyGUI::InputManager::getInstance().injectKeyPress(MyGUI::KeyCode::Enum(scanCode), character);
+}
+
+void gamegui::GameGui::injectKeyRelease(int scanCode) {
+	if (!this->isBusy_)
+		MyGUI::InputManager::getInstance().injectKeyRelease(MyGUI::KeyCode::Enum(scanCode));
+}
+
+void gamegui::GameGui::injectModifiers(bool shift, bool control) {
+	if (this->isBusy_)
+		return;
+
+	MyGUI::InputManager& input = MyGUI::InputManager::getInstance();
+
+	if (shift != this->isShiftDown_) {
+		this->isShiftDown_ = shift;
+		if (shift)
+			input.injectKeyPress(MyGUI::KeyCode::LeftShift);
+		else
+			input.injectKeyRelease(MyGUI::KeyCode::LeftShift);
+	}
+
+	if (control != this->isControlDown_) {
+		this->isControlDown_ = control;
+		if (control)
+			input.injectKeyPress(MyGUI::KeyCode::LeftControl);
+		else
+			input.injectKeyRelease(MyGUI::KeyCode::LeftControl);
+	}
 }
 
 void gamegui::GameGui::reportStatus(std::string_view text) {

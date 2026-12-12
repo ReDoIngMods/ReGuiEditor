@@ -1,9 +1,11 @@
 #include "WrapSm.hpp"
 
 #include "WrapColor.hpp"
+#include "WrapContainer.hpp"
 #include "WrapGui.hpp"
 #include "WrapJson.hpp"
 #include "WrapJsonGui.hpp"
+#include "WrapLocalPlayer.hpp"
 #include "WrapLog.hpp"
 #include "WrapNoise.hpp"
 #include "WrapQuat.hpp"
@@ -73,9 +75,11 @@ void scripting::WrapSm::wrap(lua_State* L) {
 	UserdataRegistry& registry = getEnvironment(L).runtime.getUserdataRegistry();
 
 	WrapColor::wrap(L, registry);
+	WrapContainer::wrap(L);
 	WrapGui::wrap(L);
 	WrapJson::wrap(L);
 	WrapJsonGui::wrap(L);
+	WrapLocalPlayer::wrap(L);
 	WrapLog::wrap(L);
 	WrapNoise::wrap(L);
 	WrapQuat::wrap(L, registry);

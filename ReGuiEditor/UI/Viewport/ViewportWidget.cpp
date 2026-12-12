@@ -30,9 +30,9 @@
 ui::ViewportWidget::ViewportWidget(editor::Document& document, rend::Renderer& renderer, gamegui::GameGui& gameGui, scripting::LuaRuntime& lua, QWidget* parent) :
 	QWidget(parent),
 	document_(document),
-	renderer_(renderer),
 	gameGui_(gameGui),
 	lua_(lua),
+	surface_(*this, renderer.getResourceManager()),
 	gizmo_(document) {
 
 	this->setAttribute(Qt::WA_NativeWindow);
@@ -62,11 +62,6 @@ ui::ViewportWidget::ViewportWidget(editor::Document& document, rend::Renderer& r
 	document.getSelection().onChanged.connect([this]() -> void { this->requestRedraw(false); });
 }
 
-QSize ui::ViewportWidget::getPhysicalSize() const {
-	const qreal dpr = this->devicePixelRatioF();
-	return QSize(static_cast<int>(std::lround(this->width() * dpr)), static_cast<int>(std::lround(this->height() * dpr)));
-}
-
 QSizeF ui::ViewportWidget::getCanvasSize() const {
 	return QSizeF(static_cast<qreal>(this->gameGui_.getRenderTargetWidth()), static_cast<qreal>(this->gameGui_.getRenderTargetHeight()));
 }
@@ -75,53 +70,13 @@ int ui::ViewportWidget::getSnapStep(Qt::KeyboardModifiers modifiers) const {
 	return this->snapToGrid_ && !(modifiers & Qt::ShiftModifier) ? this->snapGridSize_ : 0;
 }
 
-void ui::ViewportWidget::ensureSwapChain() {
-	if (this->swapChain_)
-		return;
-
-	const QSize physicalSize = this->getPhysicalSize();
-	if (physicalSize.width() <= 0 || physicalSize.height() <= 0)
-		return;
-
-	// Asking for the id creates the native window, which sends WinIdChange; read it before the swap chain exists.
-	void* window = reinterpret_cast<void*>(this->winId());
-
-	this->swapChain_ = this->renderer_.getResourceManager().createSwapChain(window);
-	if (!this->swapChain_) {
-		LOG_ERROR(CATEGORY_UI, "Failed to create the swap chain of the viewport.");
-		return;
-	}
-
-	this->swapChainSize_ = QSize();
-	this->syncSwapChainSize();
-}
-
-void ui::ViewportWidget::syncSwapChainSize() {
-	if (!this->swapChain_ || this->gameGui_.isBusy())
-		return;
-
-	const QSize physicalSize = this->getPhysicalSize();
-	if (physicalSize.width() <= 0 || physicalSize.height() <= 0 || physicalSize == this->swapChainSize_)
-		return;
-
-	if (!this->swapChain_->resize(static_cast<UINT>(physicalSize.width()), static_cast<UINT>(physicalSize.height()))) {
-		LOG_ERROR(CATEGORY_UI, "Failed to resize the swap chain of the viewport to {}x{}.", physicalSize.width(), physicalSize.height());
-
-		this->swapChain_.reset();
-		return;
-	}
-
-	this->swapChainSize_ = physicalSize;
-}
-
 void ui::ViewportWidget::renderNow(bool vsync) {
 	// A canvas or resolution change on another thread owns the GUI; the frame is drawn when it is done.
 	if (!this->isVisible() || this->gameGui_.isBusy())
 		return;
 
-	this->ensureSwapChain();
-	this->syncSwapChainSize();
-	if (!this->swapChain_)
+	rend::SwapChain* swapChain = this->surface_.acquire();
+	if (!swapChain)
 		return;
 
 	if (this->needsFit_ && this->width() > 0 && this->height() > 0) {
@@ -137,7 +92,7 @@ void ui::ViewportWidget::renderNow(bool vsync) {
 	}
 
 	const rend::Color background(ViewportRenderer::BACKGROUND_COLOR[0], ViewportRenderer::BACKGROUND_COLOR[1], ViewportRenderer::BACKGROUND_COLOR[2], 1.0f);
-	if (!this->swapChain_->clearRenderTarget(background))
+	if (!swapChain->clearRenderTarget(background))
 		return;
 
 	const QSizeF canvasSize = this->getCanvasSize();
@@ -154,9 +109,9 @@ void ui::ViewportWidget::renderNow(bool vsync) {
 	if (this->snapToGrid_ && this->showSnapGrid_)
 		state.snapGrid = this->gizmo_.getSnapGrid(canvasSize, this->snapGridSize_);
 
-	this->viewportRenderer_.render(*this->swapChain_, state);
+	this->viewportRenderer_.render(*swapChain, state);
 
-	if (!this->swapChain_->present(vsync))
+	if (!swapChain->present(vsync))
 		return;
 
 	if (!this->firstFramePresented_) {
@@ -327,8 +282,7 @@ bool ui::ViewportWidget::event(QEvent* event) {
 	switch (event->type()) {
 	case QEvent::WinIdChange:
 		// The old window is gone, and the swap chain belonged to it.
-		this->swapChain_.reset();
-		this->swapChainSize_ = QSize();
+		this->surface_.release();
 		this->requestRedraw(false);
 		break;
 	case QEvent::DevicePixelRatioChange:
@@ -390,6 +344,15 @@ void ui::ViewportWidget::beginPress(const QPointF& position, Qt::KeyboardModifie
 }
 
 void ui::ViewportWidget::mousePressEvent(QMouseEvent* event) {
+	if (event->button() == Qt::MiddleButton) {
+		this->setFocus(Qt::MouseFocusReason);
+		this->pressPosition_ = event->position();
+		this->lastPosition_ = event->position();
+		this->interaction_ = Interaction::Pan;
+		this->isPickCandidate_ = false;
+		return;
+	}
+
 	if (event->button() != Qt::LeftButton) {
 		QWidget::mousePressEvent(event);
 		return;
@@ -438,7 +401,7 @@ void ui::ViewportWidget::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void ui::ViewportWidget::mouseReleaseEvent(QMouseEvent* event) {
-	if (event->button() != Qt::LeftButton) {
+	if (event->button() != Qt::LeftButton && event->button() != Qt::MiddleButton) {
 		QWidget::mouseReleaseEvent(event);
 		return;
 	}
@@ -446,6 +409,11 @@ void ui::ViewportWidget::mouseReleaseEvent(QMouseEvent* event) {
 	const QPointF position = event->position();
 	const Interaction interaction = this->interaction_;
 	this->interaction_ = Interaction::None;
+
+	if (event->button() == Qt::MiddleButton) {
+		this->updateCursor(position);
+		return;
+	}
 
 	if (interaction == Interaction::Gizmo) {
 		if (this->gizmo_.release(this->camera_, this->getCanvasSize(), this->getSnapStep(event->modifiers()), position))

@@ -3,34 +3,59 @@
 
 #include "JsonGuiInstance.hpp"
 
+#include <GameGui/Containers/ContainerRegistry.hpp>
 #include <Platform/FileSystem/FileSystem.hpp>
 
 #include "JsonGuiLayout.hpp"
 #include "JsonGuiOverlay.hpp"
 #include "JsonGuiParsing.hpp"
 
+#include <Base/Json/JSONFwd.hpp>
+#include <Base/Json/JSONObject.hpp>
 #include <Base/Json/JSONValue.hpp>
 
 #include <MyGui/MyGUI_Align.h>
+#include <MyGui/MyGUI_Delegate.h>
 #include <MyGui/MyGUI_Gui.h>
 #include <MyGui/MyGUI_RenderManager.h>
+#include <MyGui/MyGUI_SkinManager.h>
+#include <MyGui/MyGUI_TextBox.h>
 #include <MyGui/MyGUI_Types.h>
 #include <MyGui/MyGUI_Widget.h>
+#include <MyGui/MyGUI_WidgetManager.h>
 
-#include <Base/Json/JSONFwd.hpp>
-#include <Base/Json/JSONObject.hpp>
-
-#include <cmath>
+#include <algorithm>
 #include <exception>
+#include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 
-constexpr int MAX_BUILD_DEPTH = 1024;
+constexpr float VIEW_HEIGHT = 720.0f;
+constexpr int DEFAULT_SIZE = 100;
+constexpr std::string_view DEFAULT_POPUP_LAYER = "DragAndDrop";
 
-using EventBinding = std::pair<std::string_view, const base::JSONValue*>;
+// The hotbar the engine puts into a gui. The game does not say where; this is the bottom middle of the root.
+constexpr int HOTBAR_SLOT_SIZE = 74;
+constexpr int HOTBAR_MARGIN = 8;
+
+gamegui::JsonGuiInstance::JsonGuiInstance(uint32_t id, GuiSettings settings, GuiContext context) : id_(id), settings_(std::move(settings)), context_(context) {
+	MyGUI::Gui::getInstance().eventFrameStart += MyGUI::newDelegate(this, &JsonGuiInstance::onFrameStart);
+}
+
+gamegui::JsonGuiInstance::~JsonGuiInstance() {
+	if (MyGUI::Gui* gui = MyGUI::Gui::getInstancePtr())
+		gui->eventFrameStart -= MyGUI::newDelegate(this, &JsonGuiInstance::onFrameStart);
+
+	this->destroyAll();
+}
+
+int gamegui::JsonGuiInstance::toPixels(float units) const {
+	return static_cast<int>(units * static_cast<float>(this->context_.canvasHeight) / VIEW_HEIGHT);
+}
 
 [[nodiscard]] static MyGUI::Widget* createWidget(MyGUI::Widget* parent, const std::string& layer, const std::string& type, const std::string& skin, const MyGUI::IntCoord& coord, const std::string& name) {
 	try {
@@ -39,7 +64,7 @@ using EventBinding = std::pair<std::string_view, const base::JSONValue*>;
 
 		return MyGUI::Gui::getInstance().createWidgetT(type, skin, coord, MyGUI::Align::Default, layer, name);
 	} catch (const std::exception& exception) {
-		LOG_ERROR(CATEGORY_GUI, "JsonGui: failed to create widget '{}' ({}): {}", name.c_str(), type.c_str(), exception.what());
+		LOG_ERROR(CATEGORY_GUI, "JsonGui: Error parsing widget : '{}' ({}): {}", name, type, exception.what());
 		return nullptr;
 	}
 }
@@ -50,168 +75,367 @@ static void applyAlignment(MyGUI::Widget* widget, const base::JSONValue& node) {
 	if (!horizontalAlign.isType(base::JSONType::String) && !verticalAlign.isType(base::JSONType::String))
 		return;
 
-	widget->setAlign(gamegui::JsonGui::toAlign(gamegui::JsonGui::getString(node, "HorizontalAlign"), gamegui::JsonGui::getString(node, "VerticalAlign")));
-}
-
-static void applyNodeAnchor(MyGUI::Widget* widget, const base::JSONValue& node, MyGUI::Widget* parent, const MyGUI::IntCoord& coord) {
-	const base::JSONValue& anchor = gamegui::JsonGui::getValue(node, "Anchor");
-	if (!anchor.isType(base::JSONType::String))
-		return;
-
-	const MyGUI::IntSize parentSize = parent ? parent->getClientCoord().size() : MyGUI::RenderManager::getInstance().getViewSize();
-	gamegui::JsonGui::applyAnchor(widget, anchor.as<std::string>(), parentSize, coord.point());
-}
-
-static void applyProperties(MyGUI::Widget* widget, const base::JSONValue& node, const std::string& name, std::vector<EventBinding>& events) {
-	std::string propertyValue;
-	for (const auto& [key, value] : node.as<base::JSONObject>()) {
-		if (gamegui::JsonGui::isReservedKey(key) || gamegui::JsonGui::isHandledKey(key))
-			continue;
-
-		if (gamegui::JsonGui::isEventKey(key)) {
-			events.emplace_back(key, &value);
-			continue;
-		}
-
+	const auto forward = [&](const std::string& key, const base::JSONValue& value) -> void {
+		std::string propertyValue;
 		if (!gamegui::JsonGui::toPropertyValue(value, propertyValue)) {
-			if (!value.isType(base::JSONType::Null))
-				LOG_WARNING(CATEGORY_GUI, "JsonGui: property '{}' of widget '{}' has an unsupported value type.", key.c_str(), name.c_str());
-
-			continue;
+			LOG_WARNING(CATEGORY_GUI, "JsonGui: property '{}' of widget '{}' has an unsupported value type.", key, dom.name);
+			return;
 		}
 
 		widget->setProperty(key, propertyValue);
+	};
+
+	const base::JSONObject& object = node.as<base::JSONObject>();
+
+	// The length limit comes first, so that the caption is not cut by a limit that is set after it.
+	if (const auto limit = object.find("MaxTextLength"); limit != object.end())
+		forward(limit->first, limit->second);
+
+	for (const auto& [key, value] : object) {
+		if (key == "MaxTextLength" || gamegui::JsonGui::isEngineKey(key) || (dom.behavior && dom.behavior->consumes(key)))
+			continue;
+
+		// The wrapping applies to the caption, so it is set again once everything is in.
+		if (key == "WordWrap")
+			wordWrap = &value;
+
+		forward(key, value);
+	}
+
+	if (wordWrap)
+		forward("WordWrap", *wordWrap);
+
+	if (gamegui::JsonGui::getString(node, "Cursor") == "Draggable")
+		widget->setUserString("Draggable", "Yes");
+
+	if (gamegui::JsonGui::getBool(node, "PropagateButtonHighlight"))
+		widget->setUserString("PropagateButtonHighlight", "true");
+
+	if (const base::JSONValue& depth = gamegui::JsonGui::getValue(node, "RenderDepth"); depth.isType(base::JSONType::Integer) || depth.isType(base::JSONType::FloatingPoint))
+		widget->setDepth(depth.getOr(0));
+}
+
+void gamegui::JsonGuiInstance::syncEvents(JsonDomNode& dom, const base::JSONValue& node, bool isRoot) {
+	WidgetEvents& events = this->widgetEvents_[dom.widget];
+	events.name = dom.name;
+	events.handlers = {};
+	events.clickData = base::JSONValue();
+
+	const base::JSONValue& clickData = gamegui::JsonGui::getValue(node, "onClickData");
+	const base::JSONValue* clickDataPointer = clickData.isType(base::JSONType::None) ? nullptr : &clickData;
+
+	for (const auto& [key, value] : node.as<base::JSONObject>()) {
+		if (key.starts_with("on") && gamegui::JsonGui::isEngineKey(key) && key != "onClickData")
+			this->bindEvent(dom, dom.name, key, value, clickDataPointer, isRoot);
 	}
 }
 
-bool gamegui::JsonGuiInstance::loadSubLayout(const std::string& path, int depth, base::JSONValue& output) const {
-	if (path.empty()) {
-		LOG_WARNING(CATEGORY_GUI, "JsonGui: SubLayout has no 'SubLayoutPath'.");
-		return false;
+void gamegui::JsonGuiInstance::syncLayout(JsonDomNode& dom, const base::JSONValue& node) {
+	const gamegui::JsonGui::LayoutRule rule = gamegui::JsonGui::toLayoutRule(gamegui::JsonGui::getString(node, "LayoutRule"));
+
+	std::vector<gamegui::JsonGui::FlowItem> flow;
+	for (const std::unique_ptr<JsonDomNode>& child : dom.children) {
+		if (!child || child->isPopup)
+			continue;
+
+		flow.push_back({ child->widget, child->offset, child->horizontalAlign, child->verticalAlign });
 	}
 
-	if (depth >= MAX_BUILD_DEPTH) {
-		LOG_ERROR(CATEGORY_GUI, "JsonGui: SubLayout '{}' exceeds the maximum nesting depth.", path.c_str());
-		return false;
+	// A parent that stopped laying out its children gives them their own places back.
+	if (rule == gamegui::JsonGui::LayoutRule::Absolute && dom.layoutRule != gamegui::JsonGui::LayoutRule::Absolute) {
+		for (const gamegui::JsonGui::FlowItem& item : flow)
+			item.widget->setPosition(item.offset);
 	}
 
-	if (!this->context_.fileSystem.readJsonFile(path, output)) {
-		LOG_ERROR(CATEGORY_GUI, "JsonGui: failed to read or parse SubLayout '{}'.", path);
-		return false;
+	dom.layoutRule = rule;
+
+	const base::JSONValue& gridItemSize = gamegui::JsonGui::getValue(node, "GridItemSize");
+	const MyGUI::IntSize gridSize(
+		this->toPixels(static_cast<float>(gamegui::JsonGui::getValue(gridItemSize, "width").getOr(0.0))),
+		this->toPixels(static_cast<float>(gamegui::JsonGui::getValue(gridItemSize, "height").getOr(0.0)))
+	);
+
+	const base::JSONValue& gridScroll = gamegui::JsonGui::getValue(node, "GridScrollOffset");
+	const MyGUI::IntPoint gridScrollOffset(
+		this->toPixels(static_cast<float>(gamegui::JsonGui::getValue(gridScroll, "left").getOr(0.0))),
+		this->toPixels(static_cast<float>(gamegui::JsonGui::getValue(gridScroll, "top").getOr(0.0)))
+	);
+
+	gamegui::JsonGui::applyLayout(dom.widget, rule, flow, gridSize, gridScrollOffset);
+}
+
+void gamegui::JsonGuiInstance::syncChildren(JsonDomNode& dom, const base::JSONValue& node, int depth, bool force, MyGUI::Widget* scrollOwner) {
+	const base::JSONValue& childs = gamegui::JsonGui::getValue(node, "Childs");
+	const size_t count = childs.isType(base::JSONType::Array) ? childs.as<base::JSONArray>().size() : 0;
+
+	// What is left over after the last child of the node is gone.
+	while (dom.children.size() > count) {
+		if (dom.children.back())
+			this->destroyNode(*dom.children.back());
+
+		dom.children.pop_back();
 	}
+
+	dom.children.resize(count);
+
+	for (size_t index = 0; index < count; ++index)
+		(void)this->syncNode(dom.children[index], childs.as<base::JSONArray>()[index], dom.widget, depth + 1, force, scrollOwner);
+}
+
+bool gamegui::JsonGuiInstance::syncNode(std::unique_ptr<JsonDomNode>& slot, const base::JSONValue& rawNode, MyGUI::Widget* parent, int depth, bool force, MyGUI::Widget* scrollOwner) {
+	const auto fail = [&]() -> bool {
+		if (slot) {
+			this->destroyNode(*slot);
+			slot.reset();
+		}
+
+		return false;
+	};
+
+	if (depth > MAX_DEPTH) {
+		LOG_ERROR(CATEGORY_GUI, "JsonGui: Max Depth in JsonLayout {} exceeded.", MAX_DEPTH);
+		return fail();
+	}
+
+	if (!rawNode.isType(base::JSONType::Object)) {
+		LOG_ERROR(CATEGORY_GUI, "JsonGui: Error parsing widget, Widget is not an object.");
+		return fail();
+	}
+
+	const bool isRoot = !parent;
+	const base::JSONValue* resolved = this->resolveNode(rawNode, isRoot, depth);
+	if (!resolved || !resolved->isType(base::JSONType::Object))
+		return fail();
+
+	const base::JSONValue& node = *resolved;
+
+	const std::string type = gamegui::JsonGui::getString(node, "Type", "Widget");
+	const std::string name = gamegui::JsonGui::getString(node, "Name");
+	const std::string skin = gamegui::JsonGui::getString(node, "Skin");
+	const bool isPopup = parent && gamegui::JsonGui::getBool(node, "Popup");
+
+	// A widget cannot change its type, skin or name: another one takes its place.
+	if (slot && (slot->type != type || slot->skin != skin || slot->name != name || slot->isPopup != isPopup))
+		(void)fail();
+
+	const auto units = [&](const char* key, int fallback) -> int {
+		const base::JSONValue& value = gamegui::JsonGui::getValue(node, key);
+		return this->toPixels(static_cast<float>(value.getOr(static_cast<double>(fallback))));
+	};
+
+	const MyGUI::IntCoord coord(units("x", 0), units("y", 0), units("width", DEFAULT_SIZE), units("height", DEFAULT_SIZE));
+
+	bool created = false;
+	if (!slot) {
+		MyGUI::Widget* widget = isPopup
+			? this->createWidget(nullptr, gamegui::JsonGui::getString(node, "Layer", std::string(DEFAULT_POPUP_LAYER)), type, skin, coord, name)
+			: this->createWidget(parent, this->settings_.getRootLayer(), type, skin, coord, name);
+
+		if (!widget)
+			return false;
+
+		slot = std::make_unique<JsonDomNode>();
+		slot->widget = widget;
+		slot->type = type;
+		slot->skin = skin;
+		slot->name = name;
+		slot->isPopup = isPopup;
+		slot->behavior = createBehavior(*this, widget, type);
+
+		if (gamegui::JsonGui::isBlankSkin(skin) && parent)
+			gamegui::JsonGui::addBlankSkinOverlay(widget, skin);
+
+		created = true;
+	}
+
+	JsonDomNode& dom = *slot;
+
+	const size_t hash = this->computeHash(node, coord, isRoot);
+	const bool apply = created || force || hash != dom.hash;
+	if (apply) {
+		dom.hash = hash;
+		dom.offset = coord.point();
+
+		if (isRoot) {
+			const std::string anchorName = gamegui::JsonGui::getString(node, "Anchor", "Center");
+			std::optional<gamegui::JsonGui::Anchor> anchor = gamegui::JsonGui::toAnchor(anchorName);
+			if (!anchor) {
+				LOG_ERROR(CATEGORY_GUI, "JsonGui: Invalid GuiAnchorType {}", anchorName);
+				anchor = gamegui::JsonGui::Anchor::Center;
+			}
+
+			dom.widget->setSize(coord.size());
+			gamegui::JsonGui::applyAnchor(dom.widget, *anchor, MyGUI::RenderManager::getInstance().getViewSize(), coord.point());
+		} else if (!created) {
+			dom.widget->setCoord(coord);
+		}
+
+		this->applyProperties(dom, node);
+
+		if (gamegui::JsonGui::getBool(node, "HeightFromText")) {
+			if (const MyGUI::TextBox* textBox = dom.widget->castType<MyGUI::TextBox>(false))
+				dom.widget->setSize(dom.widget->getWidth(), textBox->getTextSize().height);
+		}
+	}
+
+	dom.horizontalAlign = gamegui::JsonGui::toCrossAlign(gamegui::JsonGui::getString(node, "HorizontalAlign", "Centered")).value_or(gamegui::JsonGui::CrossAlign::Centered);
+	dom.verticalAlign = gamegui::JsonGui::toCrossAlign(gamegui::JsonGui::getString(node, "VerticalAlign", "Left")).value_or(gamegui::JsonGui::CrossAlign::Left);
+
+	this->syncEvents(dom, node, isRoot);
+
+	// A widget under a NeedScroll widget hands the wheel on to it, unless it has a use for the wheel itself.
+	const bool needsScroll = gamegui::JsonGui::getBool(node, "NeedScroll");
+	MyGUI::Widget* childScrollOwner = needsScroll ? dom.widget : scrollOwner;
+	if (scrollOwner) {
+		this->scrollOwners_[dom.widget] = scrollOwner;
+
+		if (!dom.isForwardingScroll) {
+			dom.isForwardingScroll = true;
+			dom.widget->eventMouseWheel += MyGUI::newDelegate(this, &JsonGuiInstance::onScrollForward);
+		}
+	} else {
+		this->scrollOwners_.erase(dom.widget);
+	}
+
+	if (dom.behavior)
+		dom.behavior->update(node, apply);
+
+	this->syncChildren(dom, node, depth, force, childScrollOwner);
+	this->syncLayout(dom, node);
 
 	return true;
 }
 
-MyGUI::Widget* gamegui::JsonGuiInstance::build(const base::JSONValue& node, MyGUI::Widget* parent, int depth) {
-	if (!node.isType(base::JSONType::Object)) {
-		LOG_ERROR(CATEGORY_GUI, "JsonGui: widget node is not an object.");
-		return nullptr;
+void gamegui::JsonGuiInstance::destroyNode(JsonDomNode& dom) {
+	for (const std::unique_ptr<JsonDomNode>& child : dom.children) {
+		if (child)
+			this->destroyNode(*child);
 	}
 
-	const std::string type = gamegui::JsonGui::getString(node, "Type", "Widget");
-	const std::string name = gamegui::JsonGui::getString(node, "Name");
+	dom.children.clear();
+	dom.behavior.reset();
 
-	base::JSONValue subLayout;
-	const bool hasSubLayout = type == "SubLayout" && loadSubLayout(gamegui::JsonGui::getString(node, "SubLayoutPath"), depth, subLayout);
+	this->widgetEvents_.erase(dom.widget);
+	this->scrollOwners_.erase(dom.widget);
 
-	const std::string skin = hasSubLayout ? "PanelEmpty" : gamegui::JsonGui::getString(node, "Skin");
-	const base::JSONValue& sizeSource = hasSubLayout ? subLayout : node;
-
-	float screenWidth = static_cast<float>(this->context_.canvasWidth);
-	float screenHeight = static_cast<float>(this->context_.canvasHeight);
-
-	float scaleX = screenWidth / 1280;
-	float scaleY = screenHeight / 720;
-
-	// Layouts may hold fractions (an anchor or a scale resolves to one), so read doubles: reading an int would turn 12.5 into 0.
-	const auto scaled = [](const base::JSONValue& value, float scale) -> int {
-		return static_cast<int>(std::ceil(static_cast<float>(value.getOr(0.0)) * scale));
-	};
-
-	const MyGUI::IntCoord coord(
-		scaled(gamegui::JsonGui::getValue(node, "x"), scaleX),
-		scaled(gamegui::JsonGui::getValue(node, "y"), scaleY),
-		scaled(gamegui::JsonGui::getValue(sizeSource, "width"), scaleX),
-		scaled(gamegui::JsonGui::getValue(sizeSource, "height"), scaleY)
-	);
-
-	MyGUI::Widget* widget = createWidget(parent, this->settings_.layer, type, skin, coord, name);
-	if (!widget)
-		return nullptr;
-
-	if (gamegui::JsonGui::isBlankSkin(skin) && parent)
-		gamegui::JsonGui::addBlankSkinOverlay(widget, skin);
-
-	applyAlignment(widget, node);
-	applyNodeAnchor(widget, node, parent, coord);
-
-	std::vector<EventBinding> events;
-	applyProperties(widget, node, name, events);
-
-	for (const auto& [key, value] : events)
-		this->bindEvent(widget, name, key, *value, depth == 0);
-
-	std::vector<const base::JSONValue*> childNodes;
-	const base::JSONValue& childs = gamegui::JsonGui::getValue(node, "Childs");
-	if (childs.isType(base::JSONType::Array)) {
-		for (const base::JSONValue& child : childs.as<base::JSONArray>())
-			childNodes.push_back(&child);
+	if (dom.widget) {
+		MyGUI::Gui::getInstance().destroyWidget(dom.widget);
+		dom.widget = nullptr;
 	}
-
-	if (hasSubLayout)
-		childNodes.push_back(&subLayout);
-
-	std::vector<gamegui::JsonGui::FlowItem> flow;
-	for (const base::JSONValue* child : childNodes) {
-		MyGUI::Widget* built = this->build(*child, widget, depth + 1);
-		if (!built || gamegui::JsonGui::getValue(*child, "Anchor").isType(base::JSONType::String))
-			continue;
-
-		flow.emplace_back(built, built->getPosition());
-	}
-
-	const base::JSONValue& gridItemSize = gamegui::JsonGui::getValue(node, "GridItemSize");
-	const MyGUI::IntSize gridSize(
-		static_cast<int>(std::ceil(gamegui::JsonGui::getValue(gridItemSize, "width").getOr(0) * scaleX)),
-		static_cast<int>(std::ceil(gamegui::JsonGui::getValue(gridItemSize, "height").getOr(0) * scaleY))
-	);
-
-	gamegui::JsonGui::applyLayout(widget, gamegui::JsonGui::toLayoutRule(gamegui::JsonGui::getString(node, "LayoutRule")), flow, gridSize);
-	return widget;
 }
 
-void gamegui::JsonGuiInstance::destroyRoot() {
+void gamegui::JsonGuiInstance::destroyAll() {
+	if (this->rootNode_) {
+		this->destroyNode(*this->rootNode_);
+		this->rootNode_.reset();
+	}
+
+	this->root_ = nullptr;
 	this->widgetEvents_.clear();
+	this->scrollOwners_.clear();
 
-	if (this->root_) {
-		MyGUI::Gui& gui = MyGUI::Gui::getInstance();
-		gui.destroyWidget(this->root_);
+	if (this->dim_) {
+		if (MyGUI::Gui* gui = MyGUI::Gui::getInstancePtr())
+			gui->destroyWidget(this->dim_);
 
-		this->root_ = nullptr;
+		this->dim_ = nullptr;
 	}
 }
 
-bool gamegui::JsonGuiInstance::render(const base::JSONValue& document) {
-	this->destroyRoot();
+void gamegui::JsonGuiInstance::updateDim() {
+	if (this->settings_.backgroundAlpha <= 0.0f)
+		return;
 
+	if (!this->dim_) {
+		const MyGUI::IntSize view = MyGUI::RenderManager::getInstance().getViewSize();
+		this->dim_ = MyGUI::Gui::getInstance().createWidgetT("Widget", "WhiteSkin", MyGUI::IntCoord(0, 0, view.width, view.height), MyGUI::Align::Stretch, this->settings_.getRootLayer(), "");
+	}
+
+	// The dim sits behind the root, which is made after it, and only takes the mouse if the gui does.
+	this->dim_->setColour(MyGUI::Colour::Black);
+	this->dim_->setAlpha(this->settings_.backgroundAlpha);
+	this->dim_->setNeedMouseFocus(this->settings_.isInteractive);
+	this->dim_->setNeedKeyFocus(false);
+}
+
+void gamegui::JsonGuiInstance::frameNode(JsonDomNode& dom, float deltaTime) {
+	if (dom.behavior)
+		dom.behavior->frame(deltaTime);
+
+	for (const std::unique_ptr<JsonDomNode>& child : dom.children) {
+		if (child)
+			this->frameNode(*child, deltaTime);
+	}
+}
+
+void gamegui::JsonGuiInstance::onFrameStart(float deltaTime) {
+	if (this->rootNode_)
+		this->frameNode(*this->rootNode_, deltaTime);
+}
+
+bool gamegui::JsonGuiInstance::render(const base::JSONValue& document, bool force) {
+	// An empty document never opens the gui.
+	if (gamegui::JsonGui::isEmptyDocument(document))
+		return false;
+
+	const bool wasActive = this->active_;
+
+	this->expansions_.clear();
 	this->closeHandler_.clear();
+	this->openHandler_.clear();
 	this->rootName_.clear();
 
-	this->root_ = this->build(document, nullptr, 0);
-	if (!this->root_) {
+	// The dim is made before the root, so that it is behind it.
+	if (!this->rootNode_)
+		this->updateDim();
+
+	const MyGUI::Widget* previousRoot = this->root_;
+	if (!this->syncNode(this->rootNode_, document, nullptr, 0, force, nullptr)) {
+		this->destroyAll();
 		this->active_ = false;
 		return false;
 	}
 
-	this->root_->setVisible(!this->hidden_);
+	this->root_ = this->rootNode_->widget;
+
+	// A root that was made again lies above the dim that was made for the one before.
+	if (previousRoot && previousRoot != this->root_ && this->dim_) {
+		MyGUI::Gui::getInstance().destroyWidget(this->dim_);
+		this->dim_ = nullptr;
+	}
+
+	if (this->hidden_)
+		this->root_->setVisible(false);
+
 	this->active_ = true;
 
+	if (!wasActive && this->eventSink_ && !this->openHandler_.empty()) {
+		GuiEvent event;
+		event.type = GuiEventType::Open;
+		event.handler = this->openHandler_;
+		event.widget = this->rootName_;
+
+		this->context_.events.push(this->eventSink_, std::move(event));
+	}
+
+	this->expansions_.clear();
 	return true;
 }
 
 void gamegui::JsonGuiInstance::close() {
-	this->destroyRoot();
+	if (!this->active_)
+		return;
+
+	if (this->eventSink_ && !this->closeHandler_.empty()) {
+		GuiEvent event;
+		event.type = GuiEventType::Close;
+		event.handler = this->closeHandler_;
+		event.widget = this->rootName_;
+
+		this->context_.events.push(this->eventSink_, std::move(event));
+	}
+
+	this->destroyAll();
 	this->active_ = false;
 }
 

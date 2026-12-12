@@ -28,8 +28,7 @@ namespace ui {
 	// A drag only changes the widget when the mouse is released; until then the outline shows where it will end up.
 	// Mouse positions and rectangles are in logical view pixels.
 	class SelectionGizmo {
-		static constexpr float LAYOUT_VIEW_WIDTH = 1280.0f; // The layout units JsonGui scales to the render target: 1280 by 720.
-		static constexpr float LAYOUT_VIEW_HEIGHT = 720.0f;
+		static constexpr float LAYOUT_VIEW_HEIGHT = 720.0f; // A layout is 720 units tall; the width follows the aspect ratio.
 		static constexpr float MIN_WIDGET_SIZE = 1.0f;
 		static constexpr float HANDLE_HIT_RADIUS = 8.0f;
 

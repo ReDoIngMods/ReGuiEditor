@@ -10,7 +10,8 @@
 #include <optional>
 
 QSizeF ui::SelectionGizmo::getLayoutScale(const QSizeF& renderTargetSize) {
-	return { renderTargetSize.width() / LAYOUT_VIEW_WIDTH, renderTargetSize.height() / LAYOUT_VIEW_HEIGHT };
+	const double scale = renderTargetSize.height() / LAYOUT_VIEW_HEIGHT;
+	return { scale, scale };
 }
 
 std::optional<editor::WidgetBounds> ui::SelectionGizmo::toLayoutUnits(const std::optional<editor::WidgetBounds>& pixels, const QSizeF& scale) {

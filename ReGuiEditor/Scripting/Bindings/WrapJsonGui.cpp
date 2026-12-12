@@ -2,7 +2,8 @@
 
 #include "WrapJson.hpp"
 
-
+#include <Base/Log/LogCategory.hpp>
+#include <Base/Log/Logger.hpp>
 #include <Base/Uuid/Uuid.hpp>
 
 #include <GameGui/GameGui.hpp>
@@ -11,6 +12,7 @@
 #include <Scripting/LuaRuntime.hpp>
 #include <Scripting/LuaUserdata.hpp>
 #include <Scripting/LuaUtil.hpp>
+#include <Scripting/LuaVm.hpp>
 
 #include <MyGui/MyGUI_Types.h>
 #include <MyGui/MyGUI_Widget.h>
@@ -19,8 +21,6 @@
 #include <LuaJIT/lua.h>
 
 #include <Base/Json/JSONValue.hpp>
-
-#include <Scripting/LuaVm.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -40,35 +40,53 @@ struct JsonWidgetHandle {
 	std::string name;
 };
 
-void scripting::WrapJsonGui::readBool(lua_State* L, int table, const char* key, bool& value) {
-	lua_getfield(L, table, key);
-	if (!lua_isnil(L, -1))
-		value = lua_toboolean(L, -1) != 0;
+void scripting::WrapJsonGui::checkArgCount(lua_State* L, int minimum, int maximum) {
+	const int count = lua_gettop(L);
+	if (minimum == maximum && count != minimum)
+		luaL_error(L, "Expected %d arguments (got %d)", minimum, count);
 
-	lua_pop(L, 1);
+	if (count < minimum)
+		luaL_error(L, "Expected at least %d arguments (got %d)", minimum, count);
+
+	if (count > maximum)
+		luaL_error(L, "Expected at most %d arguments (got %d)", maximum, count);
 }
 
-void scripting::WrapJsonGui::readNumber(lua_State* L, int table, const char* key, float& value) {
-	lua_getfield(L, table, key);
-	if (lua_isnumber(L, -1))
-		value = static_cast<float>(lua_tonumber(L, -1));
-
-	lua_pop(L, 1);
+void scripting::WrapJsonGui::checkType(lua_State* L, int index, int type, const char* name) {
+	if (lua_type(L, index) != type)
+		luaL_argerror(L, index, lua_pushfstring(L, "%s expected, got %s", name, luaL_typename(L, index)));
 }
 
-void scripting::WrapJsonGui::readString(lua_State* L, int table, const char* key, std::string& value) {
-	lua_getfield(L, table, key);
-	if (lua_type(L, -1) == LUA_TSTRING) {
-		size_t length = 0;
-		const char* text = lua_tolstring(L, -1, &length);
-		value.assign(text, length);
-	}
+bool scripting::WrapJsonGui::optBool(lua_State* L, int index) {
+	if (lua_isnoneornil(L, index))
+		return false;
 
-	lua_pop(L, 1);
+	checkType(L, index, LUA_TBOOLEAN, "boolean");
+	return lua_toboolean(L, index) != 0;
+}
+
+lua_Integer scripting::WrapJsonGui::checkInteger(lua_State* L, int index) {
+	checkType(L, index, LUA_TNUMBER, "integer");
+
+	const lua_Number number = lua_tonumber(L, index);
+	if (number != std::floor(number))
+		luaL_argerror(L, index, "integer expected, got number");
+
+	return static_cast<lua_Integer>(number);
 }
 
 gamegui::JsonGuiInstance& scripting::WrapJsonGui::checkGui(lua_State* L, int index) {
 	return *LuaUserdata::check<JsonGuiHandle>(L, index).gui;
+}
+
+MyGUI::Widget& scripting::WrapJsonGui::checkWidget(lua_State* L) {
+	const JsonWidgetHandle& handle = LuaUserdata::check<JsonWidgetHandle>(L, 1);
+
+	MyGUI::Widget* widget = handle.gui->findWidget(handle.name);
+	if (!widget)
+		luaL_error(L, "JsonWidget does not exist");
+
+	return *widget;
 }
 
 void scripting::WrapJsonGui::dispatchGuiEvent(LuaRuntime& lua, const base::Uuid& modLocalId, const gamegui::GuiEvent& event) {
@@ -77,67 +95,136 @@ void scripting::WrapJsonGui::dispatchGuiEvent(LuaRuntime& lua, const base::Uuid&
 		return;
 
 	lua_State* L = vm->getState();
-	if (!lua_checkstack(L, 4))
+	if (!lua_checkstack(L, 6))
 		return;
 
-	lua_pushlstring(L, event.widget.data(), event.widget.size());
-	int argCount = 1;
-
+	int argCount = 0;
 	switch (event.type) {
+	case gamegui::GuiEventType::Click:
+		lua_pushlstring(L, event.widget.data(), event.widget.size());
+		argCount = 1;
+		if (!event.data.isType(base::JSONType::None)) {
+			WrapJson::pushJson(L, event.data);
+			argCount = 2;
+		}
+
+		break;
 	case gamegui::GuiEventType::TextEdit:
 	case gamegui::GuiEventType::TextEnter:
+		lua_pushlstring(L, event.widget.data(), event.widget.size());
 		lua_pushlstring(L, event.text.data(), event.text.size());
 		argCount = 2;
 		break;
+	case gamegui::GuiEventType::Pressed:
+	case gamegui::GuiEventType::Released:
 	case gamegui::GuiEventType::Drag:
+		lua_pushlstring(L, event.widget.data(), event.widget.size());
 		lua_pushinteger(L, event.x);
 		lua_pushinteger(L, event.y);
 		argCount = 3;
 		break;
 	case gamegui::GuiEventType::MouseWheel:
+		lua_pushlstring(L, event.widget.data(), event.widget.size());
 		lua_pushinteger(L, event.x);
 		argCount = 2;
 		break;
+	case gamegui::GuiEventType::SliderChanged:
+	case gamegui::GuiEventType::SliderReleased:
+		lua_pushlstring(L, event.widget.data(), event.widget.size());
+		lua_pushnumber(L, event.value);
+		argCount = 2;
+		break;
+	case gamegui::GuiEventType::ItemEndDrag:
+		// The game does not say what this callback gets; it is told the box and the slot the item left.
+		lua_pushlstring(L, event.widget.data(), event.widget.size());
+		lua_pushinteger(L, event.containerId);
+		lua_pushinteger(L, event.slot);
+		argCount = 3;
+		break;
 	default:
+		// onOpen and onClose are called with the script alone.
 		break;
 	}
 
 	(void)vm->callFunction(event.handler, argCount, 0);
 }
 
-int scripting::WrapJsonGui::jsonGui_createGui(lua_State* L) {
-	const ScriptEnvironment& environment = getEnvironment(L);
+void scripting::WrapJsonGui::readSettings(lua_State* L, int index, gamegui::GuiSettings& settings) {
+	checkType(L, index, LUA_TTABLE, "table");
 
-	gamegui::GuiSettings settings;
-	if (!lua_isnoneornil(L, 1)) {
-		luaL_checktype(L, 1, LUA_TTABLE);
+	// Unknown keys are ignored; a key that is not a string is an error.
+	lua_pushnil(L);
+	while (lua_next(L, index) != 0) {
+		if (lua_type(L, -2) != LUA_TSTRING)
+			luaL_argerror(L, index, lua_pushfstring(L, "string expected, got %s", luaL_typename(L, -2)));
 
-		readBool(L, 1, "isHud", settings.isHud);
-		readBool(L, 1, "isInteractive", settings.isInteractive);
-		readBool(L, 1, "needsCursor", settings.needsCursor);
-		readBool(L, 1, "hidesHotbar", settings.hidesHotbar);
-		readBool(L, 1, "isOverlapped", settings.isOverlapped);
-		readBool(L, 1, "openCloseAudio", settings.openCloseAudio);
+		const std::string key = lua_tostring(L, -2);
 
-		readNumber(L, 1, "backgroundAlpha", settings.backgroundAlpha);
+		// The value is on the stack top; the error blames the settings table, which is the argument.
+		const auto expect = [&](int type, const char* name) -> void {
+			if (lua_type(L, -1) != type)
+				luaL_argerror(L, index, lua_pushfstring(L, "%s expected, got %s", name, luaL_typename(L, -1)));
+		};
 
-		readString(L, 1, "handleKeySetup", settings.handleKeySetup);
-		readString(L, 1, "name", settings.name);
-		readString(L, 1, "layer", settings.layer);
+		const auto boolean = [&](bool& value) -> void {
+			if (!lua_isnil(L, -1))
+				expect(LUA_TBOOLEAN, "boolean");
+
+			value = lua_toboolean(L, -1) != 0;
+		};
+
+		const auto string = [&](std::string& value) -> void {
+			expect(LUA_TSTRING, "string");
+
+			size_t length = 0;
+			const char* text = lua_tolstring(L, -1, &length);
+			value.assign(text, length);
+		};
+
+		if (key == "isHud") boolean(settings.isHud);
+		else if (key == "needsCursor") boolean(settings.needsCursor);
+		else if (key == "isInteractive") boolean(settings.isInteractive);
+		else if (key == "hidesHotbar") boolean(settings.hidesHotbar);
+		else if (key == "isOverlapped") boolean(settings.isOverlapped);
+		else if (key == "openCloseAudio") boolean(settings.openCloseAudio);
+		else if (key == "backgroundAlpha") {
+			if (lua_type(L, -1) != LUA_TNUMBER || !std::isfinite(lua_tonumber(L, -1)))
+				luaL_error(L, "finite number expected, got %s", luaL_typename(L, -1));
+
+			settings.backgroundAlpha = static_cast<float>(lua_tonumber(L, -1));
+		} else if (key == "handleKeySetup") string(settings.handleKeySetup);
+		else if (key == "name") string(settings.name);
+		else if (key == "layer") string(settings.layer);
+
+		lua_pop(L, 1);
 	}
+}
 
-	LuaRuntime* luaRuntime = &environment.runtime;
+gamegui::GuiEventSink scripting::WrapJsonGui::makeEventSink(lua_State* L) {
+	LuaRuntime* luaRuntime = &getEnvironment(L).runtime;
 
 	const LuaVm* creator = LuaUtils::getLuaVM(L);
 	if (!creator)
 		creator = luaRuntime->getReGuiVM();
 
-	std::shared_ptr<gamegui::JsonGuiInstance> gui = environment.gameGui.createJsonGuiInstance(std::move(settings));
-	if (creator) {
-		gui->setEventSink([luaRuntime, modLocalId = creator->getModLocalId()](const gamegui::GuiEvent& event) -> void {
-			dispatchGuiEvent(*luaRuntime, modLocalId, event);
-		});
-	}
+	if (!creator)
+		return {};
+
+	return [luaRuntime, modLocalId = creator->getModLocalId()](const gamegui::GuiEvent& event) -> void {
+		dispatchGuiEvent(*luaRuntime, modLocalId, event);
+	};
+}
+
+int scripting::WrapJsonGui::jsonGui_createGui(lua_State* L) {
+	checkArgCount(L, 0, 1);
+
+	gamegui::GuiSettings settings;
+	if (!lua_isnoneornil(L, 1))
+		readSettings(L, 1, settings);
+
+	std::shared_ptr<gamegui::JsonGuiInstance> gui = getEnvironment(L).gameGui.createJsonGuiInstance(std::move(settings));
+	if (gamegui::GuiEventSink sink = makeEventSink(L))
+		gui->setEventSink(std::move(sink));
 
 	JsonGuiHandle handle;
 	handle.gui = std::move(gui);
@@ -147,76 +234,100 @@ int scripting::WrapJsonGui::jsonGui_createGui(lua_State* L) {
 }
 
 int scripting::WrapJsonGui::jsonGui_getViewSize(lua_State* L) {
+	checkArgCount(L, 0, 0);
+
 	const gamegui::GameGui& guiService = getEnvironment(L).gameGui;
 
-	const uint32_t width = guiService.getRenderTargetWidth();
-	const uint32_t height = guiService.getRenderTargetHeight();
-	if (width == 0 || height == 0) {
+	const double width = guiService.getRenderTargetWidth();
+	const double height = guiService.getRenderTargetHeight();
+	if (width == 0.0 || height == 0.0) {
 		lua_pushinteger(L, 0);
 		lua_pushinteger(L, 0);
 		return 2;
 	}
 
-	const double scale = static_cast<double>(width) / static_cast<double>(height) / (16.0 / 9.0);
-
-	lua_pushinteger(L, static_cast<lua_Integer>(std::llround(720 * std::max(scale, 1.0))));
-	lua_pushinteger(L, static_cast<lua_Integer>(std::llround(720 * std::max(1.0 / scale, 1.0))));
+	// The height is always 720; the width follows the aspect ratio. Both round half away from zero.
+	const double scale = 720.0 / height;
+	lua_pushinteger(L, static_cast<lua_Integer>(std::llround(width * scale)));
+	lua_pushinteger(L, static_cast<lua_Integer>(std::llround(height * scale)));
 	return 2;
 }
 
 int scripting::WrapJsonGui::jsonGui_render(lua_State* L) {
+	checkArgCount(L, 2, 3);
+
 	gamegui::JsonGuiInstance& gui = checkGui(L, 1);
-	luaL_checktype(L, 2, LUA_TTABLE);
+	checkType(L, 2, LUA_TTABLE, "table");
+
+	const bool force = optBool(L, 3);
 
 	base::JSONValue document;
 	std::string error;
 	if (!WrapJson::toJson(L, 2, document, error))
 		return luaL_error(L, "failed to convert table to JSON: %s", error.c_str());
 
-	(void)gui.render(document);
+	(void)gui.render(document, force);
 	return 0;
 }
 
 int scripting::WrapJsonGui::jsonGui_isActive(lua_State* L) {
+	checkArgCount(L, 1, 1);
+
 	lua_pushboolean(L, checkGui(L, 1).isActive());
 	return 1;
 }
 
 int scripting::WrapJsonGui::jsonGui_close(lua_State* L) {
+	checkArgCount(L, 1, 1);
+
 	checkGui(L, 1).close();
 	return 0;
 }
 
 int scripting::WrapJsonGui::jsonGui_setHidden(lua_State* L) {
-	gamegui::JsonGuiInstance& gui = checkGui(L, 1);
-	luaL_checktype(L, 2, LUA_TBOOLEAN);
+	checkArgCount(L, 2, 2);
 
-	gui.setHidden(lua_toboolean(L, 2) != 0);
+	gamegui::JsonGuiInstance& gui = checkGui(L, 1);
+	gui.setHidden(optBool(L, 2));
 	return 0;
 }
 
 int scripting::WrapJsonGui::jsonGui_isHidden(lua_State* L) {
+	checkArgCount(L, 1, 1);
+
 	lua_pushboolean(L, checkGui(L, 1).isHidden());
 	return 1;
 }
 
 int scripting::WrapJsonGui::jsonGui_clearOnCloseCallback(lua_State* L) {
+	checkArgCount(L, 1, 1);
+
 	checkGui(L, 1).clearOnCloseCallback();
 	return 0;
 }
 
-int scripting::WrapJsonGui::jsonGui_getWidgetAbsolutePosition(lua_State* L) {
-	const gamegui::JsonGuiInstance& gui = checkGui(L, 1);
+int scripting::WrapJsonGui::jsonGui_getId(lua_State* L) {
+	lua_pushinteger(L, checkGui(L, 1).getId());
+	return 1;
+}
 
-	const MyGUI::Widget* widget = gui.findWidget(luaL_checkstring(L, 2));
+int scripting::WrapJsonGui::jsonGui_getWidgetAbsolutePosition(lua_State* L) {
+	checkArgCount(L, 2, 2);
+
+	const gamegui::JsonGuiInstance& gui = checkGui(L, 1);
+	checkType(L, 2, LUA_TSTRING, "string");
+
+	const MyGUI::Widget* widget = gui.findWidget(lua_tostring(L, 2));
 	if (!widget) {
 		lua_pushnil(L);
-		return 1;
+		lua_pushnil(L);
+		return 2;
 	}
 
+	// In view units, truncated, as the game does.
 	const MyGUI::IntPoint& position = widget->getAbsolutePosition();
-	lua_pushinteger(L, position.left);
-	lua_pushinteger(L, position.top);
+	lua_pushinteger(L, gui.toViewUnits(position.left));
+	lua_pushinteger(L, gui.toViewUnits(position.top));
 	return 2;
 }
 
@@ -271,9 +382,12 @@ int scripting::WrapJsonGui::jsonGui_getWidgetPathAt(lua_State* L) {
 }
 
 int scripting::WrapJsonGui::jsonGui_getWidget(lua_State* L) {
-	const JsonGuiHandle& handle = LuaUserdata::check<JsonGuiHandle>(L, 1);
-	const char* name = luaL_checkstring(L, 2);
+	checkArgCount(L, 2, 2);
 
+	const JsonGuiHandle& handle = LuaUserdata::check<JsonGuiHandle>(L, 1);
+	checkType(L, 2, LUA_TSTRING, "string");
+
+	const char* name = lua_tostring(L, 2);
 	if (!handle.gui->findWidget(name)) {
 		lua_pushnil(L);
 		return 1;
@@ -287,16 +401,113 @@ int scripting::WrapJsonGui::jsonGui_getWidget(lua_State* L) {
 	return 1;
 }
 
-int scripting::WrapJsonGui::jsonWidget_startEffect(lua_State* L) {
+int scripting::WrapJsonGui::jsonWidget_setVisible(lua_State* L) {
+	checkArgCount(L, 2, 2);
+
+	checkWidget(L).setVisible(optBool(L, 2));
+	return 0;
+}
+
+int scripting::WrapJsonGui::jsonWidget_setPosition(lua_State* L) {
+	checkArgCount(L, 3, 3);
+
+	MyGUI::Widget& widget = checkWidget(L);
 	const JsonWidgetHandle& handle = LuaUserdata::check<JsonWidgetHandle>(L, 1);
-	const char* effect = luaL_checkstring(L, 2);
 
-	MyGUI::Widget* widget = handle.gui->findWidget(handle.name);
-	if (!widget)
-		return luaL_error(L, "widget '%s' no longer exists", handle.name.c_str());
+	const lua_Integer x = checkInteger(L, 2);
+	const lua_Integer y = checkInteger(L, 3);
 
-	widget->setProperty("EffectName", effect);
-	widget->setProperty("PlayState", "Play");
+	// The position is in view units and relative to the parent.
+	widget.setPosition(handle.gui->toPixels(static_cast<float>(x)), handle.gui->toPixels(static_cast<float>(y)));
+	return 0;
+}
+
+int scripting::WrapJsonGui::jsonWidget_setUserString(lua_State* L) {
+	checkArgCount(L, 3, 3);
+
+	MyGUI::Widget& widget = checkWidget(L);
+	checkType(L, 2, LUA_TSTRING, "string");
+	checkType(L, 3, LUA_TSTRING, "string");
+
+	widget.setUserString(lua_tostring(L, 2), lua_tostring(L, 3));
+	return 0;
+}
+
+int scripting::WrapJsonGui::jsonWidget_getUserString(lua_State* L) {
+	checkArgCount(L, 2, 2);
+
+	MyGUI::Widget& widget = checkWidget(L);
+	checkType(L, 2, LUA_TSTRING, "string");
+
+	// A key that is not there gives an empty string.
+	const std::string value = widget.getUserString(lua_tostring(L, 2));
+	lua_pushlstring(L, value.data(), value.size());
+	return 1;
+}
+
+int scripting::WrapJsonGui::jsonWidget_getName(lua_State* L) {
+	const JsonWidgetHandle& handle = LuaUserdata::check<JsonWidgetHandle>(L, 1);
+	if (!handle.gui->findWidget(handle.name))
+		return luaL_error(L, "JsonWidget does not exist");
+
+	lua_pushlstring(L, handle.name.data(), handle.name.size());
+	return 1;
+}
+
+// The effect methods only do something on an EffectBox, which this implementation does not have: on any other widget the game does nothing either.
+int scripting::WrapJsonGui::jsonWidget_startEffect(lua_State* L) {
+	checkArgCount(L, 2, 2);
+
+	(void)checkWidget(L);
+	checkType(L, 2, LUA_TSTRING, "string");
+	return 0;
+}
+
+int scripting::WrapJsonGui::jsonWidget_stopEffect(lua_State* L) {
+	checkArgCount(L, 2, 3);
+
+	(void)checkWidget(L);
+	checkType(L, 2, LUA_TSTRING, "string");
+	(void)optBool(L, 3);
+	return 0;
+}
+
+int scripting::WrapJsonGui::jsonWidget_isEffectPlaying(lua_State* L) {
+	checkArgCount(L, 2, 2);
+
+	(void)checkWidget(L);
+	checkType(L, 2, LUA_TSTRING, "string");
+
+	lua_pushboolean(L, 0);
+	return 1;
+}
+
+int scripting::WrapJsonGui::jsonWidget_isEffectDone(lua_State* L) {
+	checkArgCount(L, 2, 2);
+
+	(void)checkWidget(L);
+	checkType(L, 2, LUA_TSTRING, "string");
+
+	lua_pushboolean(L, 0);
+	return 1;
+}
+
+int scripting::WrapJsonGui::jsonWidget_getEffect(lua_State* L) {
+	checkArgCount(L, 2, 2);
+
+	(void)checkWidget(L);
+	checkType(L, 2, LUA_TSTRING, "string");
+
+	lua_pushnil(L);
+	return 1;
+}
+
+// A preview needs a PreviewBox on a 'Canvas' skin, which this implementation does not have; the game logs the same when the widget cannot show one.
+int scripting::WrapJsonGui::jsonWidget_setPreview(lua_State* L) {
+	checkArgCount(L, 2, 2);
+
+	const MyGUI::Widget& widget = checkWidget(L);
+	LOG_WARNING(CATEGORY_GUI, "BlueprintPreview was added to widget not of type 'Canvas'. No blueprint preview window will be created for widget: {}", widget.getName());
 	return 0;
 }
 
@@ -313,13 +524,15 @@ void scripting::WrapJsonGui::wrap(lua_State* L) {
 	UserdataDefinition* guiDefinition = userdata.createDefinition("JsonGui", 1018);
 	guiDefinition->bind<JsonGuiHandle>();
 
+	guiDefinition->addGetter("id", jsonGui_getId);
+
 	guiDefinition->addMethod("render", jsonGui_render);
 	guiDefinition->addMethod("isActive", jsonGui_isActive);
+	guiDefinition->addMethod("getWidgetAbsolutePosition", jsonGui_getWidgetAbsolutePosition);
 	guiDefinition->addMethod("close", jsonGui_close);
+	guiDefinition->addMethod("clearOnCloseCallback", jsonGui_clearOnCloseCallback);
 	guiDefinition->addMethod("setHidden", jsonGui_setHidden);
 	guiDefinition->addMethod("isHidden", jsonGui_isHidden);
-	guiDefinition->addMethod("clearOnCloseCallback", jsonGui_clearOnCloseCallback);
-	guiDefinition->addMethod("getWidgetAbsolutePosition", jsonGui_getWidgetAbsolutePosition);
 	guiDefinition->addMethod("getWidget", jsonGui_getWidget);
 	guiDefinition->addMethod("getWidgetBounds", jsonGui_getWidgetBounds);
 	guiDefinition->addMethod("getWidgetPathAt", jsonGui_getWidgetPathAt);
@@ -327,10 +540,20 @@ void scripting::WrapJsonGui::wrap(lua_State* L) {
 	UserdataDefinition* widgetDefinition = userdata.createDefinition("JsonWidget", 1019);
 	widgetDefinition->bind<JsonWidgetHandle>();
 
+	widgetDefinition->addGetter("name", jsonWidget_getName);
+
+	widgetDefinition->addMethod("setVisible", jsonWidget_setVisible);
+	widgetDefinition->addMethod("stopEffect", jsonWidget_stopEffect);
 	widgetDefinition->addMethod("startEffect", jsonWidget_startEffect);
+	widgetDefinition->addMethod("isEffectPlaying", jsonWidget_isEffectPlaying);
+	widgetDefinition->addMethod("isEffectDone", jsonWidget_isEffectDone);
+	widgetDefinition->addMethod("getEffect", jsonWidget_getEffect);
+	widgetDefinition->addMethod("setPosition", jsonWidget_setPosition);
+	widgetDefinition->addMethod("setPreview", jsonWidget_setPreview);
+	widgetDefinition->addMethod("setUserString", jsonWidget_setUserString);
+	widgetDefinition->addMethod("getUserString", jsonWidget_getUserString);
 
 	lua_newtable(L);
 	luaL_register(L, nullptr, functions);
 	lua_setfield(L, -2, "jsonGui");
 }
-

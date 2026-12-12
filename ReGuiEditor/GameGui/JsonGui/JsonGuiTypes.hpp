@@ -1,4 +1,6 @@
 #pragma once
+#include <Base/Json/JSONValue.hpp>
+
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -11,6 +13,10 @@ namespace platform {
 }
 
 namespace gamegui {
+	class ContainerRegistry;
+}
+
+namespace gamegui {
 	enum class GuiEventType : size_t {
 		Click,
 		Pressed,
@@ -19,7 +25,11 @@ namespace gamegui {
 		MouseWheel,
 		TextEdit,
 		TextEnter,
+		Open,
 		Close,
+		SliderChanged,
+		SliderReleased,
+		ItemEndDrag,
 
 		COUNT
 	};
@@ -30,9 +40,14 @@ namespace gamegui {
 
 		std::string widget;
 		std::string text;
+		base::JSONValue data; // `onClickData`; none for other events
 
-		int x = 0;
+		int x = 0; // In view units, see JsonGuiInstance::toViewUnits
 		int y = 0;
+
+		double value = 0.0; // The position of a slider
+		int containerId = 0; // The container and the slot an item was dragged out of
+		int slot = 0;
 	};
 
 	using GuiEventSink = std::function<void(const GuiEvent&)>;
@@ -42,13 +57,23 @@ namespace gamegui {
 		bool isInteractive = true;
 		bool needsCursor = true;
 		bool hidesHotbar = false;
-		bool isOverlapped = false;
+		bool isOverlapped = true;
 		bool openCloseAudio = true;
-		float backgroundAlpha = 0.6f;
+		float backgroundAlpha = 0.0f;
 
-		std::string handleKeySetup;
-		std::string name = "Default";
-		std::string layer = "Middle";
+		std::string handleKeySetup = "Default";
+		std::string name;
+		std::string layer; // Empty picks one from isHud and isOverlapped
+
+		[[nodiscard]] std::string getRootLayer() const {
+			if (!this->layer.empty())
+				return this->layer;
+
+			if (this->isHud)
+				return this->isOverlapped ? "LuaHudOverlapped" : "LuaHudShared";
+
+			return this->isOverlapped ? "LuaPopupOverlapped" : "LuaPopupShared";
+		}
 	};
 
 	class GuiEventQueue {
@@ -70,9 +95,10 @@ namespace gamegui {
 		}
 	};
 
-	struct JsonGuiContext {
+	struct GuiContext {
 		platform::FileSystem& fileSystem;
 		GuiEventQueue& events;
+		ContainerRegistry& containers;
 
 		const uint32_t& canvasWidth;
 		const uint32_t& canvasHeight;
