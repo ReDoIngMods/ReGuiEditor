@@ -5,6 +5,7 @@
 #include "LuaVm.hpp"
 
 #include "Bindings/WrapGlobal.hpp"
+#include "Bindings/WrapReGuiEditor.hpp"
 #include "Bindings/WrapSm.hpp"
 
 #include <Base/Log/LogCategory.hpp>
@@ -108,6 +109,7 @@ bool scripting::LuaRuntime::openState() {
 	lua_pushstring(L, "0.1.0");
 	lua_setfield(L, -2, "version");
 	lua_setglobal(L, "reguieditor");
+	WrapReGuiEditor::wrap(L);
 
 	this->userdataRegistry_.registerAll(L);
 

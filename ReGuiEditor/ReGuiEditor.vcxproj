@@ -61,6 +61,10 @@
     <ClCompile Include="GameGui\LayoutGui\LayoutSlider.cpp" />
     <ClCompile Include="GameGui\Widgets\ItemIcons.cpp" />
     <ClCompile Include="GameGui\Containers\ContainerRegistry.cpp" />
+    <ClCompile Include="GameGui\LayoutGui\LayoutDropDown.cpp" />
+    <ClCompile Include="Editor\Files\LayoutFiles.cpp" />
+    <ClCompile Include="Editor\Files\RecentFiles.cpp" />
+    <ClCompile Include="UI\Widgets\ConfirmDialog.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\Behaviors.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\ContainerBoxBehavior.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\HyperTextBehavior.cpp" />
@@ -105,6 +109,7 @@
     <ClCompile Include="Scripting\Bindings\WrapColor.cpp" />
     <ClCompile Include="Scripting\Bindings\WrapContainer.cpp" />
     <ClCompile Include="Scripting\Bindings\WrapLocalPlayer.cpp" />
+    <ClCompile Include="Scripting\Bindings\WrapReGuiEditor.cpp" />
     <ClCompile Include="Scripting\Bindings\WrapGlobal.cpp" />
     <ClCompile Include="Scripting\Bindings\WrapGui.cpp" />
     <ClCompile Include="Scripting\Bindings\WrapJson.cpp" />
@@ -244,6 +249,10 @@
     <ClInclude Include="GameGui\Fonts\FreeTypeFont.hpp" />
     <ClInclude Include="GameGui\GameGui.hpp" />
     <ClInclude Include="GameGui\Containers\ContainerRegistry.hpp" />
+    <ClInclude Include="GameGui\LayoutGui\LayoutDropDown.hpp" />
+    <ClInclude Include="Editor\Files\LayoutFiles.hpp" />
+    <ClInclude Include="Editor\Files\RecentFiles.hpp" />
+    <ClInclude Include="UI\Widgets\ConfirmDialog.hpp" />
     <ClInclude Include="GameGui\Content\KeyBindings.hpp" />
     <ClInclude Include="GameGui\LayoutGui\LayoutGrid.hpp" />
     <ClInclude Include="GameGui\LayoutGui\LayoutGuiInstance.hpp" />
@@ -366,6 +375,7 @@
     <ClInclude Include="Scripting\Bindings\WrapColor.hpp" />
     <ClInclude Include="Scripting\Bindings\WrapContainer.hpp" />
     <ClInclude Include="Scripting\Bindings\WrapLocalPlayer.hpp" />
+    <ClInclude Include="Scripting\Bindings\WrapReGuiEditor.hpp" />
     <ClInclude Include="Scripting\Bindings\WrapGlobal.hpp" />
     <ClInclude Include="Scripting\Bindings\WrapGui.hpp" />
     <ClInclude Include="Scripting\Bindings\WrapJson.hpp" />

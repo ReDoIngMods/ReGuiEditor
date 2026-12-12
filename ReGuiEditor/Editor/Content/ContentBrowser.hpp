@@ -40,6 +40,16 @@ namespace editor {
 
 		bool allowDirectorySelection = false;
 
+		// A file that does not exist yet may be chosen, and the file name stays when the user browses on.
+		bool isSaving = false;
+
+		// Text of the button that confirms; "Open" when empty.
+		std::string confirmText;
+
+		// What the file name field starts with, and the ending added to a name typed without one (e.g. ".relayout").
+		std::string defaultFileName;
+		std::string defaultExtension;
+
 		// When not empty, only files ending in one of these (e.g. ".lua") are listed; folders always are.
 		std::vector<std::string> extensions;
 	};
@@ -60,6 +70,7 @@ namespace editor {
 		platform::UgcCatalog& ugcCatalog_;
 
 		bool allowDirectorySelection_ = false;
+		bool isSaving_ = false;
 
 		std::filesystem::path selectedContentPath_;
 		std::filesystem::path currentPath_;
@@ -79,7 +90,7 @@ namespace editor {
 		// Changes when the mods are loaded again.
 		[[nodiscard]] uint64_t getModsRevision() const;
 
-		void reset(const std::filesystem::path& contentPath, const std::filesystem::path& path, bool allowDirectorySelection = false);
+		void reset(const std::filesystem::path& contentPath, const std::filesystem::path& path, bool allowDirectorySelection = false, bool isSaving = false);
 
 		void selectContent(const std::filesystem::path& contentPath);
 		void navigateUp();

@@ -139,24 +139,27 @@ bool editor::Document::refreshHistory() {
 	bool canUndo = false;
 	bool canRedo = false;
 	bool canPaste = false;
+	bool isDirty = false;
 
 	if (loader) {
 		const bool success = loader->call("getHistoryState", [&](lua_State* L, int index) -> void {
 			canUndo = editor::LayoutCodec::readBoolean(L, index, "canUndo");
 			canRedo = editor::LayoutCodec::readBoolean(L, index, "canRedo");
 			canPaste = editor::LayoutCodec::readBoolean(L, index, "canPaste");
+			isDirty = editor::LayoutCodec::readBoolean(L, index, "isDirty");
 		});
 
 		if (!success)
 			return false;
 	}
 
-	if (canUndo == this->canUndo_ && canRedo == this->canRedo_ && canPaste == this->canPaste_)
+	if (canUndo == this->canUndo_ && canRedo == this->canRedo_ && canPaste == this->canPaste_ && isDirty == this->isDirty_)
 		return true;
 
 	this->canUndo_ = canUndo;
 	this->canRedo_ = canRedo;
 	this->canPaste_ = canPaste;
+	this->isDirty_ = isDirty;
 
 	this->onHistoryChanged.emit();
 	return true;
@@ -169,7 +172,7 @@ bool editor::Document::loadLayout(const std::filesystem::path& layoutPath) {
 		return false;
 	}
 
-	if (!loader->callBoolean("loadLayout", layoutPath.string()))
+	if (!loader->callBoolean("loadLayout", layoutPath.generic_string()))
 		return false;
 
 	this->layoutPath_ = layoutPath;
@@ -178,6 +181,38 @@ bool editor::Document::loadLayout(const std::filesystem::path& layoutPath) {
 	this->refreshNow();
 	this->onLoaded.emit();
 	return true;
+}
+
+bool editor::Document::writeLayout(const char* method, const std::filesystem::path& target, const std::string& format, std::string& error) {
+	scripting::LuaClassInstance* loader = this->getLoader();
+	if (!loader) {
+		error = "No Lua Loader class is loaded.";
+		return false;
+	}
+
+	// The Loader returns nothing when it worked, and the reason when it did not.
+	const bool called = loader->call(method, [&](lua_State* L, int index) -> void {
+		if (lua_isstring(L, index))
+			error = lua_tostring(L, index);
+	}, target.generic_string(), format);
+
+	if (!called && error.empty())
+		error = "The Lua Loader failed to write the layout.";
+
+	return called && error.empty();
+}
+
+bool editor::Document::saveLayout(const std::filesystem::path& target, const std::string& format, std::string& error) {
+	if (!this->writeLayout("saveLayout", target, format, error))
+		return false;
+
+	this->layoutPath_ = target;
+	(void)this->refreshHistory();
+	return true;
+}
+
+bool editor::Document::exportLayout(const std::filesystem::path& target, const std::string& format, std::string& error) {
+	return this->writeLayout("exportLayout", target, format, error);
 }
 
 const editor::LayoutTreeNode* editor::Document::findLayoutNode(const editor::LayoutTreeNode& node, const base::Uuid& uniqueId) {

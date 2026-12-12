@@ -250,7 +250,7 @@ ui::FilePickerDialog::FilePickerDialog(QWidget* parent, editor::ContentBrowser& 
 	this->fileName_->setPlaceholderText(QStringLiteral("Select a file from the list"));
 	fixHeight(this->fileName_, CONTROL_HEIGHT);
 
-	QPushButton* openButton = new QPushButton(QStringLiteral("Open"), this);
+	QPushButton* openButton = new QPushButton(request.confirmText.empty() ? QStringLiteral("Open") : QString::fromStdString(request.confirmText), this);
 	QPushButton* cancelButton = new QPushButton(QStringLiteral("Cancel"), this);
 	// Enter in a text field must not press a default button; each field decides what Enter means.
 	openButton->setAutoDefault(false);
@@ -599,11 +599,16 @@ void ui::FilePickerDialog::tryAccept() {
 }
 
 std::optional<editor::FilePickerResult> ui::FilePickerDialog::pick(QWidget* parent, editor::ContentBrowser& browser, const editor::FilePickerRequest& request, IconCache& icons, ThumbnailLoader& thumbnails, FileIcons& fileIcons) {
-	browser.reset(request.defaultContentPath, request.defaultPath, request.allowDirectorySelection);
+	browser.reset(request.defaultContentPath, request.defaultPath, request.allowDirectorySelection, request.isSaving);
+	if (!request.defaultFileName.empty())
+		browser.setFileName(request.defaultFileName);
 
 	FilePickerDialog dialog(parent, browser, request, icons, thumbnails, fileIcons);
 	if (dialog.exec() != QDialog::Accepted || !browser.canConfirm())
 		return std::nullopt;
+
+	if (!request.defaultExtension.empty() && std::filesystem::path(browser.getSelectedFile()).extension().empty())
+		browser.setFileName(browser.getSelectedFile() + request.defaultExtension);
 
 	return browser.getResult();
 }

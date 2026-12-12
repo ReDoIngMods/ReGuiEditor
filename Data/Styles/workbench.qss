@@ -19,6 +19,7 @@ QDockWidget[floating="true"] { border: 1px solid #3A3D44; }
 #BusyCard { background: #25272B; border: 1px solid #3A3D44; }
 #BusyTitle { font-weight: 600; }
 #BusyDetail { color: #8B8F96; }
+#ConfirmFooter { background: #25272B; border-top: 1px solid #141517; }
 
 /* Notifications. */
 #Toast { background: #25272B; border: 1px solid #3A3D44; border-radius: 4px; }

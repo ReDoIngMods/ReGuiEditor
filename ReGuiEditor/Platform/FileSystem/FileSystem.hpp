@@ -33,6 +33,9 @@ namespace platform {
 		bool mount(const std::string& key, const std::filesystem::path& directory);
 		bool unmount(const std::string& key);
 
+		// Whether the path is inside the game's own files ($GAME_DATA, $SURVIVAL_DATA, $CHALLENGE_DATA), which the editor never writes.
+		[[nodiscard]] static bool isGameDirectory(const std::filesystem::path& path);
+
 		[[nodiscard]] std::optional<std::filesystem::path> resolve(const std::filesystem::path& virtualPath) const;
 
 		bool readFile(const std::filesystem::path& path, std::vector<uint8_t>& outputData) override;

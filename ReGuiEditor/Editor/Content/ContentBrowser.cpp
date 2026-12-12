@@ -21,7 +21,8 @@ uint64_t editor::ContentBrowser::getModsRevision() const {
 }
 
 void editor::ContentBrowser::resetSelection() {
-	this->selectedFile_.clear();
+	if (!this->isSaving_)
+		this->selectedFile_.clear();
 	this->highlightedFile_.clear();
 }
 
@@ -37,8 +38,10 @@ void editor::ContentBrowser::refreshListing() {
 	this->isListingValid_ = this->fileSystem_.listDirectory(directory, this->entries_);
 }
 
-void editor::ContentBrowser::reset(const std::filesystem::path& contentPath, const std::filesystem::path& path, bool allowDirectorySelection) {
+void editor::ContentBrowser::reset(const std::filesystem::path& contentPath, const std::filesystem::path& path, bool allowDirectorySelection, bool isSaving) {
 	this->allowDirectorySelection_ = allowDirectorySelection;
+	this->isSaving_ = isSaving;
+	this->selectedFile_.clear();
 	this->pathMessage_.clear();
 
 	this->selectedContentPath_ = contentPath;
@@ -111,7 +114,7 @@ void editor::ContentBrowser::selectFile(const std::string& name, bool isDirector
 	this->highlightedFile_ = name;
 	if (!isDirectory || this->allowDirectorySelection_)
 		this->selectedFile_ = name;
-	else
+	else if (!this->isSaving_)
 		this->selectedFile_.clear();
 }
 

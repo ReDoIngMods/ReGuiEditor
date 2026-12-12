@@ -2,7 +2,9 @@
 #include "Menus.hpp"
 #include "Toasts.hpp"
 
+#include <Editor/Files/LayoutFiles.hpp>
 #include <Editor/Files/RecentFiles.hpp>
+
 #include <UI/FilePicker/FileIcons.hpp>
 #include <UI/Settings/SettingsDialog.hpp>
 #include <UI/Widgets/IconCache.hpp>
@@ -19,6 +21,9 @@
 #include <QtWidgets/qmainwindow.h>
 
 #include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
 
 class QLabel;
 class QMenu;
@@ -79,6 +84,7 @@ namespace ui {
 		Q_OBJECT
 
 		static constexpr const char* WINDOW_TITLE = "ReGui Layout Editor";
+		static constexpr const char* WARNING_ICON = "$RGE_DATA/Icons/status-warning.svg";
 		static constexpr const char* APPLICATION_ICON_PATH = "$RGE_DATA/Images/icon.ico";
 		// The docks start as a share of the window; the minimums are what a 1600 x 900 window gets.
 		static constexpr double SIDE_DOCK_WIDTH_SHARE = 0.16;
@@ -92,6 +98,7 @@ namespace ui {
 		static constexpr double LAUNCH_SCREEN_FRACTION = 0.90; // of the side that limits the window
 
 		MainWindowDeps deps_;
+		editor::LayoutFiles files_;
 		editor::RecentFiles recentFiles_;
 
 		IconCache icons_;
@@ -138,6 +145,14 @@ namespace ui {
 		// Opens a file after asking what to do with unsaved changes.
 		void openLayoutFile(const std::filesystem::path& fullPath);
 		void rebuildRecentMenu();
+
+		// Asks what to do with unsaved changes. False when the user wants to keep working.
+		[[nodiscard]] bool confirmDiscard();
+		[[nodiscard]] std::optional<std::filesystem::path> pickSavePath(const QString& title, const QString& confirmText, const std::string& defaultExtension, const std::vector<std::string>& extensions);
+		bool writeDocument(const std::filesystem::path& target);
+		bool saveDocument();
+		bool saveDocumentAs();
+		void exportDocument(editor::LayoutFormat format);
 		void runScript();
 	public:
 		explicit MainWindow(const MainWindowDeps& deps);

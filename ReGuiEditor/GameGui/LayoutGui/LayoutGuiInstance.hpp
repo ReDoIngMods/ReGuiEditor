@@ -1,4 +1,5 @@
 #pragma once
+#include "LayoutDropDown.hpp"
 #include "LayoutGrid.hpp"
 #include "LayoutSlider.hpp"
 
@@ -6,7 +7,6 @@
 
 #include <Base/Json/JSONValue.hpp>
 
-#include <MyGui/MyGUI_ComboBox.h>
 #include <MyGui/MyGUI_EditBox.h>
 #include <MyGui/MyGUI_Types.h>
 #include <MyGui/MyGUI_Widget.h>
@@ -53,23 +53,11 @@ namespace gamegui {
 		int nextSliderTemplate_ = 0;
 		std::unordered_map<std::string, std::unique_ptr<LayoutGrid>> grids_;
 		std::unordered_map<std::string, std::string> gridButtonHandlers_; // By the name of the button, which any grid's items may have
-		std::vector<int> defaultContainerIds_; // What the items of every grid of its own are counted against
-		bool allowDrop_ = true;
-
-		struct DropDown {
-			MyGUI::ComboBox* combo = nullptr;
-			std::vector<std::string> options; // As the script gave them, which is also what it gets back
-			std::string handler;
-		};
-
-		std::unordered_map<std::string, DropDown> dropDowns_;
-		std::unordered_map<const MyGUI::Widget*, std::string> dropDownNames_;
-		std::vector<const MyGUI::Widget*> numberBoxes_;
-
-		void onComboChange(MyGUI::ComboBox* sender, size_t index);
-		void onNumberEdit(MyGUI::EditBox* sender);
+		std::unordered_map<std::string, std::vector<int>> containerIds_; // By the name of a grid; the empty name is for every grid
+		std::unordered_map<std::string, std::unique_ptr<LayoutDropDown>> dropDowns_;
 
 		[[nodiscard]] LayoutGrid* findGrid(const std::string& name);
+		[[nodiscard]] std::vector<int> getContainersOf(const std::string& gridName) const;
 		void onFrameStart(float deltaTime);
 
 		[[nodiscard]] std::string stripPrefix(const std::string& name) const;
@@ -135,22 +123,21 @@ namespace gamegui {
 		bool setSliderCallback(const std::string& name, std::string handler);
 
 		// Grids are the ItemBoxes of the layout. Indices count from 0.
-		// An empty name is every grid of items of its own, which count against the containers.
+		// The items of a grid are counted against the containers of its name and those of the empty name, which are for every grid. A list replaces the one before.
 		bool setContainers(const std::string& name, const std::vector<int>& containerIds);
 		bool createGrid(const std::string& name, const std::string& layout, int itemWidth, int itemHeight, int itemCount);
 		bool setGridItem(const std::string& name, int index, base::JSONValue data);
 		bool clearGrid(const std::string& name);
 		bool addGridItemsFromFile(const std::string& name, const std::string& path);
 		bool setGridItemClickedCallback(const std::string& name, std::string handler);
-		void setAllowDrop(bool allow) { this->allowDrop_ = allow; }
-		[[nodiscard]] bool isDropAllowed() const { return this->allowDrop_; }
 
 		bool setItemIcon(const std::string& name, const std::string& resource, const std::string& group, const std::string& item);
-		bool setRequireNumberInput(const std::string& name, bool required);
 
-		// A drop down shows `options` and calls `handler` with the one the user picks.
+		// A drop down shows `options` and calls `handler` with the one the user picks. Nothing is picked at first.
+		// False if there is no widget of that name; a second drop down in one widget is refused.
 		bool createDropDown(const std::string& name, std::string handler, std::vector<std::string> options);
 		bool setSelectedDropDownItem(const std::string& name, const std::string& option);
+		void emitDropDownChanged(const std::string& handler, const std::string& name, const std::string& option);
 
 		void setGridButtonCallback(const std::string& button, std::string handler) { this->gridButtonHandlers_[button] = std::move(handler); }
 

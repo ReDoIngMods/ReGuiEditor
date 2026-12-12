@@ -34,6 +34,7 @@ namespace editor {
 		bool canUndo_ = false;
 		bool canRedo_ = false;
 		bool canPaste_ = false;
+		bool isDirty_ = false;
 
 		float pollTimer_ = 0.0f;
 		float retryTimer_ = 0.0f;
@@ -41,6 +42,8 @@ namespace editor {
 		[[nodiscard]] bool refreshTree();
 		[[nodiscard]] bool refreshHistory();
 		[[nodiscard]] bool refreshAll();
+		// Asks the Lua Loader to write the layout; on failure `error` says why.
+		[[nodiscard]] bool writeLayout(const char* method, const std::filesystem::path& target, const std::string& format, std::string& error);
 
 		bool applyHistoryChange(const char* method);
 		bool selectNewWidget(const std::optional<base::Uuid>& uniqueId);
@@ -48,7 +51,7 @@ namespace editor {
 	public:
 		base::Signal<> onLoaded;					 // A layout was loaded.
 		base::Signal<> onTreeChanged;				 // The tree differs from the last read.
-		base::Signal<> onHistoryChanged;			 // canUndo, canRedo or canPaste differ from the last read.
+		base::Signal<> onHistoryChanged;			 // canUndo, canRedo, canPaste or isDirty differ from the last read.
 		base::Signal<std::string> onOperationFailed; // Create, move or paste did not work; carries a short description for the user.
 
 		explicit Document(scripting::LuaRuntime& lua) : lua_(lua), selection_(*this) {}
@@ -68,10 +71,20 @@ namespace editor {
 		// Re-reads tree, selection and history now.
 		void refreshNow();
 
+		// The Lua Loader reads a `.relayout`, and converts a JsonGui `.gui` or a GuiInterface `.layout`.
 		[[nodiscard]] bool loadLayout(const std::filesystem::path& layoutPath);
 
-		// The path the layout was last loaded from successfully; empty before the first one.
+		[[nodiscard]] bool hasLayout() const { return this->layoutTree_.has_value(); }
+		[[nodiscard]] bool isDirty() const { return this->isDirty_; }
+
+		// The file the layout was loaded from or last saved to; empty before the first load.
 		[[nodiscard]] const std::filesystem::path& getLayoutPath() const { return this->layoutPath_; }
+
+		// Writes the layout to `target` as `format` ("relayout", "jsongui" or "guiinterface"). The layout is then unchanged and belongs to `target`.
+		[[nodiscard]] bool saveLayout(const std::filesystem::path& target, const std::string& format, std::string& error);
+
+		// Writes the layout to `target` as `format`; the layout itself is not affected.
+		[[nodiscard]] bool exportLayout(const std::filesystem::path& target, const std::string& format, std::string& error);
 		[[nodiscard]] const std::optional<editor::LayoutTreeNode>& getLayoutTree() const { return this->layoutTree_; }
 
 		[[nodiscard]] static const editor::LayoutTreeNode* findLayoutNode(const editor::LayoutTreeNode& node, const base::Uuid& uniqueId);

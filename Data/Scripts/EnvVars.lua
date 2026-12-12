@@ -139,7 +139,9 @@ unsafe_env = {
         --scriptableObject = sm.scriptableObject
     },
     reguieditor = {
-        version = reguieditor.version
+        version = reguieditor.version,
+        xml = reguieditor.xml,
+        fs = reguieditor.fs
     },
     string = {
         byte = string.byte,

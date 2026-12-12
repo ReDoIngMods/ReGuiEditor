@@ -3,12 +3,15 @@
 #include "JSONObject.hpp"
 #include "JSONValue.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <ostream>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
 void base::JSONDumper::writeIndent() {
 	if (!this->prettyPrint)
@@ -87,15 +90,22 @@ void base::JSONDumper::dumpDouble(const double value) {
 void base::JSONDumper::dumpObject(const JSONObject& object) {
 	this->beginContainer('{');
 
+	// The object's own order is arbitrary; sorted keys keep a file stable between dumps.
+	std::vector<const std::pair<const std::string, JSONValue>*> entries;
+	for (const auto& entry : object.getValues())
+		entries.push_back(&entry);
+
+	std::sort(entries.begin(), entries.end(), [](const auto* left, const auto* right) -> bool { return left->first < right->first; });
+
 	bool isFirstItem = true;
-	for (const auto& [key, item] : object) {
-		if (item.isType(JSONType::Null) || item.isType(JSONType::None))
+	for (const auto* entry : entries) {
+		if (entry->second.isType(JSONType::Null) || entry->second.isType(JSONType::None))
 			continue;
 
 		this->beginItem(isFirstItem);
-		this->dumpString(key);
+		this->dumpString(entry->first);
 		this->stream << (this->prettyPrint ? " : " : ":");
-		this->dumpValue(item);
+		this->dumpValue(entry->second);
 	}
 
 	this->endContainer('}', !isFirstItem);

@@ -11,6 +11,7 @@
 #include <Windows.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -20,6 +21,7 @@
 #include <shared_mutex>
 #include <string>
 #include <string.h>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -106,6 +108,13 @@ bool platform::FileSystem::readFile(const std::filesystem::path& path, std::vect
 	}
 
 	return true;
+}
+
+bool platform::FileSystem::isGameDirectory(const std::filesystem::path& path) {
+	constexpr auto GAME_DIRECTORIES = std::to_array<std::string_view>({ "$GAME_DATA", "$SURVIVAL_DATA", "$CHALLENGE_DATA" });
+
+	const std::string text = path.generic_string();
+	return std::any_of(GAME_DIRECTORIES.begin(), GAME_DIRECTORIES.end(), [&text](std::string_view directory) -> bool { return text.starts_with(directory); });
 }
 
 bool platform::FileSystem::readTextFile(const std::filesystem::path& path, std::string& outputText) {

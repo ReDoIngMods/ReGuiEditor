@@ -90,7 +90,6 @@ namespace scripting {
 		static int gui_setContainers(lua_State* L);
 		static int gui_setAllowDrop(lua_State* L);
 		static int gui_setItemIcon(lua_State* L);
-		static int gui_setRequireNumberInput(lua_State* L);
 		static int gui_createDropDown(lua_State* L);
 		static int gui_setSelectedDropDownItem(lua_State* L);
 		static int gui_createGridFromJson(lua_State* L);

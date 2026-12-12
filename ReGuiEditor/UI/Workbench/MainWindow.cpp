@@ -10,6 +10,7 @@
 #include <UI/FilePicker/FilePickerDialog.hpp>
 #include <UI/Properties/PropertiesPanel.hpp>
 #include <UI/Viewport/ViewportPanel.hpp>
+#include <UI/Widgets/ConfirmDialog.hpp>
 #include <UI/Widgets/DockTitleBar.hpp>
 #include <UI/Widgets/Scale.hpp>
 #include <UI/Widgets/Spacing.hpp>
@@ -37,6 +38,7 @@
 #include <QtCore/QByteArray>
 #include <QtCore/QString>
 #include <QtGui/QAction>
+#include <QtGui/QCloseEvent>
 #include <QtGui/QCursor>
 #include <QtGui/QFontMetrics>
 #include <QtGui/QGuiApplication>
@@ -72,6 +74,7 @@ QRect ui::MainWindow::launchGeometry() {
 
 ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 	deps_(deps),
+	files_(deps.document),
 	recentFiles_(deps.config),
 	icons_(deps.fileSystem),
 	thumbnails_(deps.fileSystem, deps.hotReload, this),
@@ -138,6 +141,9 @@ ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 		this->updateTitle();
 		this->recentFiles_.add(this->deps_.document.getLayoutPath());
 	});
+	deps.document.onHistoryChanged.connect([this]() -> void {
+		this->updateTitle();
+	});
 
 	deps.hotReload.onReloaded.connect([this](const std::string& name) -> void {
 		if (!this->deps_.config.get().showHotReloadToasts)
@@ -190,6 +196,11 @@ void ui::MainWindow::saveLayout() {
 }
 
 void ui::MainWindow::closeEvent(QCloseEvent* event) {
+	if (!this->confirmDiscard()) {
+		event->ignore();
+		return;
+	}
+
 	this->saveLayout();
 	QMainWindow::closeEvent(event);
 }
@@ -198,6 +209,12 @@ void ui::MainWindow::registerCommands() {
 	editor::CommandRegistry& commands = this->deps_.commands;
 
 	commands.add({ "file.open", "Open Layout...", { "Ctrl+O" }, {}, {}, [this]() -> void { this->openLayout(); } });
+	editor::Document& document = this->deps_.document;
+	const auto hasLayout = [&document]() -> bool { return document.hasLayout(); };
+	commands.add({ "file.save", "Save", { "Ctrl+S" }, hasLayout, {}, [this]() -> void { (void)this->saveDocument(); } });
+	commands.add({ "file.saveAs", "Save As...", { "Ctrl+Shift+S" }, hasLayout, {}, [this]() -> void { (void)this->saveDocumentAs(); } });
+	commands.add({ "file.exportJsonGui", "Export as JsonGui...", {}, hasLayout, {}, [this]() -> void { this->exportDocument(editor::LayoutFormat::JsonGui); } });
+	commands.add({ "file.exportGuiInterface", "Export as GuiInterface...", {}, hasLayout, {}, [this]() -> void { this->exportDocument(editor::LayoutFormat::GuiInterface); } });
 	commands.add({ "file.runScript", "Run Lua Script...", { "Ctrl+Shift+R" }, {}, {}, [this]() -> void { this->runScript(); } });
 	commands.add({ "file.settings", "Settings...", { "Ctrl+," }, {}, {}, [this]() -> void { this->showSettings(SettingsPage::General); } });
 	commands.add({ "file.exit", "Exit", { "Ctrl+Q" }, {}, {}, [this]() -> void { this->close(); } });
@@ -276,7 +293,13 @@ void ui::MainWindow::buildMenus() {
 	};
 
 	QMenu* fileMenu = bar->addMenu("&File");
-	addCommands(fileMenu, { "file.open", "file.runScript", "", "file.settings", "", "file.exit" });
+	addCommands(fileMenu, { "file.open" });
+	this->recentMenu_ = fileMenu->addMenu("Open Recent");
+	QObject::connect(this->recentMenu_, &QMenu::aboutToShow, this, [this]() -> void { this->rebuildRecentMenu(); });
+	addCommands(fileMenu, { "", "file.save", "file.saveAs" });
+	QMenu* exportMenu = fileMenu->addMenu("Export");
+	addCommands(exportMenu, { "file.exportJsonGui", "file.exportGuiInterface" });
+	addCommands(fileMenu, { "", "file.runScript", "", "file.settings", "", "file.exit" });
 
 	QMenu* editMenu = bar->addMenu("&Edit");
 	addCommands(editMenu, { "edit.undo", "edit.redo", "", "edit.cut", "edit.copy", "edit.paste", "", "edit.delete" });
@@ -294,7 +317,7 @@ void ui::MainWindow::buildMenus() {
 	QMenu* helpMenu = bar->addMenu("&Help");
 	addCommands(helpMenu, { "help.shortcuts" });
 
-	for (QMenu* menu : { fileMenu, editMenu, viewMenu, panelsMenu, zoomMenu, helpMenu }) {
+	for (QMenu* menu : { fileMenu, exportMenu, editMenu, viewMenu, panelsMenu, zoomMenu, helpMenu }) {
 		QObject::connect(menu, &QMenu::aboutToShow, this, [this]() -> void {
 			this->menus_.refresh();
 		});
@@ -325,8 +348,13 @@ void ui::MainWindow::updateMemoryLabel() {
 }
 
 void ui::MainWindow::updateTitle() {
-	const QString path = QString::fromStdString(this->deps_.document.getLayoutPath().generic_string());
-	this->setWindowTitle(path.isEmpty() ? QString(WINDOW_TITLE) : QString("%1 - %2").arg(path, WINDOW_TITLE));
+	const editor::Document& document = this->deps_.document;
+	if (!document.hasLayout()) {
+		this->setWindowTitle(QString(WINDOW_TITLE));
+		return;
+	}
+
+	this->setWindowTitle(QString("%1%2 - %3").arg(document.isDirty() ? QStringLiteral("*") : QString(), QString::fromStdString(document.getLayoutPath().generic_string()), WINDOW_TITLE));
 }
 
 void ui::MainWindow::openLayout() {
@@ -348,14 +376,156 @@ void ui::MainWindow::openLayout() {
 	this->lastLayoutPath_ = result->selectedPath;
 	this->lastLayoutContentPath_ = result->contentPath;
 
-	const std::filesystem::path fullPath = result->getFullPath();
+	this->openLayoutFile(result->getFullPath());
+}
+
+void ui::MainWindow::openLayoutFile(const std::filesystem::path& fullPath) {
+	if (!this->confirmDiscard())
+		return;
+
+	if (!this->deps_.fileSystem.exists(fullPath)) {
+		LOG_ERROR(CATEGORY_UI, "The layout {} does not exist anymore.", fullPath);
+		this->toasts_.show(Toasts::Type::Error, "Failed to open the layout", "The file does not exist anymore.");
+		this->recentFiles_.remove(fullPath);
+		return;
+	}
+
 	LOG_INFO(CATEGORY_UI, "Opening layout: {}", fullPath);
 
-	if (!this->deps_.document.loadLayout(fullPath)) {
-		LOG_ERROR(CATEGORY_UI, "Failed to load the layout: {}", fullPath);
-		this->toasts_.show(Toasts::Type::Error, "Failed to load the layout", QString::fromStdString(fullPath.generic_string()));
+	std::string error;
+	if (!this->files_.open(fullPath, error)) {
+		LOG_ERROR(CATEGORY_UI, "Failed to open the layout {}: {}", fullPath, error);
+		this->toasts_.show(Toasts::Type::Error, "Failed to open the layout", QString::fromStdString(error));
 	}
+}
+
+void ui::MainWindow::rebuildRecentMenu() {
+	this->recentMenu_->clear();
+
+	const std::vector<std::filesystem::path> entries = this->recentFiles_.getEntries();
+	this->recentMenu_->setEnabled(!entries.empty());
+
+	const QFontMetrics metrics(this->recentMenu_->font());
+	int number = 1;
+	for (const std::filesystem::path& entry : entries) {
+		const QString path = QString::fromStdString(entry.generic_string());
+		const QString shown = metrics.elidedText(path, Qt::ElideMiddle, px(RECENT_MENU_TEXT_WIDTH)).replace('&', "&&");
+
+		QAction* action = this->recentMenu_->addAction(number <= 9 ? QString("&%1  %2").arg(number).arg(shown) : shown);
+		action->setToolTip(path);
+
+		QObject::connect(action, &QAction::triggered, this, [this, entry]() -> void { this->openLayoutFile(entry); });
+		++number;
+	}
+
+	if (entries.empty())
+		return;
+
+	this->recentMenu_->addSeparator();
+	QObject::connect(this->recentMenu_->addAction("Clear Recent"), &QAction::triggered, this, [this]() -> void { this->recentFiles_.clear(); });
+}
+
+bool ui::MainWindow::confirmDiscard() {
+	const editor::Document& document = this->deps_.document;
+	if (!document.isDirty())
+		return true;
+
+	const QString message = QString("Do you want to save the changes to %1?").arg(QString::fromStdString(document.getLayoutPath().generic_string()));
+	const int answer = ConfirmDialog::ask(this, this->icons_, "Unsaved changes", message, WARNING_ICON, { { "Save", true }, { "Don't Save", false }, { "Cancel", false } });
+
+	if (answer == 0)
+		return this->saveDocument();
+
+	return answer == 1;
+}
+
+std::optional<std::filesystem::path> ui::MainWindow::pickSavePath(const QString& title, const QString& confirmText, const std::string& defaultExtension, const std::vector<std::string>& extensions) {
+	editor::FilePickerRequest request;
+	request.title = title.toStdString();
+	request.confirmText = confirmText.toStdString();
+	request.defaultPath = this->lastLayoutPath_.parent_path().string();
+	request.defaultContentPath = this->lastLayoutContentPath_;
+	request.defaultFileName = this->deps_.document.getLayoutPath().stem().string() + defaultExtension;
+	request.defaultExtension = defaultExtension;
+	request.isSaving = true;
+	request.extensions = extensions;
+
+	const std::optional<editor::FilePickerResult> result = FilePickerDialog::pick(this, this->deps_.browser, request, this->icons_, this->thumbnails_, this->fileIcons_);
+	if (!result || !result->isValid())
+		return std::nullopt;
+
+	this->lastLayoutPath_ = result->selectedPath;
+	this->lastLayoutContentPath_ = result->contentPath;
+
+	const std::filesystem::path target = result->getFullPath();
+	if (this->deps_.fileSystem.exists(target)) {
+		const QString message = QString("%1 already exists. Do you want to replace it?").arg(QString::fromStdString(result->selectedPath.filename().generic_string()));
+		if (ConfirmDialog::ask(this, this->icons_, "Replace file", message, WARNING_ICON, { { "Replace", false }, { "Cancel", true } }) != 0)
+			return std::nullopt;
+	}
+
+	return target;
+}
+
+bool ui::MainWindow::writeDocument(const std::filesystem::path& target) {
+	std::string error;
+	if (!this->files_.save(target, error)) {
+		LOG_ERROR(CATEGORY_UI, "Failed to save the layout {}: {}", target, error);
+		this->toasts_.show(Toasts::Type::Error, "Failed to save the layout", QString::fromStdString(error));
+		return false;
+	}
+
+	this->updateTitle();
 	this->recentFiles_.add(target);
+	this->toasts_.show(Toasts::Type::Info, "Layout saved", QString::fromStdString(target.generic_string()));
+	return true;
+}
+
+bool ui::MainWindow::saveDocument() {
+	if (!this->deps_.document.hasLayout())
+		return false;
+
+	// A layout from the game's files, or one without a known format, needs a place of its own first.
+	const std::filesystem::path& path = this->deps_.document.getLayoutPath();
+	if (!editor::LayoutFiles::canWrite(path) || !editor::LayoutFiles::getFormat(path))
+		return this->saveDocumentAs();
+
+	return this->writeDocument(path);
+}
+
+bool ui::MainWindow::saveDocumentAs() {
+	if (!this->deps_.document.hasLayout())
+		return false;
+
+	const std::optional<editor::LayoutFormat> current = editor::LayoutFiles::getFormat(this->deps_.document.getLayoutPath());
+	const std::string defaultExtension = editor::LayoutFiles::getExtension(current.value_or(editor::LayoutFormat::Relayout));
+
+	std::vector<std::string> extensions;
+	for (const editor::LayoutFormat format : { editor::LayoutFormat::Relayout, editor::LayoutFormat::JsonGui, editor::LayoutFormat::GuiInterface })
+		extensions.push_back(editor::LayoutFiles::getExtension(format));
+
+	const std::optional<std::filesystem::path> target = this->pickSavePath("Save Layout As", "Save", defaultExtension, extensions);
+	return target && this->writeDocument(*target);
+}
+
+void ui::MainWindow::exportDocument(editor::LayoutFormat format) {
+	if (!this->deps_.document.hasLayout())
+		return;
+
+	const std::string extension = editor::LayoutFiles::getExtension(format);
+	const bool isJsonGui = format == editor::LayoutFormat::JsonGui;
+	const std::optional<std::filesystem::path> target = this->pickSavePath(isJsonGui ? "Export as JsonGui" : "Export as GuiInterface", "Export", extension, { extension });
+	if (!target)
+		return;
+
+	std::string error;
+	if (!this->files_.exportLayout(format, *target, error)) {
+		LOG_ERROR(CATEGORY_UI, "Failed to export the layout {}: {}", *target, error);
+		this->toasts_.show(Toasts::Type::Error, "Failed to export the layout", QString::fromStdString(error));
+		return;
+	}
+
+	this->toasts_.show(Toasts::Type::Info, "Layout exported", QString::fromStdString(target->generic_string()));
 }
 
 void ui::MainWindow::runScript() {

@@ -14,7 +14,6 @@
 #include <MyGui/MyGUI_Exception.h>
 #include <MyGui/MyGUI_Gui.h>
 #include <MyGui/MyGUI_ItemBox.h>
-#include <MyGui/MyGUI_ScrollBar.h>
 #include <MyGui/MyGUI_ImageBox.h>
 #include <MyGui/MyGUI_InputManager.h>
 #include <MyGui/MyGUI_LanguageManager.h>
@@ -148,8 +147,6 @@ void gamegui::LayoutGuiInstance::destroy() {
 	this->sliders_.clear();
 	this->grids_.clear();
 	this->dropDowns_.clear();
-	this->dropDownNames_.clear();
-	this->numberBoxes_.clear();
 	this->buttonHandlers_.clear();
 	this->textEditHandlers_.clear();
 	this->textEnterHandlers_.clear();
@@ -420,13 +417,7 @@ gamegui::LayoutGrid* gamegui::LayoutGuiInstance::findGrid(const std::string& nam
 		return nullptr;
 
 	auto grid = std::make_unique<LayoutGrid>(*this, box, this->context_.containers, name, this->prefix_ + "Grid" + name + "_");
-
-	// "UpperGrid" scrolls with "UpperScroll", if the layout has one.
-	if (name.ends_with("Grid")) {
-		MyGUI::Widget* bar = this->findWidget(name.substr(0, name.size() - 4) + "Scroll");
-		if (MyGUI::ScrollBar* scrollBar = bar ? bar->castType<MyGUI::ScrollBar>(false) : nullptr)
-			grid->setScrollBar(scrollBar);
-	}
+	grid->bindContainers(this->getContainersOf(name));
 
 	return (this->grids_[name] = std::move(grid)).get();
 }
@@ -463,23 +454,32 @@ void gamegui::LayoutGuiInstance::emitGridEvent(GuiEventType type, const std::str
 	this->context_.events.push(this->eventSink_, std::move(event));
 }
 
-bool gamegui::LayoutGuiInstance::setContainers(const std::string& name, const std::vector<int>& containerIds) {
-	if (name.empty()) {
-		this->defaultContainerIds_ = containerIds;
+std::vector<int> gamegui::LayoutGuiInstance::getContainersOf(const std::string& gridName) const {
+	std::vector<int> ids;
+	for (const std::string& key : { gridName, std::string() }) {
+		const auto found = this->containerIds_.find(key);
+		if (found == this->containerIds_.end())
+			continue;
 
-		for (const auto& [gridName, grid] : this->grids_) {
-			if (grid->isCustom())
-				grid->bindContainers(containerIds);
+		// A container that is in both lists counts once.
+		for (const int id : found->second) {
+			if (std::find(ids.begin(), ids.end(), id) == ids.end())
+				ids.push_back(id);
 		}
-
-		return true;
 	}
 
-	LayoutGrid* grid = this->findGrid(name);
-	if (!grid)
+	return ids;
+}
+
+bool gamegui::LayoutGuiInstance::setContainers(const std::string& name, const std::vector<int>& containerIds) {
+	if (!name.empty() && !this->findGrid(name))
 		return false;
 
-	grid->bindContainers(containerIds);
+	this->containerIds_[name] = containerIds;
+
+	for (const auto& [gridName, grid] : this->grids_)
+		grid->bindContainers(this->getContainersOf(gridName));
+
 	return true;
 }
 
@@ -489,7 +489,6 @@ bool gamegui::LayoutGuiInstance::createGrid(const std::string& name, const std::
 		return false;
 
 	grid->makeCustom(layout, itemWidth, itemHeight, itemCount);
-	grid->bindContainers(this->defaultContainerIds_);
 	return true;
 }
 
@@ -551,97 +550,33 @@ bool gamegui::LayoutGuiInstance::setItemIcon(const std::string& name, const std:
 	return true;
 }
 
-bool gamegui::LayoutGuiInstance::setRequireNumberInput(const std::string& name, bool required) {
-	MyGUI::Widget* widget = this->findWidget(name);
-	MyGUI::EditBox* box = widget ? widget->castType<MyGUI::EditBox>(false) : nullptr;
-	if (!box)
-		return false;
-
-	const auto found = std::find(this->numberBoxes_.begin(), this->numberBoxes_.end(), widget);
-	if (required && found == this->numberBoxes_.end()) {
-		this->numberBoxes_.push_back(widget);
-		box->eventEditTextChange += MyGUI::newDelegate(this, &LayoutGuiInstance::onNumberEdit);
-		this->onNumberEdit(box);
-	} else if (!required && found != this->numberBoxes_.end()) {
-		this->numberBoxes_.erase(found);
-		box->eventEditTextChange -= MyGUI::newDelegate(this, &LayoutGuiInstance::onNumberEdit);
-	}
-
-	return true;
-}
-
 bool gamegui::LayoutGuiInstance::createDropDown(const std::string& name, std::string handler, std::vector<std::string> options) {
 	MyGUI::Widget* host = this->findWidget(name);
 	if (!host)
 		return false;
 
-	// A second drop down on the same widget replaces the first.
-	if (const auto old = this->dropDowns_.find(name); old != this->dropDowns_.end()) {
-		this->dropDownNames_.erase(old->second.combo);
-		MyGUI::Gui::getInstance().destroyWidget(old->second.combo);
-		this->dropDowns_.erase(old);
+	if (this->dropDowns_.contains(name)) {
+		LOG_WARNING(CATEGORY_GUI, "GuiInterface:createDropDown: '{}' already has a drop down.", name);
+		return true;
 	}
 
-	MyGUI::Widget* widget = host->createWidgetT("ComboBox", "ComboBox", MyGUI::IntCoord(0, 0, host->getWidth(), host->getHeight()), MyGUI::Align::Stretch);
-	MyGUI::ComboBox* combo = widget ? widget->castType<MyGUI::ComboBox>(false) : nullptr;
-	if (!combo) {
-		LOG_ERROR(CATEGORY_GUI, "GuiInterface: the drop down of '{}' could not be made.", name);
-		return false;
-	}
-
-	combo->setEditReadOnly(true);
-	for (const std::string& option : options)
-		combo->addItem(MyGUI::LanguageManager::getInstance().replaceTags(option));
-
-	if (!options.empty())
-		combo->setIndexSelected(0);
-
-	combo->eventComboChangePosition += MyGUI::newDelegate(this, &LayoutGuiInstance::onComboChange);
-
-	this->dropDownNames_[combo] = name;
-	this->dropDowns_[name] = DropDown{ combo, std::move(options), std::move(handler) };
+	this->dropDowns_[name] = std::make_unique<LayoutDropDown>(*this, host, name, this->prefix_ + "DropDown" + name + "_", std::move(handler), std::move(options));
 	return true;
 }
 
 bool gamegui::LayoutGuiInstance::setSelectedDropDownItem(const std::string& name, const std::string& option) {
 	const auto found = this->dropDowns_.find(name);
-	if (found == this->dropDowns_.end())
-		return false;
+	if (found == this->dropDowns_.end()) {
+		LOG_WARNING(CATEGORY_GUI, "GuiInterface:setSelectedDropDownItem: '{}' has no drop down.", name);
+		return true;
+	}
 
-	const std::vector<std::string>& options = found->second.options;
-	const auto position = std::find(options.begin(), options.end(), option);
-	if (position == options.end())
-		return false;
-
-	// Choosing from a script does not call the handler, which is for the user's choice.
-	MyGUI::ComboBox* combo = found->second.combo;
-	combo->eventComboChangePosition -= MyGUI::newDelegate(this, &LayoutGuiInstance::onComboChange);
-	combo->setIndexSelected(static_cast<size_t>(position - options.begin()));
-	combo->eventComboChangePosition += MyGUI::newDelegate(this, &LayoutGuiInstance::onComboChange);
+	found->second->select(option);
 	return true;
 }
 
-void gamegui::LayoutGuiInstance::onComboChange(MyGUI::ComboBox* sender, size_t index) {
-	const auto name = this->dropDownNames_.find(sender);
-	if (name == this->dropDownNames_.end() || index == MyGUI::ITEM_NONE)
-		return;
-
-	const DropDown& dropDown = this->dropDowns_[name->second];
-	if (index < dropDown.options.size())
-		this->emit(GuiEventType::DropDownChanged, dropDown.handler, name->second, dropDown.options[index]);
-}
-
-void gamegui::LayoutGuiInstance::onNumberEdit(MyGUI::EditBox* sender) {
-	const std::string text = sender->getOnlyText().asUTF8();
-
-	std::string digits;
-	for (const char character : text) {
-		if (character >= '0' && character <= '9')
-			digits += character;
-	}
-
-	if (digits != text)
-		sender->setCaption(digits);
+void gamegui::LayoutGuiInstance::emitDropDownChanged(const std::string& handler, const std::string& name, const std::string& option) {
+	this->emit(GuiEventType::DropDownChanged, handler, name, option);
 }
 
 void gamegui::LayoutGuiInstance::onFrameStart(float deltaTime) {

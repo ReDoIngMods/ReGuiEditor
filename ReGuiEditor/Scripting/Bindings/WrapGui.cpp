@@ -456,7 +456,7 @@ int scripting::WrapGui::gui_setContainer(lua_State* L) {
 	return 0;
 }
 
-// The containers are a list; a grid shows them one after the other.
+// The containers are a list; the items of the grids are counted against them.
 int scripting::WrapGui::gui_setContainers(lua_State* L) {
 	gamegui::LayoutGuiInstance& gui = checkGui(L);
 	const std::string name = checkString(L, 2);
@@ -476,10 +476,12 @@ int scripting::WrapGui::gui_setContainers(lua_State* L) {
 	return 0;
 }
 
+// The game implements it for its container guis only; on a layout gui it logs that and does nothing.
 int scripting::WrapGui::gui_setAllowDrop(lua_State* L) {
+	checkGui(L);
 	luaL_checktype(L, 2, LUA_TBOOLEAN);
 
-	checkGui(L).setAllowDrop(lua_toboolean(L, 2) != 0);
+	LOG_WARNING(CATEGORY_GUI, "GuiInterface:setAllowDrop: UNIMPLEMENTED");
 	return 0;
 }
 
@@ -494,19 +496,7 @@ int scripting::WrapGui::gui_setItemIcon(lua_State* L) {
 	return 0;
 }
 
-// setRequireNumberInput( editBox[, required] ): the box takes digits only.
-int scripting::WrapGui::gui_setRequireNumberInput(lua_State* L) {
-	gamegui::LayoutGuiInstance& gui = checkGui(L);
-	const std::string name = checkString(L, 2);
-	const bool required = lua_isnoneornil(L, 3) || lua_toboolean(L, 3) != 0;
-
-	if (!gui.setRequireNumberInput(name, required))
-		reportMissing("setRequireNumberInput", name);
-
-	return 0;
-}
-
-// createDropDown( widget, callback, options ): the callback gets the option the user picks, as the script gave it.
+// createDropDown( widget, callback, options ): nothing is picked at first; the callback gets the option the user picks, as the script gave it.
 int scripting::WrapGui::gui_createDropDown(lua_State* L) {
 	gamegui::LayoutGuiInstance& gui = checkGui(L);
 	const std::string name = checkString(L, 2);
@@ -531,8 +521,7 @@ int scripting::WrapGui::gui_setSelectedDropDownItem(lua_State* L) {
 	gamegui::LayoutGuiInstance& gui = checkGui(L);
 	const std::string name = checkString(L, 2);
 
-	if (!gui.setSelectedDropDownItem(name, checkString(L, 3)))
-		reportMissing("setSelectedDropDownItem", name);
+	(void)gui.setSelectedDropDownItem(name, checkString(L, 3));
 
 	return 0;
 }
@@ -671,7 +660,6 @@ void scripting::WrapGui::wrap(lua_State* L) {
 	definition->addMethod("setContainers", gui_setContainers);
 	definition->addMethod("setAllowDrop", gui_setAllowDrop);
 	definition->addMethod("setItemIcon", gui_setItemIcon);
-	definition->addMethod("setRequireNumberInput", gui_setRequireNumberInput);
 	definition->addMethod("createDropDown", gui_createDropDown);
 	definition->addMethod("setSelectedDropDownItem", gui_setSelectedDropDownItem);
 	definition->addMethod("createGridFromJson", gui_createGridFromJson);
