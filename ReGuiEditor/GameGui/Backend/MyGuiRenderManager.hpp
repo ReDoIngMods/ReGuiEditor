@@ -34,6 +34,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <unordered_set>
 
 namespace gamegui {
 	class MyGuiRenderManager : public MyGUI::RenderManager, public MyGUI::IRenderTarget {
@@ -43,6 +44,9 @@ namespace gamegui {
 
 		rend::RefCountPtr<rend::SamplerState> samplerState_;
 		rend::RefCountPtr<rend::BlendState> blendState_;
+		rend::RefCountPtr<rend::BlendState> additiveBlendState_;
+		std::unordered_set<std::string> additiveTextures_;
+		bool isAdditiveBound_ = false;
 		rend::RefCountPtr<rend::RasterizerState> rasterizerState_;
 		rend::RefCountPtr<rend::DepthStencilState> depthStencilState_;
 
@@ -120,6 +124,9 @@ namespace gamegui {
 
 		void setupContext(rend::PipelineContext& context, rend::RenderView* renderView, float width, float height);
 		void drawBatch(rend::PipelineContext& context, MyGUI::IVertexBuffer* _buffer, MyGUI::ITexture* _texture, size_t _count);
+
+		// The textures of this name are drawn added to what is behind them instead of over it.
+		void markAdditive(const std::string& textureName) { this->additiveTextures_.insert(textureName); }
 
 		void setRenderView(rend::RenderView* renderView) { this->renderView_ = renderView; }
 

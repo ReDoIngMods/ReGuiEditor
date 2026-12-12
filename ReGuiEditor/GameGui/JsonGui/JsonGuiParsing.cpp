@@ -99,6 +99,11 @@ std::string gamegui::JsonGui::getString(const base::JSONValue& node, const std::
 	return value.isType(base::JSONType::String) ? value.as<std::string>() : std::move(fallback);
 }
 
+double gamegui::JsonGui::getNumber(const base::JSONValue& node, const std::string& key, double fallback) {
+	double number = 0.0;
+	return gamegui::JsonGui::getValue(node, key).get<double>(number) ? number : fallback;
+}
+
 bool gamegui::JsonGui::getBool(const base::JSONValue& node, const std::string& key, bool fallback) {
 	const base::JSONValue& value = gamegui::JsonGui::getValue(node, key);
 	return value.isType(base::JSONType::Boolean) ? value.as<bool>() : fallback;

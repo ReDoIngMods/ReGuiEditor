@@ -69,6 +69,28 @@ bool gamegui::MyGuiRenderManager::initialise() {
 	}
 	this->blendState_->setDebugName("MyGUI::BlendState");
 
+	rend::BlendDesc additiveDesc;
+	for (rend::BlendDesc::RenderTargetBlendDesc& renderTarget : additiveDesc.renderTargets) {
+		renderTarget.blendEnable = true;
+
+		renderTarget.srcBlend = rend::BlendMode::SrcAlpha;
+		renderTarget.destBlend = rend::BlendMode::One;
+		renderTarget.blendOperand = rend::BlendOperand::Add;
+
+		renderTarget.srcAlphaBlend = rend::BlendMode::One;
+		renderTarget.destAlphaBlend = rend::BlendMode::InvSrcAlpha;
+		renderTarget.alphaBlendOperand = rend::BlendOperand::Add;
+
+		renderTarget.renderTargetWriteMask = rend::ColorWriteMask::All;
+	}
+
+	this->additiveBlendState_ = resourceManager.createBlendState(additiveDesc);
+	if (!this->additiveBlendState_) {
+		LOG_ERROR(CATEGORY_GUI, "MyGuiRenderManager::initialise: Failed to create additive blend state.");
+		return false;
+	}
+	this->additiveBlendState_->setDebugName("MyGUI::AdditiveBlendState");
+
 	rend::RasterizerDesc rasterizerDesc;
 	rasterizerDesc.cullMode = rend::CullingMode::None;
 	rasterizerDesc.depthClip = false;
@@ -136,6 +158,7 @@ void gamegui::MyGuiRenderManager::shutdown() {
 	this->depthStencilState_.reset();
 	this->rasterizerState_.reset();
 	this->blendState_.reset();
+	this->additiveBlendState_.reset();
 	this->samplerState_.reset();
 }
 
@@ -237,6 +260,7 @@ void gamegui::MyGuiRenderManager::setupContext(rend::PipelineContext& context, r
 	context.setViewports(viewport);
 
 	context.setBlendState(this->blendState_);
+	this->isAdditiveBound_ = false;
 	context.setRasterizerState(this->rasterizerState_);
 	context.setDepthStencilState(this->depthStencilState_);
 	context.setPrimitiveTopology(rend::PrimitiveTopology::TriangleList);
@@ -257,6 +281,12 @@ void gamegui::MyGuiRenderManager::drawBatch(rend::PipelineContext& context, MyGU
 
 	MyGuiTexture* texture = static_cast<MyGuiTexture*>(_texture);
 	const bool isTextured = texture && texture->getTexture();
+
+	const bool isAdditive = isTextured && this->additiveTextures_.contains(texture->getName());
+	if (isAdditive != this->isAdditiveBound_) {
+		context.setBlendState(isAdditive ? this->additiveBlendState_ : this->blendState_);
+		this->isAdditiveBound_ = isAdditive;
+	}
 
 	const MyGuiRenderManager::Shader& shader = isTextured ? this->getTexturedShader(*texture) : this->shaderPlain;
 	context.setInputLayout(shader.inputLayout);

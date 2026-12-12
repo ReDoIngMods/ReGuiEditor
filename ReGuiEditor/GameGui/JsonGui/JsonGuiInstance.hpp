@@ -143,6 +143,7 @@ namespace gamegui {
 		[[nodiscard]] const GuiSettings& getSettings() const { return this->settings_; }
 		[[nodiscard]] ContainerRegistry& getContainers() const { return this->context_.containers; }
 		[[nodiscard]] platform::FileSystem& getFileSystem() const { return this->context_.fileSystem; }
+		[[nodiscard]] EffectLibrary& getEffects() const { return this->context_.effects; }
 
 		// A layout is 720 units tall whatever the size of the screen. Both conversions truncate, as the game does.
 		[[nodiscard]] int toPixels(float units) const;
@@ -153,8 +154,8 @@ namespace gamegui {
 
 		[[nodiscard]] MyGUI::Widget* findWidget(const std::string& name) const;
 
-		// False if the widget is not a PreviewBox.
-		bool setPreview(const MyGUI::Widget* widget, PreviewKind kind, std::string value);
+		// The behavior of the widget's node, or nullptr if the widget has none.
+		[[nodiscard]] NodeBehavior* findBehavior(const MyGUI::Widget* widget) const;
 
 		// The widget below the root that `names` leads to: the root's name, then the name of a child of it, and so on. nullptr if there is none.
 		[[nodiscard]] MyGUI::Widget* findWidgetByPath(const std::vector<std::string>& names) const;

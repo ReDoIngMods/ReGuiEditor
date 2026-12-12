@@ -14,6 +14,7 @@ namespace platform {
 
 namespace gamegui {
 	class ContainerRegistry;
+	class EffectLibrary;
 }
 
 namespace gamegui {
@@ -110,6 +111,7 @@ namespace gamegui {
 		platform::FileSystem& fileSystem;
 		GuiEventQueue& events;
 		ContainerRegistry& containers;
+		EffectLibrary& effects;
 
 		const uint32_t& canvasWidth;
 		const uint32_t& canvasHeight;

@@ -4,9 +4,12 @@
 
 #include <Base/Log/LogCategory.hpp>
 #include <Base/Log/Logger.hpp>
+#include <Base/Math/Vector3.hpp>
 #include <Base/Uuid/Uuid.hpp>
 
 #include <GameGui/GameGui.hpp>
+#include <GameGui/JsonGui/Behaviors/EffectBoxBehavior.hpp>
+#include <GameGui/JsonGui/Behaviors/PreviewBoxBehavior.hpp>
 #include <GameGui/JsonGui/JsonGuiInstance.hpp>
 #include <GameGui/JsonGui/JsonGuiParsing.hpp>
 #include <GameGui/JsonGui/JsonGuiTypes.hpp>
@@ -35,6 +38,12 @@
 
 struct JsonGuiHandle {
 	std::shared_ptr<gamegui::JsonGuiInstance> gui;
+};
+
+struct EffectHandle {
+	std::shared_ptr<gamegui::JsonGuiInstance> gui;
+	std::string widget;
+	std::string name;
 };
 
 struct JsonWidgetHandle {
@@ -469,52 +478,149 @@ int scripting::WrapJsonGui::jsonWidget_getName(lua_State* L) {
 	return 1;
 }
 
-// The effect methods only do something on an EffectBox, which this implementation does not have: on any other widget the game does nothing either.
+// The effect methods only do something on an EffectBox, and on any other widget the game does nothing either.
+[[nodiscard]] static gamegui::EffectBoxBehavior* checkEffectBox(lua_State* L, const MyGUI::Widget& widget) {
+	const JsonWidgetHandle& handle = scripting::LuaUserdata::check<JsonWidgetHandle>(L, 1);
+	return dynamic_cast<gamegui::EffectBoxBehavior*>(handle.gui->findBehavior(&widget));
+}
+
 int scripting::WrapJsonGui::jsonWidget_startEffect(lua_State* L) {
 	checkArgCount(L, 2, 2);
 
-	(void)checkWidget(L);
+	const MyGUI::Widget& widget = checkWidget(L);
 	checkType(L, 2, LUA_TSTRING, "string");
+
+	if (gamegui::EffectBoxBehavior* box = checkEffectBox(L, widget))
+		box->start(lua_tostring(L, 2));
+
 	return 0;
 }
 
 int scripting::WrapJsonGui::jsonWidget_stopEffect(lua_State* L) {
 	checkArgCount(L, 2, 3);
 
-	(void)checkWidget(L);
+	const MyGUI::Widget& widget = checkWidget(L);
 	checkType(L, 2, LUA_TSTRING, "string");
-	(void)optBool(L, 3);
+	const bool immediate = optBool(L, 3);
+
+	if (gamegui::EffectBoxBehavior* box = checkEffectBox(L, widget))
+		box->stop(lua_tostring(L, 2), immediate);
+
 	return 0;
 }
 
 int scripting::WrapJsonGui::jsonWidget_isEffectPlaying(lua_State* L) {
 	checkArgCount(L, 2, 2);
 
-	(void)checkWidget(L);
+	const MyGUI::Widget& widget = checkWidget(L);
 	checkType(L, 2, LUA_TSTRING, "string");
 
-	lua_pushboolean(L, 0);
+	const gamegui::EffectBoxBehavior* box = checkEffectBox(L, widget);
+	lua_pushboolean(L, box && box->isPlaying(lua_tostring(L, 2)));
 	return 1;
 }
 
 int scripting::WrapJsonGui::jsonWidget_isEffectDone(lua_State* L) {
 	checkArgCount(L, 2, 2);
 
-	(void)checkWidget(L);
+	const MyGUI::Widget& widget = checkWidget(L);
 	checkType(L, 2, LUA_TSTRING, "string");
 
-	lua_pushboolean(L, 0);
+	const gamegui::EffectBoxBehavior* box = checkEffectBox(L, widget);
+	lua_pushboolean(L, box && box->isDone(lua_tostring(L, 2)));
 	return 1;
 }
 
 int scripting::WrapJsonGui::jsonWidget_getEffect(lua_State* L) {
 	checkArgCount(L, 2, 2);
 
-	(void)checkWidget(L);
+	const JsonWidgetHandle& handle = LuaUserdata::check<JsonWidgetHandle>(L, 1);
+	const MyGUI::Widget& widget = checkWidget(L);
 	checkType(L, 2, LUA_TSTRING, "string");
 
-	lua_pushnil(L);
+	const gamegui::EffectBoxBehavior* box = checkEffectBox(L, widget);
+	if (!box || !box->find(lua_tostring(L, 2))) {
+		lua_pushnil(L);
+		return 1;
+	}
+
+	EffectHandle effect;
+	effect.gui = handle.gui;
+	effect.widget = handle.name;
+	effect.name = lua_tostring(L, 2);
+	LuaUserdata::create<EffectHandle>(L, std::move(effect));
 	return 1;
+}
+
+[[nodiscard]] static gamegui::EffectInstance* checkEffect(lua_State* L) {
+	const EffectHandle& handle = scripting::LuaUserdata::check<EffectHandle>(L, 1);
+
+	const MyGUI::Widget* widget = handle.gui->findWidget(handle.widget);
+	const gamegui::EffectBoxBehavior* box = widget ? dynamic_cast<gamegui::EffectBoxBehavior*>(handle.gui->findBehavior(widget)) : nullptr;
+	gamegui::EffectInstance* effect = box ? box->find(handle.name) : nullptr;
+	if (!effect)
+		luaL_error(L, "Effect does not exist");
+
+	return effect;
+}
+
+int scripting::WrapJsonGui::effect_start(lua_State* L) {
+	(void)checkEffect(L)->start();
+	return 0;
+}
+
+int scripting::WrapJsonGui::effect_stop(lua_State* L) {
+	checkEffect(L)->stop(false);
+	return 0;
+}
+
+int scripting::WrapJsonGui::effect_stopImmediate(lua_State* L) {
+	checkEffect(L)->stop(true);
+	return 0;
+}
+
+int scripting::WrapJsonGui::effect_destroy(lua_State* L) {
+	checkEffect(L)->stop(true);
+	return 0;
+}
+
+int scripting::WrapJsonGui::effect_isPlaying(lua_State* L) {
+	lua_pushboolean(L, checkEffect(L)->isPlaying());
+	return 1;
+}
+
+int scripting::WrapJsonGui::effect_isDone(lua_State* L) {
+	lua_pushboolean(L, !checkEffect(L)->isPlaying());
+	return 1;
+}
+
+int scripting::WrapJsonGui::effect_exists(lua_State* L) {
+	const EffectHandle& handle = LuaUserdata::check<EffectHandle>(L, 1);
+	const MyGUI::Widget* widget = handle.gui->findWidget(handle.widget);
+	const gamegui::EffectBoxBehavior* box = widget ? dynamic_cast<gamegui::EffectBoxBehavior*>(handle.gui->findBehavior(widget)) : nullptr;
+
+	lua_pushboolean(L, box && box->find(handle.name));
+	return 1;
+}
+
+// Parameters change the look of the game's particles, which are not reproduced.
+int scripting::WrapJsonGui::effect_setParameter(lua_State* L) {
+	(void)checkEffect(L);
+	return 0;
+}
+
+// The offset from the center of the box in view units: x goes right, z goes up.
+int scripting::WrapJsonGui::effect_setOffsetPosition(lua_State* L) {
+	gamegui::EffectInstance* effect = checkEffect(L);
+	const base::Vector3& offset = LuaUserdata::check<base::Vector3>(L, 2);
+
+	const EffectHandle& handle = LuaUserdata::check<EffectHandle>(L, 1);
+	const MyGUI::Widget* widget = handle.gui->findWidget(handle.widget);
+	const MyGUI::IntSize box = widget->getSize();
+	const float unit = static_cast<float>(std::max(std::min(box.width, box.height), 1));
+
+	effect->setOffset(static_cast<float>(handle.gui->toPixels(offset.x)) / unit, 0.0f, static_cast<float>(handle.gui->toPixels(offset.z)) / unit);
+	return 0;
 }
 
 // The editor has no 3D preview; the PreviewBox shows the icon or thumbnail, or a warning.
@@ -556,7 +662,10 @@ int scripting::WrapJsonGui::jsonWidget_setPreview(lua_State* L) {
 		break;
 	}
 
-	if (!handle.gui->setPreview(&widget, kind, std::move(value)))
+	gamegui::PreviewBoxBehavior* preview = dynamic_cast<gamegui::PreviewBoxBehavior*>(handle.gui->findBehavior(&widget));
+	if (preview)
+		preview->setPreview(kind, std::move(value));
+	else
 		LOG_WARNING(CATEGORY_GUI, "BlueprintPreview was added to widget not of type 'Canvas'. No blueprint preview window will be created for widget: {}", widget.getName());
 
 	return 0;
@@ -587,6 +696,19 @@ void scripting::WrapJsonGui::wrap(lua_State* L) {
 	guiDefinition->addMethod("getWidget", jsonGui_getWidget);
 	guiDefinition->addMethod("getWidgetBounds", jsonGui_getWidgetBounds);
 	guiDefinition->addMethod("getWidgetPathAt", jsonGui_getWidgetPathAt);
+
+	UserdataDefinition* effectDefinition = userdata.createDefinition("Effect", 1022);
+	effectDefinition->bind<EffectHandle>();
+
+	effectDefinition->addMethod("start", effect_start);
+	effectDefinition->addMethod("stop", effect_stop);
+	effectDefinition->addMethod("stopImmediate", effect_stopImmediate);
+	effectDefinition->addMethod("destroy", effect_destroy);
+	effectDefinition->addMethod("isPlaying", effect_isPlaying);
+	effectDefinition->addMethod("isDone", effect_isDone);
+	effectDefinition->addMethod("exists", effect_exists);
+	effectDefinition->addMethod("setParameter", effect_setParameter);
+	effectDefinition->addMethod("setOffsetPosition", effect_setOffsetPosition);
 
 	UserdataDefinition* widgetDefinition = userdata.createDefinition("JsonWidget", 1019);
 	widgetDefinition->bind<JsonWidgetHandle>();

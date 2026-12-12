@@ -1,6 +1,7 @@
 #include "../NodeBehavior.hpp"
 
 #include "ContainerBoxBehavior.hpp"
+#include "EffectBoxBehavior.hpp"
 #include "HyperTextBehavior.hpp"
 #include "PreviewBoxBehavior.hpp"
 #include "SliderBehavior.hpp"
@@ -20,6 +21,9 @@ std::unique_ptr<gamegui::NodeBehavior> gamegui::createBehavior(JsonGuiInstance& 
 
 	if (type == "JsonContainerBox")
 		return std::make_unique<ContainerBoxBehavior>(gui, widget);
+
+	if (type == "EffectBox")
+		return std::make_unique<EffectBoxBehavior>(gui, widget);
 
 	if (type == "PreviewBox")
 		return std::make_unique<PreviewBoxBehavior>(gui, widget);

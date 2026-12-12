@@ -18,6 +18,7 @@ namespace gamegui {
 
 		[[nodiscard]] const base::JSONValue& getValue(const base::JSONValue& node, const std::string& key);
 		[[nodiscard]] std::string getString(const base::JSONValue& node, const std::string& key, std::string fallback = "");
+		[[nodiscard]] double getNumber(const base::JSONValue& node, const std::string& key, double fallback = 0.0);
 		[[nodiscard]] bool getBool(const base::JSONValue& node, const std::string& key, bool fallback = false);
 
 		// Null, or an object or array without elements: what render does not open a gui for.

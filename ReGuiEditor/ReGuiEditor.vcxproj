@@ -67,6 +67,9 @@
     <ClCompile Include="UI\Widgets\ConfirmDialog.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\Behaviors.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\ContainerBoxBehavior.cpp" />
+    <ClCompile Include="GameGui\Effects\EffectInstance.cpp" />
+    <ClCompile Include="GameGui\Effects\EffectLibrary.cpp" />
+    <ClCompile Include="GameGui\JsonGui\Behaviors\EffectBoxBehavior.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\HyperTextBehavior.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\PreviewBoxBehavior.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\SliderBehavior.cpp" />
@@ -259,6 +262,9 @@
     <ClInclude Include="GameGui\LayoutGui\LayoutSlider.hpp" />
     <ClInclude Include="GameGui\Widgets\ItemIcons.hpp" />
     <ClInclude Include="GameGui\JsonGui\Behaviors\ContainerBoxBehavior.hpp" />
+    <ClInclude Include="GameGui\Effects\EffectInstance.hpp" />
+    <ClInclude Include="GameGui\Effects\EffectLibrary.hpp" />
+    <ClInclude Include="GameGui\JsonGui\Behaviors\EffectBoxBehavior.hpp" />
     <ClInclude Include="GameGui\JsonGui\Behaviors\HyperTextBehavior.hpp" />
     <ClInclude Include="GameGui\JsonGui\Behaviors\PreviewBoxBehavior.hpp" />
     <ClInclude Include="GameGui\JsonGui\Behaviors\SliderBehavior.hpp" />

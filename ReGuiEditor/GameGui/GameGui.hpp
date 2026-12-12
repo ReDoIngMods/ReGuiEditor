@@ -10,6 +10,7 @@
 #include "Content/ResolutionManager.hpp"
 #include "Fonts/FontManager.hpp"
 #include "Containers/ContainerRegistry.hpp"
+#include "Effects/EffectLibrary.hpp"
 #include "JsonGui/JsonGuiInstance.hpp"
 #include "JsonGui/JsonGuiTypes.hpp"
 #include "LayoutGui/LayoutGuiInstance.hpp"
@@ -131,6 +132,7 @@ namespace gamegui {
 
 		GuiEventQueue eventQueue_;
 		ContainerRegistry containers_;
+		EffectLibrary effects_{ deps_.fileSystem, [this](const std::string& texture) -> void { if (this->renderManager_) this->renderManager_->markAdditive(texture); } };
 		int mouseWheel_ = 0;
 		bool isShiftDown_ = false;
 		bool isControlDown_ = false;
