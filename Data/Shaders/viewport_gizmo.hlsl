@@ -44,16 +44,19 @@ float4 psMain(float4 position : SV_Position) : SV_Target {
 	float outlineAlpha = saturate(outlineThickness * 0.5 + 0.5 - abs(boxDistance(position.xy, center, halfExtents)));
 	result = compose(float4(outlineColor.rgb, outlineColor.a * outlineAlpha), result);
 
-	[unroll]
-	for (int i = 0; i < 8; i++) {
-		float2 handleCenter = minimum + (maximum - minimum) * handleFractions[i];
-		float handleDistance = boxDistance(position.xy, handleCenter, float2(handleHalfSize, handleHalfSize));
+	// No handles for the outline of a widget that is only part of the selection.
+	if (handleHalfSize > 0.0) {
+		[unroll]
+		for (int i = 0; i < 8; i++) {
+			float2 handleCenter = minimum + (maximum - minimum) * handleFractions[i];
+			float handleDistance = boxDistance(position.xy, handleCenter, float2(handleHalfSize, handleHalfSize));
 
-		float fillAlpha = saturate(0.5 - handleDistance);
-		float borderAlpha = saturate(handleBorderThickness * 0.5 + 0.5 - abs(handleDistance));
+			float fillAlpha = saturate(0.5 - handleDistance);
+			float borderAlpha = saturate(handleBorderThickness * 0.5 + 0.5 - abs(handleDistance));
 
-		result = compose(float4(handleFill.rgb, handleFill.a * fillAlpha), result);
-		result = compose(float4(handleBorder.rgb, handleBorder.a * borderAlpha), result);
+			result = compose(float4(handleFill.rgb, handleFill.a * fillAlpha), result);
+			result = compose(float4(handleBorder.rgb, handleBorder.a * borderAlpha), result);
+		}
 	}
 
 	if (result.a <= 0.0)

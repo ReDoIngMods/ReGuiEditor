@@ -149,6 +149,7 @@ void ui::ViewportWidget::renderNow(bool vsync) {
 	state.canvasSize = canvasSize;
 	state.gameGuiView = this->gameGui_.getRenderShaderResourceView();
 	state.gizmoRect = this->gizmo_.getScreenRect(this->camera_, canvasSize);
+	state.memberRects = this->gizmo_.getMemberScreenRects(this->camera_, canvasSize);
 	state.showGrid = this->showGrid_;
 	if (this->snapToGrid_ && this->showSnapGrid_)
 		state.snapGrid = this->gizmo_.getSnapGrid(canvasSize, this->snapGridSize_);
@@ -360,16 +361,23 @@ void ui::ViewportWidget::updateCursor(const QPointF& position) {
 		this->unsetCursor();
 }
 
-void ui::ViewportWidget::pickWidget(const QPointF& position) {
+void ui::ViewportWidget::pickWidget(const QPointF& position, bool addToSelection) {
 	const QPointF content = this->camera_.viewToContent(position);
-	(void)this->document_.getSelection().selectAt(static_cast<float>(content.x()), static_cast<float>(content.y()));
+	const float x = static_cast<float>(content.x());
+	const float y = static_cast<float>(content.y());
+
+	if (addToSelection)
+		(void)this->document_.getSelection().toggleAt(x, y);
+	else
+		(void)this->document_.getSelection().selectAt(x, y);
 }
 
-void ui::ViewportWidget::beginPress(const QPointF& position) {
+void ui::ViewportWidget::beginPress(const QPointF& position, Qt::KeyboardModifiers modifiers) {
 	this->pressPosition_ = position;
 	this->lastPosition_ = position;
+	this->isAddingToSelection_ = (modifiers & (Qt::ControlModifier | Qt::ShiftModifier)) != 0;
 
-	if (this->gizmo_.press(this->camera_, this->getCanvasSize(), position)) {
+	if (this->gizmo_.press(this->camera_, this->getCanvasSize(), position, !this->isAddingToSelection_)) {
 		this->interaction_ = Interaction::Gizmo;
 		this->isPickCandidate_ = false;
 	} else {
@@ -388,7 +396,7 @@ void ui::ViewportWidget::mousePressEvent(QMouseEvent* event) {
 	}
 
 	this->setFocus(Qt::MouseFocusReason);
-	this->beginPress(event->position());
+	this->beginPress(event->position(), event->modifiers());
 }
 
 void ui::ViewportWidget::mouseDoubleClickEvent(QMouseEvent* event) {
@@ -397,7 +405,7 @@ void ui::ViewportWidget::mouseDoubleClickEvent(QMouseEvent* event) {
 		return;
 	}
 
-	this->beginPress(event->position());
+	this->beginPress(event->position(), event->modifiers());
 
 	// A drag that grabbed the selected widget does not fit the view.
 	if (this->interaction_ == Interaction::Pan)
@@ -441,11 +449,11 @@ void ui::ViewportWidget::mouseReleaseEvent(QMouseEvent* event) {
 
 	if (interaction == Interaction::Gizmo) {
 		if (this->gizmo_.release(this->camera_, this->getCanvasSize(), this->getSnapStep(event->modifiers()), position))
-			this->pickWidget(position);
+			this->pickWidget(position, this->isAddingToSelection_);
 	} else if (interaction == Interaction::Pan && this->isPickCandidate_) {
 		const QPointF travel = position - this->pressPosition_;
 		if (travel.x() * travel.x() + travel.y() * travel.y() <= CLICK_SLOP * CLICK_SLOP)
-			this->pickWidget(position);
+			this->pickWidget(position, this->isAddingToSelection_);
 	}
 
 	this->isPickCandidate_ = false;

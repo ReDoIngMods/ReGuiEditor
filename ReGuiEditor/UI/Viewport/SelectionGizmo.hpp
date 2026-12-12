@@ -11,27 +11,20 @@
 
 #include <array>
 #include <optional>
+#include <vector>
 
 namespace editor {
 	class Document;
 }
 
 namespace ui {
-	// How far the edges of a widget move, in layout units.
-	struct EdgeDeltas {
-		float left = 0.0f;
-		float top = 0.0f;
-		float right = 0.0f;
-		float bottom = 0.0f;
-	};
-
 	// Where the snap grid sits on the canvas, in render target pixels.
 	struct SnapGrid {
 		QPointF origin = { 0.0, 0.0 };
 		QSizeF cell = { 0.0, 0.0 };
 	};
 
-	// The outline of the selected widget over the canvas, with handles that resize it, and its body that moves it.
+	// The outline of the selected widgets over the canvas. One box with handles surrounds them all: its handles resize the group, its body moves it.
 	// A drag only changes the widget when the mouse is released; until then the outline shows where it will end up.
 	// Mouse positions and rectangles are in logical view pixels.
 	class SelectionGizmo {
@@ -67,8 +60,10 @@ namespace ui {
 		struct Drag {
 			int edges = 0;
 			QPointF startMouse = { 0.0, 0.0 };
-			editor::WidgetBounds startBounds;
-			EdgeDeltas deltas;
+			editor::WidgetBounds startBounds;               // The box around all selected widgets.
+			std::vector<editor::WidgetBounds> startMembers; // Each selected widget, in the order of Selection::getIds().
+			editor::EdgeDeltas deltas;                      // Of the box.
+			std::vector<editor::EdgeDeltas> memberDeltas;   // Of each widget.
 		};
 
 		editor::Document& document_;
@@ -90,7 +85,7 @@ namespace ui {
 		[[nodiscard]] static Qt::CursorShape getCursorShape(int edges);
 
 		// The mouse travel moves the grabbed edges: all four when the body is dragged.
-		[[nodiscard]] static EdgeDeltas getEdgeDeltas(int edges, float mouseDeltaX, float mouseDeltaY);
+		[[nodiscard]] static editor::EdgeDeltas getEdgeDeltas(int edges, float mouseDeltaX, float mouseDeltaY);
 
 		// Like the MyGUI LayoutEditor, a widget snaps in the coordinates of its parent: the grid starts at the parent's top left, and positions round to whole units.
 		[[nodiscard]] static QPointF getGridOrigin(const std::optional<editor::WidgetBounds>& parentPixels, const QSizeF& scale);
@@ -99,12 +94,18 @@ namespace ui {
 		[[nodiscard]] static float snapEdge(float edge, float origin, int step);
 
 		// Puts the edges that move on the lines of the grid.
-		[[nodiscard]] static EdgeDeltas snapEdgeDeltas(int edges, const editor::WidgetBounds& start, EdgeDeltas deltas, const QPointF& origin, int step);
+		[[nodiscard]] static editor::EdgeDeltas snapEdgeDeltas(int edges, const editor::WidgetBounds& start, editor::EdgeDeltas deltas, const QPointF& origin, int step);
 
 		// A resize may not turn the widget inside out.
-		[[nodiscard]] static EdgeDeltas clampEdgeDeltas(const editor::WidgetBounds& start, EdgeDeltas deltas);
+		[[nodiscard]] static editor::EdgeDeltas clampEdgeDeltas(const editor::WidgetBounds& start, editor::EdgeDeltas deltas);
 
-		[[nodiscard]] static editor::WidgetBounds applyEdgeDeltas(editor::WidgetBounds bounds, const EdgeDeltas& deltas);
+		// The deltas of each member for a change of the box around them. Moving gives all of them the same; resizing scales them with the box, to whole units.
+		[[nodiscard]] static std::vector<editor::EdgeDeltas> getMemberDeltas(int edges, const editor::WidgetBounds& group, const std::vector<editor::WidgetBounds>& members, const editor::EdgeDeltas& groupDeltas);
+
+		// The widgets as layout units, or nothing if any has no bounds.
+		[[nodiscard]] std::optional<std::vector<editor::WidgetBounds>> getMembers(const QSizeF& scale) const;
+
+		[[nodiscard]] static editor::WidgetBounds applyEdgeDeltas(editor::WidgetBounds bounds, const editor::EdgeDeltas& deltas);
 
 		void updateDeltas(const ViewportCamera& camera, const QSizeF& renderTargetSize, int snapStep, const QPointF& mouse);
 	public:
@@ -113,7 +114,8 @@ namespace ui {
 		[[nodiscard]] bool isBusy() const { return this->drag_.has_value(); }
 
 		// Grabs a handle or the body under the mouse. False if there is nothing selected or under the mouse.
-		[[nodiscard]] bool press(const ViewportCamera& camera, const QSizeF& renderTargetSize, const QPointF& mouse);
+		// `canGrabBody` is false while the user adds to the selection: a press on the body is then a click on a widget, not the start of a move.
+		[[nodiscard]] bool press(const ViewportCamera& camera, const QSizeF& renderTargetSize, const QPointF& mouse, bool canGrabBody);
 
 		// `snapStep` is the spacing in layout units of the grid that the dragged edges snap to, or 0 for no snapping.
 		void move(const ViewportCamera& camera, const QSizeF& renderTargetSize, int snapStep, const QPointF& mouse);
@@ -134,7 +136,10 @@ namespace ui {
 		// The cursor for what is under the mouse (or being dragged), if any.
 		[[nodiscard]] std::optional<Qt::CursorShape> getCursor(const ViewportCamera& camera, const QSizeF& renderTargetSize, const QPointF& mouse) const;
 
-		// The rectangle on screen, as it will be after a pending drag. Empty if nothing is selected.
+		// The box around the selected widgets on screen, as it will be after a pending drag. Empty if nothing is selected.
 		[[nodiscard]] std::optional<QRectF> getScreenRect(const ViewportCamera& camera, const QSizeF& renderTargetSize) const;
+
+		// The selected widgets on screen, each as it will be after a pending drag. Empty unless there are several.
+		[[nodiscard]] std::vector<QRectF> getMemberScreenRects(const ViewportCamera& camera, const QSizeF& renderTargetSize) const;
 	};
 }

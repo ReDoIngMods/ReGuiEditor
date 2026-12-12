@@ -11,14 +11,37 @@
 #include <string_view>
 #include <vector>
 
+namespace scripting {
+	class LuaClassInstance;
+}
+
 namespace editor {
 	class Document;
 
-	// The widget the user works on: its id and the properties and bounds read from Lua.
+	// The widgets the user works on. The primary one, the last picked, has its properties and bounds read from Lua; the others only have bounds.
 	class Selection {
+	public:
+		// What the selected widgets have in common at one of the primary widget's properties.
+		struct PropertyState {
+			bool isShared = true; // Every selected widget has the property, with the same type, so an edit reaches all of them.
+			bool isMixed = false; // The values differ.
+
+			[[nodiscard]] bool operator==(const PropertyState& other) const = default;
+		};
+
+	private:
+		struct MemberProperties {
+			std::shared_ptr<const PropertySchema> schema;
+			std::vector<PropertyValue> values;
+		};
+
 		Document& document_;
 
 		std::optional<base::Uuid> id_;
+		std::vector<base::Uuid> others_;
+		std::vector<std::optional<WidgetBounds>> othersBounds_;
+		std::vector<MemberProperties> othersProperties_;
+		std::vector<PropertyState> propertyStates_;
 		std::shared_ptr<const PropertySchema> schema_;
 		std::vector<PropertyValue> values_;
 		std::vector<PropertyValue> scratchValues_;
@@ -31,6 +54,26 @@ namespace editor {
 
 		[[nodiscard]] static const LayoutTreeNode* findParentNode(const LayoutTreeNode& node, const base::Uuid& uniqueId);
 
+		// The properties an edge move writes: the offsets of position and size, which the anchor point splits between them.
+		[[nodiscard]] static bool computeTransform(const PropertyValue& position, const PropertyValue& size, const PropertyValue& anchorPoint, const EdgeDeltas& deltas, PropertyValue& newPosition, PropertyValue& newSize);
+
+		[[nodiscard]] bool transformPrimary(const EdgeDeltas& deltas);
+		[[nodiscard]] bool transformOther(const LayoutTreeNode& node, const EdgeDeltas& deltas);
+
+		// Drops the members that are no longer in the layout, and makes another one primary if the primary is gone. True if anything changed.
+		[[nodiscard]] bool pruneMembers();
+
+		// Whether a widget above this one in the tree is selected too; this one then follows it and needs no change of its own.
+		[[nodiscard]] bool hasSelectedAncestor(const base::Uuid& id) const;
+
+		void refreshOtherBounds(scripting::LuaClassInstance& loader);
+
+		// Reads the properties of the other widgets and works out what they share with the primary one. True if that changed.
+		[[nodiscard]] bool refreshOtherProperties(scripting::LuaClassInstance& loader);
+
+		[[nodiscard]] static size_t findPropertyIndex(const PropertySchema& schema, std::string_view name);
+		[[nodiscard]] static const PropertyDescriptor* getDescriptor(const PropertySchema& schema, size_t index);
+
 		// Drops schema, values and bounds. Emits onPropertiesChanged if there was something.
 		void clearState();
 	public:
@@ -41,8 +84,31 @@ namespace editor {
 
 		explicit Selection(Document& document) : document_(document) {}
 
+		// Selects one widget, or none.
 		void set(const std::optional<base::Uuid>& id);
 		bool selectAt(float x, float y);
+
+		// Selects several widgets; the first becomes the primary one.
+		void setMany(const std::vector<base::Uuid>& ids);
+
+		// Adds the widget to the selection, or takes it out if it is in. A widget that is taken out while primary hands that over to the next one.
+		void toggle(const base::Uuid& id);
+		bool toggleAt(float x, float y);
+
+		// The selected widgets that have no selected ancestor, in the order of getIds(). What a move, copy or delete acts on: the rest come with them.
+		[[nodiscard]] std::vector<base::Uuid> getTopLevelIds() const;
+
+		// Per property of the primary widget, as getSchema() lists them. Everything is shared and not mixed with one widget selected.
+		[[nodiscard]] const std::vector<PropertyState>& getPropertyStates() const { return this->propertyStates_; }
+
+		// All selected widgets, the primary one first.
+		[[nodiscard]] std::vector<base::Uuid> getIds() const;
+		[[nodiscard]] bool isSelected(const base::Uuid& id) const;
+		[[nodiscard]] size_t getCount() const { return this->id_ ? 1 + this->others_.size() : 0; }
+
+		// The bounds of every selected widget in the order of getIds(), and the rectangle around all of them.
+		[[nodiscard]] std::vector<std::optional<WidgetBounds>> getMemberBounds() const;
+		[[nodiscard]] std::optional<WidgetBounds> getGroupBounds() const;
 
 		[[nodiscard]] const std::optional<base::Uuid>& getId() const { return this->id_; }
 		[[nodiscard]] const LayoutTreeNode* getNode() const;
@@ -57,7 +123,9 @@ namespace editor {
 		[[nodiscard]] size_t findPropertyIndex(std::string_view name) const;
 
 		[[nodiscard]] bool setPropertyValue(const std::string& name, const PropertyValue& value);
-		[[nodiscard]] bool transform(float left, float top, float right, float bottom);
+
+		// Moves the edges of every selected widget by its own deltas, in the order of getIds(). One undo step.
+		[[nodiscard]] bool transformMembers(const std::vector<EdgeDeltas>& deltas);
 
 		// Reads the selected widget's properties and bounds. False if a Lua call failed.
 		[[nodiscard]] bool refresh();

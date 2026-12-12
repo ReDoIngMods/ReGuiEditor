@@ -8,6 +8,7 @@
 
 QFrame#propertyRow { border: 0; border-bottom: 1px solid #2B2D31; }
 QFrame#propertyRow:hover { background: #292B2F; }
+QLabel#PropertyName[mixed="true"] { color: $ACCENT; }
 #PropertyName { color: #A9ADB4; padding-left: 16px; }
 #PropertyDim { color: #8B8F96; padding-left: 4px; }
 #PropertyDivider { background: #2B2D31; border: 0; }

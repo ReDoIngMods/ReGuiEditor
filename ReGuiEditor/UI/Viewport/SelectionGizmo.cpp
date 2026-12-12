@@ -2,6 +2,7 @@
 
 #include <Editor/Document/Document.hpp>
 #include <Editor/Document/Selection.hpp>
+#include <Editor/Snapping/GridSnap.hpp>
 
 #include <algorithm>
 #include <array>
@@ -63,8 +64,8 @@ Qt::CursorShape ui::SelectionGizmo::getCursorShape(int edges) {
 	return isHorizontal ? Qt::SizeHorCursor : Qt::SizeVerCursor;
 }
 
-ui::EdgeDeltas ui::SelectionGizmo::getEdgeDeltas(int edges, float mouseDeltaX, float mouseDeltaY) {
-	EdgeDeltas deltas;
+editor::EdgeDeltas ui::SelectionGizmo::getEdgeDeltas(int edges, float mouseDeltaX, float mouseDeltaY) {
+	editor::EdgeDeltas deltas;
 	deltas.left = (edges & EDGE_LEFT) ? mouseDeltaX : 0.0f;
 	deltas.right = (edges & EDGE_RIGHT) ? mouseDeltaX : 0.0f;
 	deltas.top = (edges & EDGE_TOP) ? mouseDeltaY : 0.0f;
@@ -84,7 +85,7 @@ float ui::SelectionGizmo::snapEdge(float edge, float origin, int step) {
 	return static_cast<float>(editor::GridSnap::toGrid(local, step)) + origin;
 }
 
-ui::EdgeDeltas ui::SelectionGizmo::snapEdgeDeltas(int edges, const editor::WidgetBounds& start, EdgeDeltas deltas, const QPointF& origin, int step) {
+editor::EdgeDeltas ui::SelectionGizmo::snapEdgeDeltas(int edges, const editor::WidgetBounds& start, editor::EdgeDeltas deltas, const QPointF& origin, int step) {
 	const float originX = static_cast<float>(origin.x());
 	const float originY = static_cast<float>(origin.y());
 
@@ -102,7 +103,7 @@ ui::EdgeDeltas ui::SelectionGizmo::snapEdgeDeltas(int edges, const editor::Widge
 	return deltas;
 }
 
-ui::EdgeDeltas ui::SelectionGizmo::clampEdgeDeltas(const editor::WidgetBounds& start, EdgeDeltas deltas) {
+editor::EdgeDeltas ui::SelectionGizmo::clampEdgeDeltas(const editor::WidgetBounds& start, editor::EdgeDeltas deltas) {
 	deltas.left = std::min(deltas.left, start.width - MIN_WIDGET_SIZE + deltas.right);
 	deltas.right = std::max(deltas.right, MIN_WIDGET_SIZE - start.width + deltas.left);
 	deltas.top = std::min(deltas.top, start.height - MIN_WIDGET_SIZE + deltas.bottom);
@@ -110,7 +111,45 @@ ui::EdgeDeltas ui::SelectionGizmo::clampEdgeDeltas(const editor::WidgetBounds& s
 	return deltas;
 }
 
-editor::WidgetBounds ui::SelectionGizmo::applyEdgeDeltas(editor::WidgetBounds bounds, const EdgeDeltas& deltas) {
+std::vector<editor::EdgeDeltas> ui::SelectionGizmo::getMemberDeltas(int edges, const editor::WidgetBounds& group, const std::vector<editor::WidgetBounds>& members, const editor::EdgeDeltas& groupDeltas) {
+	if (edges == EDGE_ALL || members.size() == 1)
+		return std::vector<editor::EdgeDeltas>(members.size(), groupDeltas);
+
+	const editor::WidgetBounds resized = applyEdgeDeltas(group, groupDeltas);
+	const float scaleX = group.width > 0.0f ? resized.width / group.width : 1.0f;
+	const float scaleY = group.height > 0.0f ? resized.height / group.height : 1.0f;
+
+	std::vector<editor::EdgeDeltas> result;
+	result.reserve(members.size());
+	for (const editor::WidgetBounds& member : members) {
+		const float left = std::round(resized.x + (member.x - group.x) * scaleX);
+		const float top = std::round(resized.y + (member.y - group.y) * scaleY);
+		const float right = std::round(resized.x + (member.x + member.width - group.x) * scaleX);
+		const float bottom = std::round(resized.y + (member.y + member.height - group.y) * scaleY);
+
+		result.push_back(clampEdgeDeltas(member, { left - member.x, top - member.y, right - (member.x + member.width), bottom - (member.y + member.height) }));
+	}
+
+	return result;
+}
+
+std::optional<std::vector<editor::WidgetBounds>> ui::SelectionGizmo::getMembers(const QSizeF& scale) const {
+	std::vector<editor::WidgetBounds> members;
+	for (const std::optional<editor::WidgetBounds>& pixels : this->document_.getSelection().getMemberBounds()) {
+		const std::optional<editor::WidgetBounds> layout = toLayoutUnits(pixels, scale);
+		if (!layout)
+			return std::nullopt;
+
+		members.push_back(*layout);
+	}
+
+	if (members.empty())
+		return std::nullopt;
+
+	return members;
+}
+
+editor::WidgetBounds ui::SelectionGizmo::applyEdgeDeltas(editor::WidgetBounds bounds, const editor::EdgeDeltas& deltas) {
 	bounds.x += deltas.left;
 	bounds.y += deltas.top;
 	bounds.width += deltas.right - deltas.left;
@@ -118,22 +157,25 @@ editor::WidgetBounds ui::SelectionGizmo::applyEdgeDeltas(editor::WidgetBounds bo
 	return bounds;
 }
 
-bool ui::SelectionGizmo::press(const ViewportCamera& camera, const QSizeF& renderTargetSize, const QPointF& mouse) {
+bool ui::SelectionGizmo::press(const ViewportCamera& camera, const QSizeF& renderTargetSize, const QPointF& mouse, bool canGrabBody) {
 	const QSizeF scale = getLayoutScale(renderTargetSize);
-	const std::optional<editor::WidgetBounds> bounds = toLayoutUnits(this->document_.getSelection().getBounds(), scale);
-	if (!bounds) {
+	const std::optional<editor::WidgetBounds> bounds = toLayoutUnits(this->document_.getSelection().getGroupBounds(), scale);
+	const std::optional<std::vector<editor::WidgetBounds>> members = this->getMembers(scale);
+	if (!bounds || !members) {
 		this->drag_.reset();
 		return false;
 	}
 
 	const int edges = hitTest(toScreenRect(camera, *bounds, scale), mouse);
-	if (edges == 0)
+	if (edges == 0 || (edges == EDGE_ALL && !canGrabBody))
 		return false;
 
 	Drag drag;
 	drag.edges = edges;
 	drag.startMouse = mouse;
 	drag.startBounds = *bounds;
+	drag.startMembers = *members;
+	drag.memberDeltas.assign(members->size(), editor::EdgeDeltas());
 	this->drag_ = drag;
 	return true;
 }
@@ -149,7 +191,7 @@ void ui::SelectionGizmo::updateDeltas(const ViewportCamera& camera, const QSizeF
 	const float mouseDeltaX = static_cast<float>(mouse.x() - drag.startMouse.x()) / (camera.zoom * scaleX);
 	const float mouseDeltaY = static_cast<float>(mouse.y() - drag.startMouse.y()) / (camera.zoom * scaleY);
 
-	EdgeDeltas deltas = getEdgeDeltas(drag.edges, mouseDeltaX, mouseDeltaY);
+	editor::EdgeDeltas deltas = getEdgeDeltas(drag.edges, mouseDeltaX, mouseDeltaY);
 	if (snapStep > 0)
 		deltas = snapEdgeDeltas(drag.edges, drag.startBounds, deltas, getGridOrigin(this->document_.getSelection().getParentBounds(), scale), snapStep);
 
@@ -157,6 +199,7 @@ void ui::SelectionGizmo::updateDeltas(const ViewportCamera& camera, const QSizeF
 		deltas = clampEdgeDeltas(drag.startBounds, deltas);
 
 	drag.deltas = deltas;
+	drag.memberDeltas = getMemberDeltas(drag.edges, drag.startBounds, drag.startMembers, deltas);
 }
 
 void ui::SelectionGizmo::move(const ViewportCamera& camera, const QSizeF& renderTargetSize, int snapStep, const QPointF& mouse) {
@@ -165,7 +208,8 @@ void ui::SelectionGizmo::move(const ViewportCamera& camera, const QSizeF& render
 
 	// The widget may be gone (deleted, or another selected) while the mouse is down.
 	const QSizeF scale = getLayoutScale(renderTargetSize);
-	if (!toLayoutUnits(this->document_.getSelection().getBounds(), scale)) {
+	const std::optional<std::vector<editor::WidgetBounds>> members = this->getMembers(scale);
+	if (!members || members->size() != this->drag_->startMembers.size()) {
 		this->drag_.reset();
 		return;
 	}
@@ -188,7 +232,7 @@ bool ui::SelectionGizmo::release(const ViewportCamera& camera, const QSizeF& ren
 	if (finished.edges == EDGE_ALL && finished.deltas.left == 0.0f && finished.deltas.top == 0.0f)
 		return true;
 
-	(void)this->document_.getSelection().transform(finished.deltas.left, finished.deltas.top, finished.deltas.right, finished.deltas.bottom);
+	(void)this->document_.getSelection().transformMembers(finished.memberDeltas);
 	return false;
 }
 
@@ -197,8 +241,9 @@ bool ui::SelectionGizmo::nudge(const QSizeF& renderTargetSize, int key, Qt::Keyb
 		return false;
 
 	const QSizeF scale = getLayoutScale(renderTargetSize);
-	const std::optional<editor::WidgetBounds> bounds = toLayoutUnits(this->document_.getSelection().getBounds(), scale);
-	if (!bounds)
+	const std::optional<editor::WidgetBounds> bounds = toLayoutUnits(this->document_.getSelection().getGroupBounds(), scale);
+	const std::optional<std::vector<editor::WidgetBounds>> members = this->getMembers(scale);
+	if (!bounds || !members)
 		return false;
 
 	const QPointF origin = getGridOrigin(this->document_.getSelection().getParentBounds(), scale);
@@ -214,7 +259,7 @@ bool ui::SelectionGizmo::nudge(const QSizeF& renderTargetSize, int key, Qt::Keyb
 	const int unit = isForward ? 1 : -1;
 	const editor::GridSnap::Line line = isForward ? editor::GridSnap::Line::Next : editor::GridSnap::Line::Previous;
 
-	EdgeDeltas deltas;
+	editor::EdgeDeltas deltas;
 	if (isControl && isShift) {
 		// Resize by one unit.
 		(isHorizontal ? deltas.right : deltas.bottom) = static_cast<float>(unit);
@@ -238,7 +283,7 @@ bool ui::SelectionGizmo::nudge(const QSizeF& renderTargetSize, int key, Qt::Keyb
 	if (isControl)
 		deltas = clampEdgeDeltas(*bounds, deltas);
 
-	(void)this->document_.getSelection().transform(deltas.left, deltas.top, deltas.right, deltas.bottom);
+	(void)this->document_.getSelection().transformMembers(getMemberDeltas(isControl ? (isHorizontal ? EDGE_RIGHT : EDGE_BOTTOM) : EDGE_ALL, *bounds, *members, deltas));
 	return true;
 }
 
@@ -265,7 +310,7 @@ std::optional<Qt::CursorShape> ui::SelectionGizmo::getCursor(const ViewportCamer
 		return getCursorShape(this->drag_->edges);
 
 	const QSizeF scale = getLayoutScale(renderTargetSize);
-	const std::optional<editor::WidgetBounds> bounds = toLayoutUnits(this->document_.getSelection().getBounds(), scale);
+	const std::optional<editor::WidgetBounds> bounds = toLayoutUnits(this->document_.getSelection().getGroupBounds(), scale);
 	if (!bounds)
 		return std::nullopt;
 
@@ -276,9 +321,24 @@ std::optional<Qt::CursorShape> ui::SelectionGizmo::getCursor(const ViewportCamer
 	return getCursorShape(edges);
 }
 
+std::vector<QRectF> ui::SelectionGizmo::getMemberScreenRects(const ViewportCamera& camera, const QSizeF& renderTargetSize) const {
+	std::vector<QRectF> rects;
+	const QSizeF scale = getLayoutScale(renderTargetSize);
+	const std::optional<std::vector<editor::WidgetBounds>> members = this->getMembers(scale);
+	if (!members || members->size() < 2)
+		return rects;
+
+	const bool isDragging = this->drag_ && this->drag_->memberDeltas.size() == members->size();
+	rects.reserve(members->size());
+	for (size_t index = 0; index < members->size(); ++index)
+		rects.push_back(toScreenRect(camera, isDragging ? applyEdgeDeltas((*members)[index], this->drag_->memberDeltas[index]) : (*members)[index], scale));
+
+	return rects;
+}
+
 std::optional<QRectF> ui::SelectionGizmo::getScreenRect(const ViewportCamera& camera, const QSizeF& renderTargetSize) const {
 	const QSizeF scale = getLayoutScale(renderTargetSize);
-	const std::optional<editor::WidgetBounds> bounds = toLayoutUnits(this->document_.getSelection().getBounds(), scale);
+	const std::optional<editor::WidgetBounds> bounds = toLayoutUnits(this->document_.getSelection().getGroupBounds(), scale);
 	if (!bounds)
 		return std::nullopt;
 

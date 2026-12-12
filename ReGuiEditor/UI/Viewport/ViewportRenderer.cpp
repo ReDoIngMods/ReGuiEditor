@@ -108,13 +108,13 @@ void ui::ViewportRenderer::render(rend::SwapChain& swapChain, const ViewState& s
 		(void)this->snapGridPass_.draw(params);
 	}
 
-	if (state.gizmoRect) {
+	const auto drawOutline = [&](const QRectF& rect, bool hasHandles) -> void {
 		GizmoConstants constants;
-		constants.rect[0] = static_cast<float>(state.gizmoRect->left()) * state.dpr;
-		constants.rect[1] = static_cast<float>(state.gizmoRect->top()) * state.dpr;
-		constants.rect[2] = static_cast<float>(state.gizmoRect->right()) * state.dpr;
-		constants.rect[3] = static_cast<float>(state.gizmoRect->bottom()) * state.dpr;
-		constants.handleHalfSize = HANDLE_SIZE * 0.5f * state.dpr;
+		constants.rect[0] = static_cast<float>(rect.left()) * state.dpr;
+		constants.rect[1] = static_cast<float>(rect.top()) * state.dpr;
+		constants.rect[2] = static_cast<float>(rect.right()) * state.dpr;
+		constants.rect[3] = static_cast<float>(rect.bottom()) * state.dpr;
+		constants.handleHalfSize = hasHandles ? HANDLE_SIZE * 0.5f * state.dpr : 0.0f;
 		constants.outlineThickness = OUTLINE_THICKNESS * state.dpr;
 		constants.handleBorderThickness = HANDLE_BORDER_THICKNESS * state.dpr;
 
@@ -125,5 +125,11 @@ void ui::ViewportRenderer::render(rend::SwapChain& swapChain, const ViewState& s
 		params.blendState = this->blendState_.get();
 
 		(void)this->gizmoPass_.draw(params);
-	}
+	};
+
+	for (const QRectF& rect : state.memberRects)
+		drawOutline(rect, false);
+
+	if (state.gizmoRect)
+		drawOutline(*state.gizmoRect, true);
 }

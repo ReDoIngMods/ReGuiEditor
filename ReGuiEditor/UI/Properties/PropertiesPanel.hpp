@@ -34,9 +34,12 @@ namespace ui {
 		// One property row; the stack shows "nil" or the editor.
 		struct Row {
 			QWidget* widget = nullptr;
+			QWidget* nameLabel = nullptr;
 			QStackedWidget* stack = nullptr;
 			PropertyEditor* editor = nullptr; // nullptr for an unsupported type
 			QString key;                      // lower-case display name and name, for the filter
+			bool isShared = true;             // False hides the row: not every selected widget has the property
+			bool isMixed = false;             // The selected widgets differ in the value
 		};
 
 		// A group header and its rows [first, first + count) in rows_.

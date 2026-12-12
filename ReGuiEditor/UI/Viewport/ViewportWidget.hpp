@@ -76,6 +76,7 @@ namespace ui {
 
 		Interaction interaction_ = Interaction::None;
 		bool isPickCandidate_ = false;
+		bool isAddingToSelection_ = false; // The press is a click that adds to or removes from the selection.
 		QPointF pressPosition_;
 		QPointF lastPosition_;
 
@@ -92,10 +93,10 @@ namespace ui {
 
 		void cameraChanged();
 		void updateCursor(const QPointF& position);
-		void pickWidget(const QPointF& position);
+		void pickWidget(const QPointF& position, bool addToSelection);
 
 		// A left press: grabs the gizmo if it is under the mouse, else starts panning (and maybe a click).
-		void beginPress(const QPointF& position);
+		void beginPress(const QPointF& position, Qt::KeyboardModifiers modifiers);
 
 		// Runs a canvas or resolution change on a worker thread, with a modal dialog if it takes a while. The renderer and the
 		// update loop stay away from the GUI meanwhile.

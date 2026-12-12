@@ -8,6 +8,7 @@
 #include <QtCore/QSizeF>
 
 #include <optional>
+#include <vector>
 
 namespace rend {
 	class SwapChain;
@@ -23,7 +24,8 @@ namespace ui {
 		QSizeF canvasSize = { 0.0, 0.0 };
 		const rend::ShaderResourceView* gameGuiView = nullptr;
 
-		std::optional<QRectF> gizmoRect; // Logical pixels
+		std::optional<QRectF> gizmoRect;  // Logical pixels; the box around the selection, with handles
+		std::vector<QRectF> memberRects;  // Logical pixels; the outline of each selected widget when there are several
 		bool showGrid = true;
 		SnapGrid snapGrid;         // Render target pixels; empty cells draw no snap grid.
 	};

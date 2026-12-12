@@ -71,6 +71,16 @@ namespace editor {
 		std::string displayName;
 	};
 
+	// How far the edges of a widget move, in layout units.
+	struct EdgeDeltas {
+		float left = 0.0f;
+		float top = 0.0f;
+		float right = 0.0f;
+		float bottom = 0.0f;
+
+		[[nodiscard]] bool isZero() const { return this->left == 0.0f && this->top == 0.0f && this->right == 0.0f && this->bottom == 0.0f; }
+	};
+
 	struct WidgetBounds {
 		float x = 0.0f;
 		float y = 0.0f;

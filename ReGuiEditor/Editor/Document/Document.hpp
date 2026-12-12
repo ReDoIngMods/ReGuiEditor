@@ -44,6 +44,7 @@ namespace editor {
 
 		bool applyHistoryChange(const char* method);
 		bool selectNewWidget(const std::optional<base::Uuid>& uniqueId);
+		bool selectNewWidgets(const std::vector<base::Uuid>& uniqueIds);
 	public:
 		base::Signal<> onLoaded;					 // A layout was loaded.
 		base::Signal<> onTreeChanged;				 // The tree differs from the last read.
@@ -83,6 +84,8 @@ namespace editor {
 
 		bool createWidget(const base::Uuid& parentId, const std::string& widgetType);
 		bool deleteWidget(const base::Uuid& uniqueId);
+		// One undo step; the widgets must not contain each other.
+		bool deleteWidgets(const std::vector<base::Uuid>& uniqueIds);
 		bool moveWidget(const base::Uuid& uniqueId, const base::Uuid& parentId, int index);
 
 		[[nodiscard]] bool canUndo() const { return this->canUndo_; }
@@ -92,8 +95,9 @@ namespace editor {
 		bool undo();
 		bool redo();
 
-		bool copy(const base::Uuid& uniqueId);
-		bool cut(const base::Uuid& uniqueId);
+		// The widgets must not contain each other. Pasting selects the copies.
+		bool copy(const std::vector<base::Uuid>& uniqueIds);
+		bool cut(const std::vector<base::Uuid>& uniqueIds);
 		bool paste(const base::Uuid& parentId);
 	};
 }

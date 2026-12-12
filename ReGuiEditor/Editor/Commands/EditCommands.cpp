@@ -13,13 +13,11 @@ void editor::registerEditCommands(editor::CommandRegistry& registry, editor::Doc
 	registry.add({ "edit.redo", "Redo", { "Ctrl+Y", "Ctrl+Shift+Z" }, [&document]() -> bool { return document.canRedo(); }, {}, [&document]() -> void { (void)document.redo(); } });
 
 	registry.add({ "edit.cut", "Cut", { "Ctrl+X" }, hasSelection, {}, [&document]() -> void {
-		if (document.getSelection().getId())
-			(void)document.cut(*document.getSelection().getId());
+		(void)document.cut(document.getSelection().getTopLevelIds());
 	} });
 
 	registry.add({ "edit.copy", "Copy", { "Ctrl+C" }, hasSelection, {}, [&document]() -> void {
-		if (document.getSelection().getId())
-			(void)document.copy(*document.getSelection().getId());
+		(void)document.copy(document.getSelection().getTopLevelIds());
 	} });
 
 	registry.add({ "edit.paste", "Paste", { "Ctrl+V" }, [&document]() -> bool { return document.canPaste(); }, {}, [&document]() -> void {
@@ -31,8 +29,7 @@ void editor::registerEditCommands(editor::CommandRegistry& registry, editor::Doc
 	} });
 
 	registry.add({ "edit.delete", "Delete", { "Del" }, hasSelection, {}, [&document]() -> void {
-		if (document.getSelection().getId())
-			(void)document.deleteWidget(*document.getSelection().getId());
+		(void)document.deleteWidgets(document.getSelection().getTopLevelIds());
 	} });
 
 	document.onHistoryChanged.connect([&registry]() -> void { registry.onStateChanged.emit(); });

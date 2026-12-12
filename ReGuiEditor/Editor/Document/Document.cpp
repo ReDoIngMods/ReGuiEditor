@@ -8,6 +8,7 @@
 
 #include <Scripting/LuaClassInstance.hpp>
 #include <Scripting/LuaRuntime.hpp>
+#include <Scripting/LuaUtil.hpp>
 
 #include <Base/Uuid/Uuid.hpp>
 
@@ -210,6 +211,16 @@ bool editor::Document::selectNewWidget(const std::optional<base::Uuid>& uniqueId
 	return true;
 }
 
+bool editor::Document::selectNewWidgets(const std::vector<base::Uuid>& uniqueIds) {
+	if (uniqueIds.empty())
+		return false;
+
+	(void)this->refreshTree();
+	this->selection_.setMany(uniqueIds);
+	(void)this->refreshHistory();
+	return true;
+}
+
 std::vector<editor::WidgetTypeInfo> editor::Document::getCreatableWidgetTypes() {
 	std::vector<editor::WidgetTypeInfo> widgetTypes;
 
@@ -254,6 +265,29 @@ bool editor::Document::deleteWidget(const base::Uuid& uniqueId) {
 	return true;
 }
 
+bool editor::Document::deleteWidgets(const std::vector<base::Uuid>& uniqueIds) {
+	scripting::LuaClassInstance* loader = this->getLoader();
+	if (!loader) {
+		this->onOperationFailed.emit("No Lua Loader class is loaded.");
+		return false;
+	}
+
+	const bool isGrouped = loader->callVoid("beginChangeGroup");
+
+	bool success = true;
+	for (const base::Uuid& id : uniqueIds)
+		success = loader->callBoolean("deleteWidget", id) && success;
+
+	if (isGrouped)
+		(void)loader->callVoid("endChangeGroup");
+
+	if (!success)
+		this->onOperationFailed.emit("Failed to delete a widget.");
+
+	this->refreshNow();
+	return success;
+}
+
 bool editor::Document::moveWidget(const base::Uuid& uniqueId, const base::Uuid& parentId, int index) {
 	scripting::LuaClassInstance* loader = this->getLoader();
 	if (!loader) {
@@ -292,19 +326,26 @@ bool editor::Document::redo() {
 	return this->applyHistoryChange("redo");
 }
 
-bool editor::Document::copy(const base::Uuid& uniqueId) {
+bool editor::Document::copy(const std::vector<base::Uuid>& uniqueIds) {
 	scripting::LuaClassInstance* loader = this->getLoader();
-	if (!loader)
+	if (!loader || uniqueIds.empty())
 		return false;
 
-	const bool success = loader->callBoolean("copyWidget", uniqueId);
+	const bool success = loader->callBoolean("copyWidgets", [&](lua_State* L) -> void {
+		lua_createtable(L, static_cast<int>(uniqueIds.size()), 0);
+		int index = 1;
+		for (const base::Uuid& id : uniqueIds) {
+			scripting::LuaUtils::pushArgument(L, id);
+			lua_rawseti(L, -2, index++);
+		}
+	});
 
 	(void)this->refreshHistory();
 	return success;
 }
 
-bool editor::Document::cut(const base::Uuid& uniqueId) {
-	return this->copy(uniqueId) && this->deleteWidget(uniqueId);
+bool editor::Document::cut(const std::vector<base::Uuid>& uniqueIds) {
+	return this->copy(uniqueIds) && this->deleteWidgets(uniqueIds);
 }
 
 bool editor::Document::paste(const base::Uuid& parentId) {
@@ -314,9 +355,24 @@ bool editor::Document::paste(const base::Uuid& parentId) {
 		return false;
 	}
 
-	if (this->selectNewWidget(loader->callUuid("pasteWidget", parentId)))
+	std::vector<base::Uuid> pasted;
+	(void)loader->call("pasteWidgets", [&](lua_State* L, int index) -> void {
+		if (!lua_istable(L, index))
+			return;
+
+		const int count = static_cast<int>(lua_objlen(L, index));
+		for (int position = 1; position <= count; ++position) {
+			lua_rawgeti(L, index, position);
+			if (const std::optional<base::Uuid> id = scripting::LuaUtils::readUuid(L, -1))
+				pasted.push_back(*id);
+
+			lua_pop(L, 1);
+		}
+	}, parentId);
+
+	if (this->selectNewWidgets(pasted))
 		return true;
 
-	this->onOperationFailed.emit("Failed to paste the widget.");
+	this->onOperationFailed.emit("Failed to paste.");
 	return false;
 }

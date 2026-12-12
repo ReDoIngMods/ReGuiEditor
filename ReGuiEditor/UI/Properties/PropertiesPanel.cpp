@@ -16,6 +16,7 @@
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QStackedWidget>
+#include <QtWidgets/QStyle>
 #include <QtWidgets/QVBoxLayout>
 
 #include <algorithm>
@@ -139,6 +140,7 @@ void ui::PropertiesPanel::rebuild(const editor::PropertySchema& schema) {
 			auto* label = new QLabel(QString::fromStdString(descriptor.displayName), row.widget);
 			label->setToolTip(QString::fromStdString(descriptor.name + " (" + descriptor.type + "): " + descriptor.description));
 			label->setObjectName("PropertyName");
+			row.nameLabel = label;
 			label->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
 			rowLayout->addWidget(label, NAME_COLUMN_STRETCH);
 
@@ -191,7 +193,7 @@ void ui::PropertiesPanel::applyFilter() {
 
 		for (size_t index = group.first; index < group.first + group.count; ++index) {
 			Row& row = this->rows_[index];
-			const bool match = needle.isEmpty() || row.key.contains(needle);
+			const bool match = row.isShared && (needle.isEmpty() || row.key.contains(needle));
 			row.widget->setVisible(match);
 			any = any || match;
 		}
@@ -202,7 +204,29 @@ void ui::PropertiesPanel::applyFilter() {
 
 void ui::PropertiesPanel::updateValues() {
 	const std::vector<editor::PropertyValue>& values = this->selection_.getValues();
+	const std::vector<editor::Selection::PropertyState>& states = this->selection_.getPropertyStates();
 	const size_t count = std::min(values.size(), this->rows_.size());
+
+	bool visibilityChanged = false;
+	for (size_t index = 0; index < this->rows_.size(); ++index) {
+		Row& row = this->rows_[index];
+		const bool isShared = index >= states.size() || states[index].isShared;
+		const bool isMixed = index < states.size() && states[index].isMixed;
+
+		visibilityChanged = visibilityChanged || isShared != row.isShared;
+		row.isShared = isShared;
+
+		if (isMixed != row.isMixed) {
+			row.isMixed = isMixed;
+			row.nameLabel->setProperty("mixed", isMixed);
+			row.widget->setToolTip(isMixed ? "The selected widgets have different values. Editing sets all of them." : QString());
+			row.nameLabel->style()->unpolish(row.nameLabel);
+			row.nameLabel->style()->polish(row.nameLabel);
+		}
+	}
+
+	if (visibilityChanged)
+		this->applyFilter();
 
 	for (size_t index = 0; index < count; ++index) {
 		const Row& row = this->rows_[index];

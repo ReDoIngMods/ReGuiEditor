@@ -70,7 +70,7 @@ void ui::ExplorerPanel::buildUi() {
 	this->view_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
 	this->view_->setUniformRowHeights(true);
 	this->view_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-	this->view_->setSelectionMode(QAbstractItemView::SingleSelection);
+	this->view_->setSelectionMode(QAbstractItemView::ExtendedSelection);
 	this->view_->setDragEnabled(true);
 	this->view_->setAcceptDrops(true);
 	this->view_->setDropIndicatorShown(true);
@@ -177,13 +177,24 @@ void ui::ExplorerPanel::onViewSelectionChanged() {
 	if (this->syncingSelection_)
 		return;
 
-	const QModelIndexList selected = this->view_->selectionModel()->selectedIndexes();
-	std::optional<base::Uuid> id;
-	if (!selected.isEmpty())
-		id = this->model_->idFor(this->proxy_->mapToSource(selected.first()));
+	// The row the user clicked last, which is the primary widget, goes first.
+	std::vector<base::Uuid> ids;
+	const QModelIndex current = this->view_->selectionModel()->currentIndex();
+	const auto add = [&](const QModelIndex& index) -> void {
+		if (const std::optional<base::Uuid> id = this->model_->idFor(this->proxy_->mapToSource(index)))
+			ids.push_back(*id);
+	};
+
+	if (current.isValid() && this->view_->selectionModel()->isSelected(current))
+		add(current);
+
+	for (const QModelIndex& index : this->view_->selectionModel()->selectedRows()) {
+		if (index != current)
+			add(index);
+	}
 
 	this->syncingSelection_ = true;
-	this->document_.getSelection().set(id);
+	this->document_.getSelection().setMany(ids);
 	this->syncingSelection_ = false;
 }
 
@@ -208,17 +219,23 @@ void ui::ExplorerPanel::syncSelectionFromDocument(bool scrollToSelection) {
 
 	this->syncingSelection_ = true;
 
-	QModelIndex index;
-	if (const std::optional<base::Uuid>& id = this->document_.getSelection().getId())
-		index = this->proxy_->mapFromSource(this->model_->indexForId(*id));
+	QModelIndex primary;
+	this->view_->selectionModel()->clear();
+	for (const base::Uuid& id : this->document_.getSelection().getIds()) {
+		const QModelIndex index = this->proxy_->mapFromSource(this->model_->indexForId(id));
+		if (!index.isValid())
+			continue;
 
-	if (index.isValid()) {
-		this->view_->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
-		if (scrollToSelection)
-			this->view_->scrollTo(index);
-	} else {
-		this->view_->selectionModel()->clear();
+		if (!primary.isValid()) {
+			primary = index;
+			this->view_->selectionModel()->setCurrentIndex(index, QItemSelectionModel::Select | QItemSelectionModel::Rows);
+		} else {
+			this->view_->selectionModel()->select(index, QItemSelectionModel::Select | QItemSelectionModel::Rows);
+		}
 	}
+
+	if (primary.isValid() && scrollToSelection)
+		this->view_->scrollTo(primary);
 
 	this->syncingSelection_ = false;
 }
