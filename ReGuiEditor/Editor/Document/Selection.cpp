@@ -549,6 +549,16 @@ bool editor::Selection::transformMembers(const std::vector<EdgeDeltas>& deltas) 
 	return success;
 }
 
+void editor::Selection::beginChangeGroup() {
+	if (scripting::LuaClassInstance* loader = this->document_.getLoader())
+		(void)loader->callVoid("beginChangeGroup");
+}
+
+void editor::Selection::endChangeGroup() {
+	if (scripting::LuaClassInstance* loader = this->document_.getLoader())
+		(void)loader->callVoid("endChangeGroup");
+}
+
 bool editor::Selection::refresh() {
 	if (this->pruneMembers())
 		this->onChanged.emit();

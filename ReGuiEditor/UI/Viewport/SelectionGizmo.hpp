@@ -63,6 +63,7 @@ namespace ui {
 			std::vector<editor::WidgetBounds> startMembers; // Each selected widget, in the order of Selection::getIds().
 			editor::EdgeDeltas deltas;                      // Of the box.
 			std::vector<editor::EdgeDeltas> memberDeltas;   // Of each widget.
+			std::vector<editor::EdgeDeltas> applied;        // What the widgets already moved by while dragging; the undo group is open once this is not empty.
 		};
 
 		editor::Document& document_;

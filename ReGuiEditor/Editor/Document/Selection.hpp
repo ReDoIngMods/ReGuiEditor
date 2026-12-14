@@ -141,6 +141,10 @@ namespace editor {
 		// Moves the edges of every selected widget by its own deltas, in the order of getIds(). One undo step.
 		[[nodiscard]] bool transformMembers(const std::vector<EdgeDeltas>& deltas);
 
+		// Everything between beginChangeGroup and endChangeGroup is one undo step: a drag that moves the widgets while the mouse is down.
+		void beginChangeGroup();
+		void endChangeGroup();
+
 		// Reads the selected widget's properties and bounds. False if a Lua call failed.
 		[[nodiscard]] bool refresh();
 	};

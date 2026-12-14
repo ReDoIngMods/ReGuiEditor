@@ -216,6 +216,27 @@ void ui::SelectionGizmo::move(const ViewportCamera& camera, const QSizeF& render
 	}
 
 	this->updateDeltas(camera, renderTargetSize, snapStep, mouse);
+
+	// The widgets follow the mouse: only what is new since the last move is applied.
+	Drag& drag = *this->drag_;
+	std::vector<editor::EdgeDeltas> step(drag.memberDeltas.size());
+	bool isMoving = false;
+	for (size_t index = 0; index < step.size(); ++index) {
+		const editor::EdgeDeltas applied = drag.applied.empty() ? editor::EdgeDeltas() : drag.applied[index];
+		step[index] = { drag.memberDeltas[index].left - applied.left, drag.memberDeltas[index].top - applied.top, drag.memberDeltas[index].right - applied.right, drag.memberDeltas[index].bottom - applied.bottom };
+		isMoving = isMoving || !step[index].isZero();
+	}
+
+	if (!isMoving)
+		return;
+
+	if (drag.applied.empty()) {
+		this->document_.getSelection().beginChangeGroup();
+		drag.applied.assign(step.size(), editor::EdgeDeltas());
+	}
+
+	(void)this->document_.getSelection().transformMembers(step);
+	drag.applied = drag.memberDeltas;
 }
 
 bool ui::SelectionGizmo::release(const ViewportCamera& camera, const QSizeF& renderTargetSize, int snapStep, const QPointF& mouse) {
@@ -229,12 +250,13 @@ bool ui::SelectionGizmo::release(const ViewportCamera& camera, const QSizeF& ren
 	const Drag finished = *this->drag_;
 	this->drag_.reset();
 
-	// Pressing the body and letting go without moving is a click, not a move.
-	if (finished.edges == EDGE_ALL && finished.deltas.left == 0.0f && finished.deltas.top == 0.0f)
-		return true;
+	if (!finished.applied.empty()) {
+		this->document_.getSelection().endChangeGroup();
+		return false;
+	}
 
-	(void)this->document_.getSelection().transformMembers(finished.memberDeltas);
-	return false;
+	// Pressing the body and letting go without moving is a click, not a move.
+	return finished.edges == EDGE_ALL;
 }
 
 bool ui::SelectionGizmo::nudge(const QSizeF& renderTargetSize, int key, Qt::KeyboardModifiers modifiers, int gridStep) {
@@ -302,7 +324,15 @@ ui::SnapGrid ui::SelectionGizmo::getSnapGrid(const QSizeF& renderTargetSize, int
 
 bool ui::SelectionGizmo::cancel() {
 	const bool wasDragging = this->drag_.has_value();
+	const bool hasMoved = wasDragging && !this->drag_->applied.empty();
 	this->drag_.reset();
+
+	// What the drag moved is taken back: it was one undo step.
+	if (hasMoved) {
+		this->document_.getSelection().endChangeGroup();
+		(void)this->document_.undo();
+	}
+
 	return wasDragging;
 }
 
@@ -329,10 +359,9 @@ std::vector<QRectF> ui::SelectionGizmo::getMemberScreenRects(const ViewportCamer
 	if (!members || members->size() < 2)
 		return rects;
 
-	const bool isDragging = this->drag_ && this->drag_->memberDeltas.size() == members->size();
 	rects.reserve(members->size());
-	for (size_t index = 0; index < members->size(); ++index)
-		rects.push_back(toScreenRect(camera, isDragging ? applyEdgeDeltas((*members)[index], this->drag_->memberDeltas[index]) : (*members)[index], scale));
+	for (const editor::WidgetBounds& member : *members)
+		rects.push_back(toScreenRect(camera, member, scale));
 
 	return rects;
 }
@@ -343,6 +372,5 @@ std::optional<QRectF> ui::SelectionGizmo::getScreenRect(const ViewportCamera& ca
 	if (!bounds)
 		return std::nullopt;
 
-	const editor::WidgetBounds displayed = this->drag_ ? applyEdgeDeltas(this->drag_->startBounds, this->drag_->deltas) : *bounds;
-	return toScreenRect(camera, displayed, scale);
+	return toScreenRect(camera, *bounds, scale);
 }
