@@ -92,7 +92,8 @@ namespace editor {
 		// Null when the widget type has no info. Valid until the tree changes.
 		[[nodiscard]] std::shared_ptr<const editor::PropertySchema> getWidgetInfo(const std::string& type);
 
-		[[nodiscard]] std::vector<editor::WidgetTypeInfo> getCreatableWidgetTypes();
+		// With a parent: only the types that widget accepts as a new child.
+		[[nodiscard]] std::vector<editor::WidgetTypeInfo> getCreatableWidgetTypes(const std::optional<base::Uuid>& parentId = std::nullopt);
 		[[nodiscard]] std::optional<base::Uuid> getWidgetUnderMouse(float x, float y);
 
 		bool createWidget(const base::Uuid& parentId, const std::string& widgetType);

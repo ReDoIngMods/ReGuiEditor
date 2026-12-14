@@ -187,6 +187,7 @@
     <ClCompile Include="UI\Properties\ColorEditor.cpp" />
     <ClCompile Include="UI\Properties\NumbersEditor.cpp" />
     <ClCompile Include="UI\Properties\StringEditor.cpp" />
+    <ClCompile Include="UI\Properties\EnumEditor.cpp" />
     <ClCompile Include="UI\Widgets\BusyDialog.cpp" />
     <ClCompile Include="UI\Widgets\BusySpinner.cpp" />
     <ClCompile Include="UI\Widgets\DimOverlay.cpp" />
@@ -421,6 +422,7 @@
     <ClInclude Include="UI\Properties\ColorEditor.hpp" />
     <ClInclude Include="UI\Properties\NumbersEditor.hpp" />
     <ClInclude Include="UI\Properties\StringEditor.hpp" />
+    <ClInclude Include="UI\Properties\EnumEditor.hpp" />
     <ClInclude Include="UI\Widgets\BusyDialog.hpp" />
     <ClInclude Include="UI\Widgets\BusySpinner.hpp" />
     <ClInclude Include="UI\Widgets\DimOverlay.hpp" />

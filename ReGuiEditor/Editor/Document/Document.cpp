@@ -256,16 +256,21 @@ bool editor::Document::selectNewWidgets(const std::vector<base::Uuid>& uniqueIds
 	return true;
 }
 
-std::vector<editor::WidgetTypeInfo> editor::Document::getCreatableWidgetTypes() {
+std::vector<editor::WidgetTypeInfo> editor::Document::getCreatableWidgetTypes(const std::optional<base::Uuid>& parentId) {
 	std::vector<editor::WidgetTypeInfo> widgetTypes;
 
 	scripting::LuaClassInstance* loader = this->getLoader();
 	if (!loader)
 		return widgetTypes;
 
-	(void)loader->call("getWidgetTypes", [&](lua_State* L, int index) -> void {
+	const auto read = [&](lua_State* L, int index) -> void {
 		widgetTypes = editor::LayoutCodec::readWidgetTypes(L, index);
-	});
+	};
+
+	if (parentId)
+		(void)loader->call("getWidgetTypes", read, *parentId);
+	else
+		(void)loader->call("getWidgetTypes", read);
 
 	return widgetTypes;
 }

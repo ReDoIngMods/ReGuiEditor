@@ -21,7 +21,8 @@
 #include <QtWidgets/QToolButton>
 #include <QtWidgets/QTreeView>
 #include <QtWidgets/QVBoxLayout>
-
+#include <map>
+#include <string>
 #include <vector>
 
 ui::ExplorerPanel::ExplorerPanel(editor::Document& document, Menus& menus, IconCache& icons, QWidget* parent) : QDockWidget("Explorer", parent), document_(document), menus_(menus), icons_(icons) {
@@ -265,14 +266,25 @@ void ui::ExplorerPanel::updatePage() {
 }
 
 void ui::ExplorerPanel::fillCreateMenu(QMenu& menu, const base::Uuid& parentId) {
-	const std::vector<editor::WidgetTypeInfo> types = this->document_.getCreatableWidgetTypes();
+	const std::vector<editor::WidgetTypeInfo> types = this->document_.getCreatableWidgetTypes(parentId);
 	if (types.empty()) {
 		menu.addAction("No widget types")->setEnabled(false);
 		return;
 	}
 
+	// Plain widgets are listed in the menu itself, every other category in a submenu of its own.
+	std::map<std::string, QMenu*> submenus;
 	for (const editor::WidgetTypeInfo& widgetType : types) {
-		QAction* action = menu.addAction(QString::fromStdString(widgetType.displayName));
+		QMenu* target = &menu;
+		if (widgetType.category != "Widgets") {
+			QMenu*& submenu = submenus[widgetType.category];
+			if (!submenu)
+				submenu = menu.addMenu(QString::fromStdString(widgetType.category));
+
+			target = submenu;
+		}
+
+		QAction* action = target->addAction(QString::fromStdString(widgetType.displayName));
 		QObject::connect(action, &QAction::triggered, this, [this, parentId, type = widgetType.type]() -> void {
 			static_cast<void>(this->document_.createWidget(parentId, type));
 		});

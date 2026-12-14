@@ -40,6 +40,26 @@ QColor ui::TreeRowDelegate::glyphColor(const QString& type) {
 
 const char* ui::TreeRowDelegate::glyphIconName(const QString& type) {
 	const QString t = type.toLower();
+	QString compact = t;
+	compact.remove(' ');
+	if (compact.contains("uilistlayout"))
+		return "ui-list";
+	if (compact.contains("uigridlayout"))
+		return "grid";
+	if (compact.contains("uipagelayout"))
+		return "ui-page";
+	if (compact.contains("uitablelayout"))
+		return "ui-table";
+	if (compact.contains("uipadding"))
+		return "ui-padding";
+	if (compact.contains("uimargin"))
+		return "ui-margin";
+	if (compact.contains("uiaspectratio"))
+		return "ui-aspect";
+	if (compact.contains("uisizeconstraint"))
+		return "ui-size";
+	if (compact.contains("uiflexitem"))
+		return "ui-flex";
 	if (t.contains("scroll"))
 		return "scroll";
 	if (t.contains("textbox") || t.contains("edit") || t.contains("input"))

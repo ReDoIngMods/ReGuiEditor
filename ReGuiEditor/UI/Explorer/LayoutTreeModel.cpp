@@ -153,7 +153,11 @@ Qt::ItemFlags ui::LayoutTreeModel::flags(const QModelIndex& index) const {
 	if (!index.isValid())
 		return Qt::ItemIsDropEnabled;
 
-	return Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsDragEnabled | Qt::ItemIsDropEnabled;
+	Qt::ItemFlags flags = Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsDragEnabled;
+	if (this->nodeFor(index)->allowsChildren)
+		flags |= Qt::ItemIsDropEnabled;
+
+	return flags;
 }
 
 Qt::DropActions ui::LayoutTreeModel::supportedDropActions() const {
@@ -193,6 +197,8 @@ std::optional<ui::LayoutTreeModel::DropTarget> ui::LayoutTreeModel::resolveDrop(
 
 	const editor::LayoutTreeNode& source = *sourceFound->second;
 	const editor::LayoutTreeNode& parentNode = *this->nodeFor(parent);
+	if (!parentNode.allowsChildren)
+		return std::nullopt;
 
 	if (editor::Document::findLayoutNode(source, parentNode.uniqueId))
 		return std::nullopt;

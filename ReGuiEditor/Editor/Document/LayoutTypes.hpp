@@ -12,7 +12,10 @@ namespace editor {
 		std::string type;
 		std::string typeDisplayName;
 		std::string name;
-		
+
+		// False for widgets that cannot hold children, such as UI components.
+		bool allowsChildren = true;
+
 		std::vector<LayoutTreeNode> children;
 
 		[[nodiscard]] bool operator==(const LayoutTreeNode& other) const = default;
@@ -25,6 +28,7 @@ namespace editor {
 		std::string description;
 
 		std::string type;
+		std::vector<std::string> options; // The values of an "Enum" property
 
 		[[nodiscard]] bool operator==(const PropertyDescriptor& other) const = default;
 	};
@@ -66,7 +70,7 @@ namespace editor {
 		[[nodiscard]] bool operator==(const PropertyValue& other) const = default;
 	};
 
-	// A JsonGui value that no property of the widget type covers. `type` is "String", "Float", "Boolean" or "Object"; an Object holds JSON text in value.text and cannot be edited.
+	// A JsonGui value that no property of the widget type covers. `type` is "String", "Float", "Boolean" or "Object"; an Object holds JSON text in value.text.
 	struct CustomProperty {
 		std::string name;
 		std::string type;
@@ -78,6 +82,7 @@ namespace editor {
 	struct WidgetTypeInfo {
 		std::string type;
 		std::string displayName;
+		std::string category = "Widgets"; // "Widgets" or "UI Components"
 	};
 
 	// How far the edges of a widget move, in layout units.

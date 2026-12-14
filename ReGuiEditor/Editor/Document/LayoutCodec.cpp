@@ -70,6 +70,13 @@ bool editor::LayoutCodec::readTreeNode(lua_State* L, int index, LayoutTreeNode& 
 
 	node.type = readString(L, index, "type");
 	node.name = readString(L, index, "name");
+	node.allowsChildren = true;
+	lua_getfield(L, index, "allowsChildren");
+	if (lua_type(L, -1) == LUA_TBOOLEAN)
+		node.allowsChildren = lua_toboolean(L, -1) != 0;
+
+	lua_pop(L, 1);
+
 	node.typeDisplayName = readString(L, index, "typeDisplayName");
 	if (node.typeDisplayName.empty())
 		node.typeDisplayName = node.type;
@@ -103,6 +110,10 @@ std::vector<editor::WidgetTypeInfo> editor::LayoutCodec::readWidgetTypes(lua_Sta
 		info.type = readString(L, elementIndex, "type");
 		info.displayName = readDisplayName(L, elementIndex, info.type);
 
+		const std::string category = readString(L, elementIndex, "category");
+		if (!category.empty())
+			info.category = category;
+
 		return true;
 	});
 
@@ -126,6 +137,17 @@ editor::PropertyDescriptor editor::LayoutCodec::readPropertyInfo(lua_State* L, i
 	property.description = readString(L, index, "description");
 	property.type = readString(L, index, "type");
 
+	lua_getfield(L, index, "options");
+	if (lua_istable(L, -1)) {
+		forEachElement(L, -1, [&](int optionIndex) -> bool {
+			if (lua_type(L, optionIndex) == LUA_TSTRING)
+				property.options.emplace_back(lua_tostring(L, optionIndex), lua_objlen(L, optionIndex));
+
+			return true;
+		});
+	}
+
+	lua_pop(L, 1);
 	return property;
 }
 
@@ -230,7 +252,7 @@ void editor::LayoutCodec::readPropertyValue(lua_State* L, int index, const Prope
 	value.boolean = false;
 
 	const int luaType = lua_type(L, index);
-	if (descriptor.type == "String") {
+	if (descriptor.type == "String" || descriptor.type == "Enum") {
 		value.hasValue = luaType == LUA_TSTRING;
 
 		if (value.hasValue)
@@ -320,7 +342,7 @@ void editor::LayoutCodec::pushCustomValue(lua_State* L, const std::string& type,
 }
 
 void editor::LayoutCodec::pushPropertyValue(lua_State* L, const PropertyDescriptor& descriptor, const PropertyValue& value) {
-	if (descriptor.type == "String") {
+	if (descriptor.type == "String" || descriptor.type == "Enum") {
 		lua_pushlstring(L, value.text.data(), value.text.size());
 	} else if (descriptor.type == "Float" || descriptor.type == "Integer") {
 		lua_pushnumber(L, getNumber(value, 0));

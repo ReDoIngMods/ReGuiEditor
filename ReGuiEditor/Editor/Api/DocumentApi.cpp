@@ -47,7 +47,7 @@ constexpr size_t MAX_TEXT_FILE_BYTES = 1024 * 1024;
 
 	const auto number = [&value](size_t index) -> double { return index < value.numbers.size() ? value.numbers[index] : 0.0; };
 
-	if (type == "String")
+	if (type == "String" || type == "Enum")
 		return JSONValue(value.text);
 	if (type == "Boolean")
 		return JSONValue(value.boolean);
@@ -94,19 +94,29 @@ constexpr size_t MAX_TEXT_FILE_BYTES = 1024 * 1024;
 	return true;
 }
 
-[[nodiscard]] static bool propertyFromJson(const std::string& type, const JSONValue& json, editor::PropertyValue& value, std::string& error) {
+[[nodiscard]] static bool propertyFromJson(const editor::PropertyDescriptor& descriptor, const JSONValue& json, editor::PropertyValue& value, std::string& error) {
 	value = editor::PropertyValue();
 	value.hasValue = true;
 
+	const std::string& type = descriptor.type;
 	bool isValid = false;
 	std::string expected;
-	if (type == "String") {
+	if (type == "String" || type == "Enum") {
 		const std::string* text = json.get<std::string>();
 		isValid = text != nullptr;
 		if (text)
 			value.text = *text;
 
 		expected = "a string";
+
+		if (isValid && type == "Enum" && std::ranges::find(descriptor.options, value.text) == descriptor.options.end()) {
+			std::string list;
+			for (const std::string& option : descriptor.options)
+				list += (list.empty() ? "" : ", ") + option;
+
+			error = std::format("{} must be one of: {}.", descriptor.name, list);
+			return false;
+		}
 	} else if (type == "Boolean") {
 		const bool* flag = json.get<bool>();
 		isValid = flag != nullptr;
@@ -260,7 +270,7 @@ static void collectNodes(const editor::LayoutTreeNode& node, const std::string& 
 		}
 
 		editor::PropertyValue value;
-		if (!propertyFromJson(descriptor->type, json, value, error)) {
+		if (!propertyFromJson(*descriptor, json, value, error)) {
 			error = std::format("'{}': {}", name, error);
 			success = false;
 			break;
@@ -470,13 +480,25 @@ void editor::registerDocumentApi(scripting::ApiRegistry& api, const DocumentApiD
 	ApiHelpers::add(api, "document.redo", "Redoes the last undone change.", {}, "boolean", "Whether there was something to redo.", false, false,
 		[&document](const JSONValue&) -> ApiResult { return ApiResult::ok(JSONValue(document.redo())); });
 
-	ApiHelpers::add(api, "document.widget_types", "The widget types a widget can be created as.", {}, "{ type: string, displayName: string }[]", "", true, false,
-		[&document](const JSONValue&) -> ApiResult {
+	ApiHelpers::add(api, "document.widget_types", "The widget types a widget can be created as. With a parent, only the types that widget accepts as a child (a UI component of a kind it already has is left out; a UI component takes no children).",
+		{ ApiHelpers::param("parent", "string", "The id of the widget that gets the new one.", false) }, "{ type: string, displayName: string, category: string }[]", "", true, false,
+		[&document](const JSONValue& arguments) -> ApiResult {
+			std::optional<base::Uuid> parentId;
+			if (!arguments["parent"].isType(base::JSONType::Null)) {
+				std::string error;
+				const editor::LayoutTreeNode* parent = requireNode(document, arguments["parent"], error);
+				if (!parent)
+					return ApiResult::fail(error);
+
+				parentId = parent->uniqueId;
+			}
+
 			JSONArray types;
-			for (const editor::WidgetTypeInfo& info : document.getCreatableWidgetTypes()) {
+			for (const editor::WidgetTypeInfo& info : document.getCreatableWidgetTypes(parentId)) {
 				JSONObject entry;
 				entry["type"] = JSONValue(info.type);
 				entry["displayName"] = JSONValue(info.displayName);
+				entry["category"] = JSONValue(info.category);
 				types.push_back(JSONValue(std::move(entry)));
 			}
 
@@ -503,6 +525,14 @@ void editor::registerDocumentApi(scripting::ApiRegistry& api, const DocumentApiD
 					entry["displayName"] = JSONValue(descriptor.displayName);
 					entry["type"] = JSONValue(descriptor.type);
 					entry["description"] = JSONValue(descriptor.description);
+					if (!descriptor.options.empty()) {
+						JSONArray options;
+						for (const std::string& option : descriptor.options)
+							options.push_back(JSONValue(option));
+
+						entry["options"] = JSONValue(std::move(options));
+					}
+
 					properties.push_back(JSONValue(std::move(entry)));
 				}
 
@@ -654,7 +684,9 @@ void editor::registerDocumentApi(scripting::ApiRegistry& api, const DocumentApiD
 
 			const std::string type = ApiHelpers::getString(arguments, "type");
 			editor::PropertyValue value;
-			if (!propertyFromJson(type == "Float" ? "Float" : type == "Boolean" ? "Boolean" : "String", arguments["value"], value, error))
+			editor::PropertyDescriptor descriptor;
+			descriptor.type = type == "Float" ? "Float" : type == "Boolean" ? "Boolean" : "String";
+			if (!propertyFromJson(descriptor, arguments["value"], value, error))
 				return ApiResult::fail(error);
 
 			scripting::LuaClassInstance* loader = document.getLoader();

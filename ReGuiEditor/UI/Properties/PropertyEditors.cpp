@@ -2,6 +2,7 @@
 
 #include "BooleanEditor.hpp"
 #include "ColorEditor.hpp"
+#include "EnumEditor.hpp"
 #include "NumbersEditor.hpp"
 #include "StringEditor.hpp"
 
@@ -19,6 +20,8 @@ ui::PropertyEditor* ui::createPropertyEditor(const editor::PropertyDescriptor& d
 
 	if (type == "String")
 		return new StringEditor(parent);
+	if (type == "Enum")
+		return new EnumEditor(descriptor.options, parent);
 	if (type == "Boolean")
 		return new BooleanEditor(parent);
 	if (type == "Integer")
