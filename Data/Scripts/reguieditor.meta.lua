@@ -3,7 +3,7 @@
 
 ---The editor that runs your script.
 ---@class reguieditor
----@field version string The editor's version, "0.1.0".
+---@field version string The editor's version, "0.2.0".
 ---@field xml reguieditor.xml
 ---@field fs reguieditor.fs
 ---@field document reguieditor.document
@@ -16,6 +16,7 @@
 ---@field meta reguieditor.meta
 ---@field audio reguieditor.audio
 ---@field app reguieditor.app
+---@field recorder reguieditor.recorder
 ---@field recent reguieditor.recent
 ---@field view reguieditor.view
 ---@field input reguieditor.input
@@ -341,6 +342,30 @@ function reguieditor.app.info() end
 ---@overload fun(parameters: { title: string, message?: string, type?: "info"|"warning"|"error" })
 function reguieditor.app.toast(title, message, type) end
 
+---@class reguieditor.recorder
+reguieditor.recorder = {}
+
+---Whether the editor is recording or replaying mouse and keyboard input.
+---@return { recording: boolean, replaying: boolean, events: integer, position: integer, last?: string } 
+function reguieditor.recorder.state() end
+
+---Starts a new input session: the layout as it is now is kept and what was recorded before is dropped. The editor also starts one whenever a layout is opened.
+function reguieditor.recorder.start() end
+
+---Saves the input recorded since the session started as a .rgrec file (the same as F9); a picture of the window as it ended is saved next to it as a PNG.
+---@return { path: string } 
+function reguieditor.recorder.stop() end
+
+---Plays a recording back into the editor: the layout it started from is opened and the input is sent to the windows. It runs on its own; poll recorder.state until `replaying` is false.
+---Called with one table of named parameters, or with the parameters in order.
+---@param path? string The .rgrec file; the last recording when left out.
+---@param speed? number 1 plays in real time, 2 twice as fast.
+---@overload fun(parameters: { path?: string, speed?: number })
+function reguieditor.recorder.replay(path, speed) end
+
+---Stops a replay that is running.
+function reguieditor.recorder.cancel() end
+
 ---@class reguieditor.recent
 reguieditor.recent = {}
 
@@ -378,11 +403,11 @@ function reguieditor.view.set(canvasWidth, canvasHeight, resolutionWidth, resolu
 
 ---A picture of the editor. `canvas` is the game GUI as it is drawn, at the size of the canvas, without the editor around it; `window` is the whole editor window.
 ---Called with one table of named parameters, or with the parameters in order.
----@param target? "canvas"|"window" What to capture; the canvas when left out.
+---@param target? "canvas"|"window"|"all" What to capture; the canvas when left out. `all` is every window of the editor that is open (settings, toasts, dialogs) on one picture.
 ---@param maxWidth? integer Scale the picture down to this width; 1280 when left out, 0 keeps the full size.
 ---@param path? string Also save the PNG here.
 ---@return { width: integer, height: integer } The size of the picture; the picture itself comes along.
----@overload fun(parameters: { target?: "canvas"|"window", maxWidth?: integer, path?: string }): { width: integer, height: integer }
+---@overload fun(parameters: { target?: "canvas"|"window"|"all", maxWidth?: integer, path?: string }): { width: integer, height: integer }
 function reguieditor.view.screenshot(target, maxWidth, path) end
 
 ---@class reguieditor.input
