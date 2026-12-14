@@ -24,11 +24,14 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QString>
+#include <QtGui/QColor>
 #include <QtGui/QImage>
+#include <QtGui/QPainter>
 
 #include <Windows.h>
 
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <format>
 #include <string>
@@ -101,6 +104,49 @@ constexpr NamedKey NAMED_KEYS[] = {
 
 	DeleteDC(memory);
 	ReleaseDC(nullptr, screen);
+	return image;
+}
+
+// Every window of the editor that is on the screen (the settings, a toast, a file picker), the main window at the back, on one picture of the desktop area they cover.
+[[nodiscard]] static QImage captureAllWindows() {
+	const DWORD processId = GetCurrentProcessId();
+
+	// The z-order goes from the front to the back.
+	std::vector<HWND> windows;
+	for (HWND window = GetTopWindow(nullptr); window; window = GetWindow(window, GW_HWNDNEXT)) {
+		DWORD owner = 0;
+		GetWindowThreadProcessId(window, &owner);
+		if (owner != processId || !IsWindowVisible(window) || IsIconic(window))
+			continue;
+
+		RECT rect = {};
+		if (GetWindowRect(window, &rect) && rect.right > rect.left && rect.bottom > rect.top)
+			windows.push_back(window);
+	}
+
+	if (windows.empty())
+		return QImage();
+
+	RECT bounds = { LONG_MAX, LONG_MAX, LONG_MIN, LONG_MIN };
+	for (HWND window : windows) {
+		RECT rect = {};
+		GetWindowRect(window, &rect);
+		bounds.left = std::min(bounds.left, rect.left);
+		bounds.top = std::min(bounds.top, rect.top);
+		bounds.right = std::max(bounds.right, rect.right);
+		bounds.bottom = std::max(bounds.bottom, rect.bottom);
+	}
+
+	QImage image(static_cast<int>(bounds.right - bounds.left), static_cast<int>(bounds.bottom - bounds.top), QImage::Format_ARGB32);
+	image.fill(QColor(0x10, 0x11, 0x14));
+
+	QPainter painter(&image);
+	for (auto window = windows.rbegin(); window != windows.rend(); ++window) {
+		RECT rect = {};
+		GetWindowRect(*window, &rect);
+		painter.drawImage(static_cast<int>(rect.left - bounds.left), static_cast<int>(rect.top - bounds.top), captureWindow(*window));
+	}
+
 	return image;
 }
 
@@ -258,14 +304,17 @@ void ui::MainWindow::registerApi(scripting::ApiRegistry& api) {
 		});
 
 	ApiHelpers::add(api, "view.screenshot", "A picture of the editor. `canvas` is the game GUI as it is drawn, at the size of the canvas, without the editor around it; `window` is the whole editor window.",
-		{ ApiHelpers::param("target", "string", "What to capture; the canvas when left out.", false, { "canvas", "window" }),
+		{ ApiHelpers::param("target", "string", "What to capture; the canvas when left out. `all` is every window of the editor that is open (settings, toasts, dialogs) on one picture.", false, { "canvas", "window", "all" }),
 		  ApiHelpers::param("maxWidth", "integer", "Scale the picture down to this width; 1280 when left out, 0 keeps the full size.", false),
 		  ApiHelpers::param("path", "string", "Also save the PNG here.", false) },
 		"{ width: integer, height: integer }", "The size of the picture; the picture itself comes along.", true, false,
 		[this, &gameGui](const JSONValue& arguments) -> ApiResult {
 			QImage image;
-			if (ApiHelpers::getString(arguments, "target", "canvas") == "window") {
+			const std::string target = ApiHelpers::getString(arguments, "target", "canvas");
+			if (target == "window") {
 				image = captureWindow(reinterpret_cast<HWND>(this->winId()));
+			} else if (target == "all") {
+				image = captureAllWindows();
 			} else {
 				std::vector<uint8_t> pixels;
 				uint32_t width = 0;

@@ -81,9 +81,19 @@ JSONValue editor::McpServer::makeError(const JSONValue& id, int code, const std:
 	return JSONValue(std::move(response));
 }
 
+std::string editor::McpServer::dumpResponse(const JSONValue& response) {
+	std::string text = response.dump();
+
+	const base::JSONObject* object = response.get<base::JSONObject>();
+	if (object && object->contains("id") && (*object)["id"].isType(base::JSONType::Null))
+		text.insert(1, "\"id\":null,");
+
+	return text;
+}
+
 platform::HttpResponse editor::McpServer::makeJsonResponse(const JSONValue& value) {
 	platform::HttpResponse response;
-	response.body = value.dump();
+	response.body = dumpResponse(value);
 	return response;
 }
 

@@ -63,6 +63,8 @@ namespace editor {
 		[[nodiscard]] static std::string toToolName(const std::string& operationName);
 		[[nodiscard]] static std::string encodeBase64(const std::string& data);
 		[[nodiscard]] static base::JSONValue makeError(const base::JSONValue& id, int code, const std::string& message);
+		// The text of a JSON-RPC response. The dumper leaves out null members, but a reply to a request without a usable id must say "id":null.
+		[[nodiscard]] static std::string dumpResponse(const base::JSONValue& response);
 		[[nodiscard]] static platform::HttpResponse makeJsonResponse(const base::JSONValue& value);
 		[[nodiscard]] static bool isLocalHost(const std::string& hostHeader);
 

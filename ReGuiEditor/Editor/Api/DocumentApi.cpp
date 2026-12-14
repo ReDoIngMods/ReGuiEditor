@@ -16,6 +16,7 @@
 #include <LuaJIT/lua.h>
 
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <format>
 #include <functional>
@@ -386,8 +387,10 @@ static void collectNodes(const editor::LayoutTreeNode& node, const std::string& 
 	return JSONValue(std::move(selection));
 }
 
+// The commands that wait on a modal dialog, which would keep the answer from coming. The settings and the shortcut list are windows of their own.
 [[nodiscard]] static const char* getCommandBlockReason(const std::string& id) {
-	if (id.starts_with("file.") || id.starts_with("help."))
+	constexpr std::array BLOCKING = { "file.open", "file.save", "file.saveAs", "file.exportJsonGui", "file.exportGuiInterface", "file.runScript", "file.exit" };
+	if (std::ranges::find(BLOCKING, id) != BLOCKING.end())
 		return "opens a dialog, so use the document operations instead";
 
 	return nullptr;

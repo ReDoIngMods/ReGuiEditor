@@ -14,6 +14,7 @@
 ---@field lua reguieditor.lua
 ---@field log reguieditor.log
 ---@field meta reguieditor.meta
+---@field audio reguieditor.audio
 ---@field app reguieditor.app
 ---@field recent reguieditor.recent
 ---@field view reguieditor.view
@@ -93,9 +94,12 @@ function reguieditor.document.undo() end
 ---@return boolean Whether there was something to redo.
 function reguieditor.document.redo() end
 
----The widget types a widget can be created as.
----@return { type: string, displayName: string }[] 
-function reguieditor.document.widget_types() end
+---The widget types a widget can be created as. With a parent, only the types that widget accepts as a child (a UI component of a kind it already has is left out; a UI component takes no children).
+---Called with one table of named parameters, or with the parameters in order.
+---@param parent? string The id of the widget that gets the new one.
+---@return { type: string, displayName: string, category: string }[] 
+---@overload fun(parameters: { parent?: string }): { type: string, displayName: string, category: string }[]
+function reguieditor.document.widget_types(parent) end
 
 ---@class reguieditor.widget
 reguieditor.widget = {}
@@ -110,7 +114,7 @@ function reguieditor.widget.describe_type(type) end
 ---A widget's type, name, every property value, custom properties and its bounds.
 ---Called with one table of named parameters, or with the parameters in order.
 ---@param id string The widget id.
----@return table { id, type, name, properties: table<string, any>, supportsCustomProperties, customProperties: table<string, { type, value }>, bounds: { x, y, width, height } }
+---@return table { id, type, name, properties: table<string, any>, supportsCustomProperties, customProperties: table<string, { type: String|Float|Boolean|Object, value }> (an Object's value is its JSON), bounds: { x, y, width, height } }
 ---@overload fun(parameters: { id: string }): table
 function reguieditor.widget.get(id) end
 
@@ -165,9 +169,9 @@ function reguieditor.widget.set_properties(id, properties) end
 ---Called with one table of named parameters, or with the parameters in order.
 ---@param id string The widget id.
 ---@param name string The key.
----@param type "String"|"Float"|"Boolean" How the value is stored.
+---@param type "String"|"Float"|"Boolean"|"Object" How the value is stored. An Object is a JSON object or array, like ContainerData.
 ---@param value any The value.
----@overload fun(parameters: { id: string, name: string, type: "String"|"Float"|"Boolean", value: any })
+---@overload fun(parameters: { id: string, name: string, type: "String"|"Float"|"Boolean"|"Object", value: any })
 function reguieditor.widget.set_custom_property(id, name, type, value) end
 
 ---Removes a custom property.
@@ -303,6 +307,24 @@ function reguieditor.meta.get() end
 ---@return { path: string, operations: integer } 
 ---@overload fun(parameters: { path?: string }): { path: string, operations: integer }
 function reguieditor.meta.generate(path) end
+
+---@class reguieditor.audio
+reguieditor.audio = {}
+
+---What the sound engine is doing: whether FMOD loaded, the banks, and how many sounds played so far.
+---@return table { available, ready, enabled, active, banksLoaded, playing, totalPlayed, lastError }
+function reguieditor.audio.state() end
+
+---Plays an FMOD event now, even when no Test Mode is open. Sound must be on in the settings.
+---Called with one table of named parameters, or with the parameters in order.
+---@param event string The event, like event:/ui/click.
+---@param parameters? table Event parameters by name, as numbers.
+---@return integer The handle of the sound; 0 when nothing was played.
+---@overload fun(parameters: { event: string, parameters?: table }): integer
+function reguieditor.audio.play(event, parameters) end
+
+---Stops every sound.
+function reguieditor.audio.stop_all() end
 
 ---@class reguieditor.app
 reguieditor.app = {}
