@@ -152,7 +152,8 @@ ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 
 	deps.document.onLoaded.connect([this]() -> void {
 		this->updateTitle();
-		this->recentFiles_.add(this->deps_.document.getLayoutPath());
+		if (!this->deps_.document.getLayoutPath().empty())
+			this->recentFiles_.add(this->deps_.document.getLayoutPath());
 	});
 	deps.document.onHistoryChanged.connect([this]() -> void {
 		this->updateTitle();
@@ -376,7 +377,8 @@ void ui::MainWindow::updateTitle() {
 		return;
 	}
 
-	this->setWindowTitle(QString("%1%2 - %3").arg(document.isDirty() ? QStringLiteral("*") : QString(), QString::fromStdString(document.getLayoutPath().generic_string()), WINDOW_TITLE));
+	const QString name = document.getLayoutPath().empty() ? QStringLiteral("Untitled") : QString::fromStdString(document.getLayoutPath().generic_string());
+	this->setWindowTitle(QString("%1%2 - %3").arg(document.isDirty() ? QStringLiteral("*") : QString(), name, WINDOW_TITLE));
 }
 
 void ui::MainWindow::openLayout() {
@@ -485,7 +487,8 @@ std::optional<std::filesystem::path> ui::MainWindow::pickSavePath(const QString&
 	request.confirmText = confirmText.toStdString();
 	request.defaultPath = this->lastLayoutPath_.parent_path().string();
 	request.defaultContentPath = this->lastLayoutContentPath_;
-	request.defaultFileName = this->deps_.document.getLayoutPath().stem().string() + defaultExtension;
+	const std::string stem = this->deps_.document.getLayoutPath().stem().string();
+	request.defaultFileName = (stem.empty() ? std::string("Untitled") : stem) + defaultExtension;
 	request.defaultExtension = defaultExtension;
 	request.isSaving = true;
 	request.extensions = extensions;

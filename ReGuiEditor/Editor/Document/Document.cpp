@@ -35,6 +35,12 @@ void editor::Document::poll(float deltaTime) {
 		return;
 	}
 
+	// There is always a layout to work on.
+	if (!this->hasLayout() && this->getLoader() && !this->newLayout()) {
+		this->retryTimer_ = FAILED_REFRESH_RETRY_SECONDS;
+		return;
+	}
+
 	this->pollTimer_ += deltaTime;
 	if (this->pollTimer_ < POLL_INTERVAL_SECONDS)
 		return;
@@ -176,6 +182,19 @@ bool editor::Document::loadLayout(const std::filesystem::path& layoutPath) {
 		return false;
 
 	this->layoutPath_ = layoutPath;
+	this->retryTimer_ = 0.0f;
+
+	this->refreshNow();
+	this->onLoaded.emit();
+	return true;
+}
+
+bool editor::Document::newLayout() {
+	scripting::LuaClassInstance* loader = this->getLoader();
+	if (!loader || !loader->callBoolean("newLayout"))
+		return false;
+
+	this->layoutPath_.clear();
 	this->retryTimer_ = 0.0f;
 
 	this->refreshNow();

@@ -74,6 +74,9 @@ namespace editor {
 		// The Lua Loader reads a `.relayout`, and converts a JsonGui `.gui` or a GuiInterface `.layout`.
 		[[nodiscard]] bool loadLayout(const std::filesystem::path& layoutPath);
 
+		// Starts an empty layout: a ReGuiInterface with nothing in it, and no file. Saving asks where to put it.
+		[[nodiscard]] bool newLayout();
+
 		[[nodiscard]] bool hasLayout() const { return this->layoutTree_.has_value(); }
 		[[nodiscard]] bool isDirty() const { return this->isDirty_; }
 

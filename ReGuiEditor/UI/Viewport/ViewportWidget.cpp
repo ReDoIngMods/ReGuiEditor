@@ -346,9 +346,14 @@ void ui::ViewportWidget::setCreateTool(const std::string& type) {
 }
 
 void ui::ViewportWidget::placeSelection(const QRectF& area, bool withSize) {
+	// The new widget was just selected; its bounds and its parent's come with the next read.
+	this->document_.refreshNow();
+
 	const editor::Selection& selection = this->document_.getSelection();
-	if (!selection.getParentBounds())
+	if (!selection.getParentBounds()) {
+		LOG_WARNING(CATEGORY_UI, "The new widget could not be placed: its parent has no bounds.");
 		return;
+	}
 
 	// Canvas pixels to layout units, which is what the properties hold.
 	const double scale = this->getCanvasSize().height() / LAYOUT_VIEW_HEIGHT;
@@ -364,7 +369,8 @@ void ui::ViewportWidget::placeSelection(const QRectF& area, bool withSize) {
 	editor::PropertyValue size;
 	size.hasValue = true;
 	size.numbers = { 0.0, std::max(1.0, std::round(area.width() / scale)), 0.0, std::max(1.0, std::round(area.height() / scale)) };
-	(void)this->document_.getSelection().setPropertyValue("size", size);
+	if (!this->document_.getSelection().setPropertyValue("size", size))
+		LOG_WARNING(CATEGORY_UI, "The new widget could not be sized.");
 }
 
 // The widget goes into the one under the start of the drag (or its parent, if that takes no children).
