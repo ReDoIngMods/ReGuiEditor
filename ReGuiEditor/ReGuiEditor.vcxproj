@@ -455,6 +455,7 @@
     <QtMoc Include="UI\Viewport\ViewportPanel.hpp" />
     <QtMoc Include="UI\Viewport\ViewportWidget.hpp" />
     <QtMoc Include="UI\Explorer\ExplorerPanel.hpp" />
+    <QtMoc Include="UI\Toolbox\ToolboxPanel.hpp" />
     <QtMoc Include="UI\Explorer\LayoutTreeModel.hpp" />
     <QtMoc Include="UI\Explorer\LayoutFilterProxy.hpp" />
     <QtMoc Include="UI\Properties\PropertiesPanel.hpp" />

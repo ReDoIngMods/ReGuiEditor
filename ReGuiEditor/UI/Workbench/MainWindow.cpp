@@ -11,6 +11,7 @@
 #include <UI/Properties/PropertiesPanel.hpp>
 #include <UI/Toolbox/ToolboxPanel.hpp>
 #include <UI/Viewport/ViewportPanel.hpp>
+#include <UI/Viewport/ViewportWidget.hpp>
 #include <UI/Widgets/ConfirmDialog.hpp>
 #include <UI/Widgets/DockTitleBar.hpp>
 #include <UI/Widgets/Scale.hpp>
@@ -107,7 +108,8 @@ ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 
 	// Saved with the window state, so each needs a name.
 	this->explorer_->setObjectName("ExplorerDock");
-	this->toolbox_->setObjectName("ToolboxDock");
+	// Not the name an earlier build saved: its saved place was below the Explorer, and the toolbox belongs on the left.
+	this->toolbox_->setObjectName("ToolDock");
 	this->properties_->setObjectName("PropertiesDock");
 	this->output_->setObjectName("OutputDock");
 
@@ -127,6 +129,12 @@ ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 	this->restoreLayout();
 
 	QObject::connect(this->viewport_, &ViewportPanel::onFirstFramePresented, this, &MainWindow::onFirstFramePresented);
+
+	// A picked toolbox type is drawn on the canvas with a press and a drag; once used (or cancelled with Escape) the pick is undone.
+	QObject::connect(this->toolbox_, &ToolboxPanel::onToolChanged, this, [this](const QString& type) -> void {
+		this->viewport_->getViewportWidget()->setCreateTool(type.toStdString());
+	});
+	QObject::connect(this->viewport_->getViewportWidget(), &ViewportWidget::onCreateToolFinished, this->toolbox_, &ToolboxPanel::clearTool);
 	QObject::connect(this->viewport_, &ViewportPanel::canvasSizeChanged, this, [this](int width, int height) -> void {
 		// The canvas the editor opens with next time.
 		platform::Configuration& config = this->deps_.config.edit();
@@ -170,7 +178,7 @@ void ui::MainWindow::arrangeDocks() {
 
 	this->addDockWidget(Qt::RightDockWidgetArea, this->explorer_);
 	this->splitDockWidget(this->explorer_, this->properties_, Qt::Vertical);
-	this->tabifyDockWidget(this->explorer_, this->toolbox_);
+	this->addDockWidget(Qt::LeftDockWidgetArea, this->toolbox_);
 	this->addDockWidget(Qt::BottomDockWidgetArea, this->output_);
 
 	for (QDockWidget* dock : { static_cast<QDockWidget*>(this->explorer_), static_cast<QDockWidget*>(this->toolbox_), static_cast<QDockWidget*>(this->properties_), static_cast<QDockWidget*>(this->output_) })
@@ -183,6 +191,7 @@ void ui::MainWindow::arrangeDocks() {
 
 	this->resizeDocks({ this->explorer_, this->properties_ }, { sideWidth, sideWidth }, Qt::Horizontal);
 	this->resizeDocks({ this->explorer_, this->properties_ }, { onGrid(this->height() * EXPLORER_HEIGHT_SHARE), onGrid(this->height() * PROPERTIES_HEIGHT_SHARE) }, Qt::Vertical);
+	this->resizeDocks({ this->toolbox_ }, { px(TOOLBOX_WIDTH) }, Qt::Horizontal);
 	this->resizeDocks({ this->output_ }, { std::max(px(MIN_OUTPUT_HEIGHT), onGrid(this->height() * OUTPUT_HEIGHT_SHARE)) }, Qt::Vertical);
 }
 

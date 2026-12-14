@@ -12,6 +12,7 @@
 #include <Render/ResourceManager.hpp>
 
 #include <functional>
+#include <string>
 
 class QTimer;
 
@@ -45,8 +46,11 @@ namespace ui {
 		enum class Interaction {
 			None,
 			Pan,   // A button is down and moves the view
-			Gizmo  // The left button is down and moves the selection gizmo
+			Gizmo, // The left button is down and moves the selection gizmo
+			Create // The left button is down and draws the rectangle of a new widget
 		};
+
+		static constexpr double LAYOUT_VIEW_HEIGHT = 720.0; // A layout is 720 units tall
 
 		editor::Document& document_;
 		gamegui::GameGui& gameGui_;
@@ -57,6 +61,15 @@ namespace ui {
 		ViewportRenderer viewportRenderer_;
 		ViewportCamera camera_;
 		SelectionGizmo gizmo_;
+
+		// The widget type the next press-and-drag on the canvas creates. Empty for none.
+		std::string createType_;
+		QPointF createStart_ = { 0.0, 0.0 }; // Canvas pixels
+		QPointF createEnd_ = { 0.0, 0.0 };
+
+		// Puts the selected widget where `area` (canvas pixels) is, relative to its parent. The size too when `withSize` is set.
+		void placeSelection(const QRectF& area, bool withSize);
+		void finishCreate(const QPointF& position);
 
 		QTimer* livePreviewTimer_ = nullptr;
 
@@ -116,6 +129,9 @@ namespace ui {
 		void setShowSnapGrid(bool enabled);
 		void setLivePreview(bool enabled);
 
+		// The next press on the canvas starts drawing a widget of this type; a drag gives it its size. An empty type ends the tool. Escape ends it too.
+		void setCreateTool(const std::string& type);
+
 		// Resizes the game GUI's canvas and fits it to the view.
 		void setCanvasSize(int width, int height);
 		// While on, a new canvas size also picks the MyGUI resolution that fits it. Turning it on applies to the current size.
@@ -135,6 +151,9 @@ namespace ui {
 	Q_SIGNALS:
 		// The first frame reached the screen.
 		void onFirstFramePresented();
+
+		// The create tool was used or cancelled.
+		void onCreateToolFinished();
 
 		// The zoom of the canvas, in percent.
 		void onZoomChanged(int percent);

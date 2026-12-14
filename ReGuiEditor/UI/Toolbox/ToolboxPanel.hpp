@@ -1,6 +1,7 @@
 #pragma once
 #include <Editor/Document/LayoutTypes.hpp>
 
+#include <QtCore/QString>
 #include <QtWidgets/QDockWidget>
 #include <QtWidgets/QListWidget>
 
@@ -25,16 +26,26 @@ namespace ui {
 	};
 
 	class ToolboxPanel : public QDockWidget {
+		Q_OBJECT
+
 		editor::Document& document_;
 		IconCache& icons_;
 
 		QLineEdit* search_ = nullptr;
 		ToolboxList* list_ = nullptr;
+		QString tool_;
 		std::vector<editor::WidgetTypeInfo> types_;
 
 		void reload();
 		void fill();
 	public:
 		ToolboxPanel(editor::Document& document, IconCache& icons, QWidget* parent);
+
+		// Lets go of the chosen widget type, as when it was used.
+		void clearTool();
+
+	Q_SIGNALS:
+		// The type the user picked to draw on the canvas, or an empty text when the pick was undone.
+		void onToolChanged(const QString& type);
 	};
 }

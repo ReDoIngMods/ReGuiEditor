@@ -111,6 +111,8 @@ void ui::ViewportWidget::renderNow(bool vsync) {
 	state.canvasSize = canvasSize;
 	state.gameGuiView = this->gameGui_.getRenderShaderResourceView();
 	state.gizmoRect = this->gizmo_.getScreenRect(this->camera_, canvasSize);
+	if (this->interaction_ == Interaction::Create)
+		state.gizmoRect = QRectF(this->camera_.contentToView(this->createStart_), this->camera_.contentToView(this->createEnd_)).normalized();
 	state.memberRects = this->gizmo_.getMemberScreenRects(this->camera_, canvasSize);
 	state.showGrid = this->showGrid_;
 	if (this->snapToGrid_ && this->showSnapGrid_)
@@ -315,6 +317,11 @@ void ui::ViewportWidget::wheelEvent(QWheelEvent* event) {
 }
 
 void ui::ViewportWidget::updateCursor(const QPointF& position) {
+	if (!this->createType_.empty()) {
+		this->setCursor(Qt::CrossCursor);
+		return;
+	}
+
 	const std::optional<Qt::CursorShape> shape = this->gizmo_.getCursor(this->camera_, this->getCanvasSize(), position);
 	if (shape)
 		this->setCursor(*shape);
@@ -333,9 +340,65 @@ void ui::ViewportWidget::pickWidget(const QPointF& position, bool addToSelection
 		(void)this->document_.getSelection().selectAt(x, y);
 }
 
+void ui::ViewportWidget::setCreateTool(const std::string& type) {
+	this->createType_ = type;
+	this->updateCursor(this->mapFromGlobal(QCursor::pos()));
+}
+
+void ui::ViewportWidget::placeSelection(const QRectF& area, bool withSize) {
+	const editor::Selection& selection = this->document_.getSelection();
+	if (!selection.getParentBounds())
+		return;
+
+	// Canvas pixels to layout units, which is what the properties hold.
+	const double scale = this->getCanvasSize().height() / LAYOUT_VIEW_HEIGHT;
+
+	editor::PropertyValue position;
+	position.hasValue = true;
+	position.numbers = { 0.0, std::round((area.left() - selection.getParentBounds()->x) / scale), 0.0, std::round((area.top() - selection.getParentBounds()->y) / scale) };
+	(void)this->document_.getSelection().setPropertyValue("position", position);
+
+	if (!withSize)
+		return;
+
+	editor::PropertyValue size;
+	size.hasValue = true;
+	size.numbers = { 0.0, std::max(1.0, std::round(area.width() / scale)), 0.0, std::max(1.0, std::round(area.height() / scale)) };
+	(void)this->document_.getSelection().setPropertyValue("size", size);
+}
+
+// The widget goes into the one under the start of the drag (or its parent, if that takes no children).
+void ui::ViewportWidget::finishCreate(const QPointF& position) {
+	const std::string type = this->createType_;
+	this->createType_.clear();
+	Q_EMIT this->onCreateToolFinished();
+
+	if (!this->document_.getLayoutTree())
+		return;
+
+	const QPointF travel = position - this->pressPosition_;
+	const bool isClick = travel.x() * travel.x() + travel.y() * travel.y() <= CLICK_SLOP * CLICK_SLOP;
+	const QRectF area = QRectF(this->createStart_, this->createEnd_).normalized();
+
+	const std::optional<base::Uuid> hit = this->document_.getWidgetUnderMouse(static_cast<float>(this->createStart_.x()), static_cast<float>(this->createStart_.y()));
+	const std::optional<base::Uuid> parentId = hit ? this->document_.getContainerFor(*hit) : std::optional<base::Uuid>(this->document_.getLayoutTree()->uniqueId);
+	if (parentId && this->document_.createWidget(*parentId, type))
+		this->placeSelection(area, !isClick);
+}
+
 void ui::ViewportWidget::beginPress(const QPointF& position, Qt::KeyboardModifiers modifiers) {
 	this->pressPosition_ = position;
 	this->lastPosition_ = position;
+
+	if (!this->createType_.empty() && this->document_.hasLayout()) {
+		this->createStart_ = this->camera_.viewToContent(position);
+		this->createEnd_ = this->createStart_;
+		this->interaction_ = Interaction::Create;
+		this->isPickCandidate_ = false;
+		this->requestRedraw(false);
+		return;
+	}
+
 	this->isAddingToSelection_ = (modifiers & (Qt::ControlModifier | Qt::ShiftModifier)) != 0;
 
 	if (this->gizmo_.press(this->camera_, this->getCanvasSize(), position, !this->isAddingToSelection_)) {
@@ -399,6 +462,10 @@ void ui::ViewportWidget::mouseMoveEvent(QMouseEvent* event) {
 
 		break;
 	}
+	case Interaction::Create:
+		this->createEnd_ = this->camera_.viewToContent(position);
+		this->requestRedraw(false);
+		break;
 	case Interaction::None:
 		break;
 	}
@@ -422,7 +489,10 @@ void ui::ViewportWidget::mouseReleaseEvent(QMouseEvent* event) {
 		return;
 	}
 
-	if (interaction == Interaction::Gizmo) {
+	if (interaction == Interaction::Create) {
+		this->createEnd_ = this->camera_.viewToContent(position);
+		this->finishCreate(position);
+	} else if (interaction == Interaction::Gizmo) {
 		if (this->gizmo_.release(this->camera_, this->getCanvasSize(), this->getSnapStep(event->modifiers()), position))
 			this->pickWidget(position, this->isAddingToSelection_);
 	} else if (interaction == Interaction::Pan && this->isPickCandidate_) {
@@ -458,21 +528,21 @@ void ui::ViewportWidget::dropEvent(QDropEvent* event) {
 		return;
 
 	event->acceptProposedAction();
-	if (!this->document_.createWidget(*parentId, data->data(LayoutTreeModel::TYPE_MIME_TYPE).toStdString()))
-		return;
-
-	// The new widget is selected, so its parent's bounds are the ones to measure the drop from.
-	const editor::Selection& selection = this->document_.getSelection();
-	if (!selection.getParentBounds())
-		return;
-
-	editor::PropertyValue position;
-	position.hasValue = true;
-	position.numbers = { 0.0, std::round(content.x() - selection.getParentBounds()->x), 0.0, std::round(content.y() - selection.getParentBounds()->y) };
-	(void)this->document_.getSelection().setPropertyValue("position", position);
+	if (this->document_.createWidget(*parentId, data->data(LayoutTreeModel::TYPE_MIME_TYPE).toStdString()))
+		this->placeSelection(QRectF(content, QSizeF(0.0, 0.0)), false);
 }
 
 void ui::ViewportWidget::keyPressEvent(QKeyEvent* event) {
+	if (event->key() == Qt::Key_Escape && !this->createType_.empty()) {
+		this->createType_.clear();
+		this->interaction_ = Interaction::None;
+		this->updateCursor(this->mapFromGlobal(QCursor::pos()));
+		this->requestRedraw(false);
+		Q_EMIT this->onCreateToolFinished();
+		event->accept();
+		return;
+	}
+
 	if (event->key() == Qt::Key_Escape && this->gizmo_.cancel()) {
 		// The button is still down: the rest of the drag pans, as nothing else is grabbed.
 		this->interaction_ = Interaction::Pan;

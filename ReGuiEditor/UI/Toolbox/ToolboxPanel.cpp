@@ -52,21 +52,39 @@ ui::ToolboxPanel::ToolboxPanel(editor::Document& document, IconCache& icons, QWi
 	this->list_->setDragEnabled(true);
 	this->list_->setDragDropMode(QAbstractItemView::DragOnly);
 	this->list_->setDefaultDropAction(Qt::CopyAction);
-	this->list_->setToolTip("Click to add the widget to the selected container; drag it onto the Explorer or the canvas.");
+	this->list_->setToolTip("Pick a widget, then press and drag on the canvas to draw it. You can also drag it onto the Explorer or the canvas.");
 	layout->addWidget(this->list_, 1);
 
 	this->setWidget(body);
 
 	QObject::connect(this->search_, &QLineEdit::textChanged, this, [this]() -> void { this->fill(); });
+	// A click picks the type and keeps it picked; clicking it again lets go of it.
 	QObject::connect(this->list_, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) -> void {
-		const std::string type = item->data(AddWidgetPopup::TYPE_ROLE).toString().toStdString();
-		const std::optional<base::Uuid> parentId = this->document_.getDefaultParentId();
-		if (!type.empty() && parentId)
-			static_cast<void>(this->document_.createWidget(*parentId, type));
+		const QString type = item->data(AddWidgetPopup::TYPE_ROLE).toString();
+		if (type.isEmpty())
+			return;
+
+		if (type == this->tool_) {
+			this->clearTool();
+			return;
+		}
+
+		this->tool_ = type;
+		Q_EMIT this->onToolChanged(type);
 	});
 
 	this->document_.onLoaded.connect([this]() -> void { this->reload(); });
 	this->reload();
+}
+
+void ui::ToolboxPanel::clearTool() {
+	if (this->tool_.isEmpty())
+		return;
+
+	this->tool_.clear();
+	this->list_->clearSelection();
+	this->list_->setCurrentRow(-1);
+	Q_EMIT this->onToolChanged(QString());
 }
 
 void ui::ToolboxPanel::reload() {
@@ -77,4 +95,5 @@ void ui::ToolboxPanel::reload() {
 void ui::ToolboxPanel::fill() {
 	AddWidgetPopup::fillList(*this->list_, this->icons_, this->types_, this->search_->text().trimmed());
 	this->list_->setCurrentRow(-1);
+	this->clearTool();
 }
