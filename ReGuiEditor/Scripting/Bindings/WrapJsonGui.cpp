@@ -632,6 +632,7 @@ int scripting::WrapJsonGui::jsonWidget_setPreview(lua_State* L) {
 
 	gamegui::PreviewKind kind = gamegui::PreviewKind::Clear;
 	std::string value;
+	base::JSONValue blueprint;
 
 	switch (lua_type(L, 2)) {
 	case LUA_TTABLE: {
@@ -646,6 +647,7 @@ int scripting::WrapJsonGui::jsonWidget_setPreview(lua_State* L) {
 		}
 
 		kind = gamegui::PreviewKind::Blueprint;
+		blueprint = std::move(json);
 		break;
 	}
 	case LUA_TSTRING:
@@ -664,7 +666,7 @@ int scripting::WrapJsonGui::jsonWidget_setPreview(lua_State* L) {
 
 	gamegui::PreviewBoxBehavior* preview = dynamic_cast<gamegui::PreviewBoxBehavior*>(handle.gui->findBehavior(&widget));
 	if (preview)
-		preview->setPreview(kind, std::move(value));
+		preview->setPreview(kind, std::move(value), std::move(blueprint));
 	else
 		LOG_WARNING(CATEGORY_GUI, "BlueprintPreview was added to widget not of type 'Canvas'. No blueprint preview window will be created for widget: {}", widget.getName());
 

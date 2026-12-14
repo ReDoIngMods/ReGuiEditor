@@ -11,6 +11,8 @@
 #include "Fonts/FontManager.hpp"
 #include "Containers/ContainerRegistry.hpp"
 #include "Effects/EffectLibrary.hpp"
+#include "Preview/PreviewRenderer.hpp"
+#include "Preview/ShapeLibrary.hpp"
 #include "JsonGui/JsonGuiInstance.hpp"
 #include "JsonGui/JsonGuiTypes.hpp"
 #include "LayoutGui/LayoutGuiInstance.hpp"
@@ -132,6 +134,8 @@ namespace gamegui {
 
 		GuiEventQueue eventQueue_;
 		ContainerRegistry containers_;
+		ShapeLibrary shapes_{ deps_.fileSystem };
+		PreviewRenderer previews_{ deps_.renderer.getResourceManager(), deps_.fileSystem };
 		EffectLibrary effects_{ deps_.fileSystem, [this](const std::string& texture) -> void { if (this->renderManager_) this->renderManager_->markAdditive(texture); } };
 		int mouseWheel_ = 0;
 		bool isShiftDown_ = false;

@@ -93,6 +93,10 @@ rend::RenderViewHandle rend::ResourceManager::createRenderView(rend::Texture2D* 
 	return this->createResource<rend::RenderView>(texture);
 }
 
+rend::DepthViewHandle rend::ResourceManager::createDepthView(rend::Texture2D* texture) {
+	return this->createResource<rend::DepthView>(texture);
+}
+
 rend::VertexShaderHandle rend::ResourceManager::createVertexShader(const std::string& shaderName, const std::string& entrypoint, std::vector<std::string> macros) {
 	return this->createResource<rend::VertexShader>(shaderName, entrypoint, std::move(macros));
 }

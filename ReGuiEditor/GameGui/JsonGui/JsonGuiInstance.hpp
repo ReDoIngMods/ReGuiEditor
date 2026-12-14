@@ -144,6 +144,8 @@ namespace gamegui {
 		[[nodiscard]] ContainerRegistry& getContainers() const { return this->context_.containers; }
 		[[nodiscard]] platform::FileSystem& getFileSystem() const { return this->context_.fileSystem; }
 		[[nodiscard]] EffectLibrary& getEffects() const { return this->context_.effects; }
+		[[nodiscard]] ShapeLibrary& getShapes() const { return this->context_.shapes; }
+		[[nodiscard]] PreviewRenderer& getPreviews() const { return this->context_.previews; }
 
 		// A layout is 720 units tall whatever the size of the screen. Both conversions truncate, as the game does.
 		[[nodiscard]] int toPixels(float units) const;

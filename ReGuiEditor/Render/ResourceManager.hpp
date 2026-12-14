@@ -11,6 +11,7 @@
 
 #include "Resources/BlendState.hpp"
 #include "Resources/DepthStencilState.hpp"
+#include "Resources/DepthView.hpp"
 #include "Resources/PipelineContext.hpp"
 #include "Resources/RasterizerState.hpp"
 #include "Resources/SamplerState.hpp"
@@ -76,6 +77,7 @@ namespace rend {
 		rend::Texture2DHandle createTexture2DNative(ID3D11Texture2D* nativeTexture);
 
 		rend::RenderViewHandle createRenderView(rend::Texture2D* texture);
+		rend::DepthViewHandle createDepthView(rend::Texture2D* texture);
 
 		rend::VertexShaderHandle createVertexShader(const std::string& shaderName, const std::string& entrypoint, std::vector<std::string> macros = {});
 		rend::PixelShaderHandle createPixelShader(const std::string& shaderName, const std::string& entrypoint, std::vector<std::string> macros = {});

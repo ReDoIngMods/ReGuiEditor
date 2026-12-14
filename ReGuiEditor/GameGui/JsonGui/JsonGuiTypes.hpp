@@ -15,6 +15,8 @@ namespace platform {
 namespace gamegui {
 	class ContainerRegistry;
 	class EffectLibrary;
+	class ShapeLibrary;
+	class PreviewRenderer;
 }
 
 namespace gamegui {
@@ -112,6 +114,8 @@ namespace gamegui {
 		GuiEventQueue& events;
 		ContainerRegistry& containers;
 		EffectLibrary& effects;
+		ShapeLibrary& shapes;
+		PreviewRenderer& previews;
 
 		const uint32_t& canvasWidth;
 		const uint32_t& canvasHeight;

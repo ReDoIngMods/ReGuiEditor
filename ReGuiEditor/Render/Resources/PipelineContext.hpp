@@ -18,6 +18,7 @@
 
 #include "BlendState.hpp"
 #include "DepthStencilState.hpp"
+#include "DepthView.hpp"
 #include "RasterizerState.hpp"
 #include "RenderView.hpp"
 #include "SamplerState.hpp"
@@ -223,6 +224,12 @@ namespace rend {
 		void clearRenderViews() {
 			this->setRenderViews(static_cast<uint32_t>(0), static_cast<uint32_t>(0), static_cast<const rend::RenderView* const*>(nullptr));
 		}
+
+		// Draws to the colour of the render view and tests against the depth view, which can be null.
+		void setRenderTarget(const rend::RenderView* renderView, const rend::DepthView* depthView);
+
+		void clearRenderView(const rend::RenderView* renderView, const float (&color)[4]);
+		void clearDepthView(const rend::DepthView* depthView, float depth);
 
 		void setScissorRects(uint32_t count, const rend::Rectangle* scissorRects);
 

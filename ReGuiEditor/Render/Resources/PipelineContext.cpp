@@ -215,6 +215,21 @@ void rend::PipelineContext::setRenderViews(uint32_t startSlot, uint32_t count, c
 	this->deviceContext1_->OMSetRenderTargets(count, d3dRTVs.data(), nullptr);
 }
 
+void rend::PipelineContext::setRenderTarget(const rend::RenderView* renderView, const rend::DepthView* depthView) {
+	ID3D11RenderTargetView* renderTarget = renderView ? renderView->getRenderTargetView().get() : nullptr;
+	this->deviceContext1_->OMSetRenderTargets(renderTarget ? 1 : 0, &renderTarget, depthView ? depthView->getDepthStencilView().get() : nullptr);
+}
+
+void rend::PipelineContext::clearRenderView(const rend::RenderView* renderView, const float (&color)[4]) {
+	if (renderView)
+		this->deviceContext1_->ClearRenderTargetView(renderView->getRenderTargetView().get(), color);
+}
+
+void rend::PipelineContext::clearDepthView(const rend::DepthView* depthView, float depth) {
+	if (depthView)
+		this->deviceContext1_->ClearDepthStencilView(depthView->getDepthStencilView().get(), D3D11_CLEAR_DEPTH, depth, 0);
+}
+
 void rend::PipelineContext::setScissorRects(uint32_t count, const rend::Rectangle* scissorRects) {
 	std::vector<D3D11_RECT> d3dRects(count);
 	for (UINT index = 0; index < count; ++index) {

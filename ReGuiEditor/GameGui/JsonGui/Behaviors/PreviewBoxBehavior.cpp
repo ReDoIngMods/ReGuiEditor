@@ -3,19 +3,26 @@
 #include "../JsonGuiInstance.hpp"
 #include "../JsonGuiParsing.hpp"
 
+#include <GameGui/Backend/MyGuiTexture.hpp>
+#include <GameGui/Preview/BlueprintScene.hpp>
+#include <GameGui/Preview/PreviewRenderer.hpp>
 #include <GameGui/Widgets/ItemIcons.hpp>
 
+#include <Base/Json/JSONHash.hpp>
 #include <Base/Uuid/Uuid.hpp>
 #include <Platform/FileSystem/FileSystem.hpp>
 
 #include <MyGui/MyGUI_Align.h>
 #include <MyGui/MyGUI_ImageBox.h>
+#include <MyGui/MyGUI_RenderManager.h>
 #include <MyGui/MyGUI_TextBox.h>
 #include <MyGui/MyGUI_Types.h>
 
 #include <algorithm>
 #include <array>
+#include <cstring>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -73,14 +80,67 @@ void gamegui::PreviewBoxBehavior::showImage(const std::string& texture) {
 
 void gamegui::PreviewBoxBehavior::showItemIcon(const std::string& uuid) {
 	const std::optional<base::Uuid> parsed = base::Uuid::fromString(uuid);
-	if (!parsed || !gamegui::ItemIcons::find(*parsed)) {
-		this->showWarning();
+	if (parsed && gamegui::ItemIcons::find(*parsed)) {
+		gamegui::ItemIcons::show(this->image_->castType<MyGUI::ImageBox>(), *parsed);
+		this->image_->setVisible(true);
+		this->warning_->setVisible(false);
 		return;
 	}
 
-	gamegui::ItemIcons::show(this->image_->castType<MyGUI::ImageBox>(), *parsed);
+	// An item without an icon is drawn as the box that it is, if it is a shape.
+	if (!this->showScene(gamegui::makeShapeScene(parsed ? parsed->toString() : uuid, this->gui_.getShapes())))
+		this->showWarning();
+}
+
+void gamegui::PreviewBoxBehavior::destroyTexture() {
+	if (!this->texture_)
+		return;
+
+	if (this->image_)
+		this->image_->castType<MyGUI::ImageBox>()->setImageTexture("");
+
+	MyGUI::RenderManager::getInstance().destroyTexture(this->texture_);
+	this->texture_ = nullptr;
+}
+
+gamegui::PreviewBoxBehavior::~PreviewBoxBehavior() {
+	this->destroyTexture();
+}
+
+// Draws the scene on a picture of the size of the widget, which is as large as the widget is at most 256 across.
+bool gamegui::PreviewBoxBehavior::showScene(const std::vector<SceneBox>& boxes) {
+	if (boxes.empty())
+		return false;
+
+	constexpr int MAX_SIZE = 256;
+	const MyGUI::IntSize box = this->widget_->getSize();
+	const int longest = std::max(std::max(box.width, box.height), 1);
+	const float shrink = longest > MAX_SIZE ? static_cast<float>(MAX_SIZE) / static_cast<float>(longest) : 1.0f;
+	const MyGUI::IntSize size(std::max(static_cast<int>(static_cast<float>(box.width) * shrink), 8), std::max(static_cast<int>(static_cast<float>(box.height) * shrink), 8));
+
+	if (!this->texture_ || this->textureSize_ != size) {
+		this->destroyTexture();
+
+		static uint32_t nextTexture = 0;
+		this->textureName_ = "ReGuiPreview" + std::to_string(nextTexture++);
+
+		MyGUI::RenderManager& renderManager = MyGUI::RenderManager::getInstance();
+		this->texture_ = renderManager.createTexture(this->textureName_);
+		if (!this->texture_)
+			return false;
+
+		this->texture_->createManual(size.width, size.height, MyGUI::TextureUsage::RenderTarget, MyGUI::PixelFormat::R8G8B8A8);
+		this->textureSize_ = size;
+	}
+
+	rend::Texture2DHandle target = static_cast<gamegui::MyGuiTexture*>(this->texture_)->getTexture();
+	if (!target || !this->gui_.getPreviews().render(boxes, target))
+		return false;
+
+	this->image_->castType<MyGUI::ImageBox>()->setImageTexture(this->textureName_);
 	this->image_->setVisible(true);
 	this->warning_->setVisible(false);
+	return true;
 }
 
 void gamegui::PreviewBoxBehavior::showWarning() {
@@ -105,7 +165,7 @@ std::string gamegui::PreviewBoxBehavior::findThumbnail(const std::string& path) 
 	return {};
 }
 
-void gamegui::PreviewBoxBehavior::apply(PreviewKind kind, const std::string& value, bool force) {
+void gamegui::PreviewBoxBehavior::apply(PreviewKind kind, const std::string& value, const base::JSONValue& blueprint, bool force) {
 	std::string key;
 	switch (kind) {
 	case PreviewKind::Item:
@@ -115,7 +175,7 @@ void gamegui::PreviewBoxBehavior::apply(PreviewKind kind, const std::string& val
 		key = "path:" + value;
 		break;
 	case PreviewKind::Blueprint:
-		key = "inline";
+		key = "inline:" + std::to_string(std::hash<base::JSONValue>()(blueprint));
 		break;
 	case PreviewKind::Clear:
 		break;
@@ -131,15 +191,26 @@ void gamegui::PreviewBoxBehavior::apply(PreviewKind kind, const std::string& val
 		this->showItemIcon(value);
 		break;
 	case PreviewKind::Path: {
+		// The path leads to the blueprint file or to the folder it is in.
+		const std::filesystem::path path = value;
+		const std::string file = path.has_extension() ? value : (path / "blueprint.json").generic_string();
+
+		base::JSONValue document;
+		if (this->gui_.getFileSystem().readJsonFile(file, document) && this->showScene(gamegui::makeBlueprintScene(document, this->gui_.getShapes())))
+			break;
+
 		const std::string thumbnail = this->findThumbnail(value);
 		if (thumbnail.empty())
 			this->showWarning();
 		else
 			this->showImage(thumbnail);
+
 		break;
 	}
 	case PreviewKind::Blueprint:
-		this->showWarning();
+		if (!this->showScene(gamegui::makeBlueprintScene(blueprint, this->gui_.getShapes())))
+			this->showWarning();
+
 		break;
 	case PreviewKind::Clear:
 		this->image_->setVisible(false);
@@ -148,15 +219,16 @@ void gamegui::PreviewBoxBehavior::apply(PreviewKind kind, const std::string& val
 	}
 }
 
-void gamegui::PreviewBoxBehavior::setPreview(PreviewKind kind, std::string value) {
+void gamegui::PreviewBoxBehavior::setPreview(PreviewKind kind, std::string value, base::JSONValue blueprint) {
 	if (!this->image_)
 		this->createParts();
 
 	this->hasOverride_ = true;
 	this->overrideKind_ = kind;
 	this->overrideValue_ = std::move(value);
+	this->overrideBlueprint_ = std::move(blueprint);
 	this->layout();
-	this->apply(this->overrideKind_, this->overrideValue_, false);
+	this->apply(this->overrideKind_, this->overrideValue_, this->overrideBlueprint_, false);
 }
 
 void gamegui::PreviewBoxBehavior::update(const base::JSONValue& node, bool force) {
@@ -170,20 +242,20 @@ void gamegui::PreviewBoxBehavior::update(const base::JSONValue& node, bool force
 		this->hasOverride_ = false;
 
 	if (this->hasOverride_) {
-		this->apply(this->overrideKind_, this->overrideValue_, false);
+		this->apply(this->overrideKind_, this->overrideValue_, this->overrideBlueprint_, false);
 		return;
 	}
 
 	const std::string item = gamegui::JsonGui::getString(node, "ItemPreview");
 	const std::string blueprintPath = gamegui::JsonGui::getString(node, "BlueprintPreviewPath");
-	const bool hasInlineBlueprint = !gamegui::JsonGui::isEmptyDocument(gamegui::JsonGui::getValue(node, "BlueprintPreview"));
+	const base::JSONValue& blueprint = gamegui::JsonGui::getValue(node, "BlueprintPreview");
 
 	if (!item.empty() && item != "00000000-0000-0000-0000-000000000000")
-		this->apply(PreviewKind::Item, item, force);
+		this->apply(PreviewKind::Item, item, {}, force);
 	else if (!blueprintPath.empty())
-		this->apply(PreviewKind::Path, blueprintPath, force);
-	else if (hasInlineBlueprint)
-		this->apply(PreviewKind::Blueprint, {}, force);
+		this->apply(PreviewKind::Path, blueprintPath, {}, force);
+	else if (!gamegui::JsonGui::isEmptyDocument(blueprint))
+		this->apply(PreviewKind::Blueprint, {}, blueprint, force);
 	else
-		this->apply(PreviewKind::Clear, {}, force);
+		this->apply(PreviewKind::Clear, {}, {}, force);
 }

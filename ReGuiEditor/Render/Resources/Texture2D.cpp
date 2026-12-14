@@ -22,8 +22,8 @@ bool rend::Texture2D::init(uint32_t width, uint32_t height, rend::Format format,
 		return false;
 	}
 
-	if (!(flags & rend::Texture2DFlags::ShaderResource) && !(flags & rend::Texture2DFlags::RenderTarget) && !(flags & rend::Texture2DFlags::StagingRead)) {
-		LOG_ERROR(CATEGORY_RENDER, "Invalid texture flags: must specify at least one of ShaderResource, RenderTarget, or StagingRead");
+	if (!(flags & rend::Texture2DFlags::ShaderResource) && !(flags & rend::Texture2DFlags::RenderTarget) && !(flags & rend::Texture2DFlags::StagingRead) && !(flags & rend::Texture2DFlags::DepthStencil)) {
+		LOG_ERROR(CATEGORY_RENDER, "Invalid texture flags: must specify at least one of ShaderResource, RenderTarget, DepthStencil, or StagingRead");
 		return false;
 	}
 
@@ -71,6 +71,9 @@ bool rend::Texture2D::init(uint32_t width, uint32_t height, rend::Format format,
 
 	if (flags & rend::Texture2DFlags::RenderTarget)
 		desc.BindFlags |= D3D11_BIND_RENDER_TARGET;
+
+	if (flags & rend::Texture2DFlags::DepthStencil)
+		desc.BindFlags |= D3D11_BIND_DEPTH_STENCIL;
 
 	if (flags & rend::Texture2DFlags::StagingRead) {
 		desc.Usage = D3D11_USAGE_STAGING;

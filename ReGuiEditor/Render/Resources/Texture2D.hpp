@@ -14,7 +14,8 @@ namespace rend {
 		ShaderResource = 1 << 0,
 		RenderTarget = 1 << 1,
 		StagingRead = 1 << 2,
-		DynamicWrite = 1 << 3
+		DynamicWrite = 1 << 3,
+		DepthStencil = 1 << 4
 	};
 
 	inline bool operator&(rend::Texture2DFlags a, rend::Texture2DFlags b) {

@@ -256,6 +256,8 @@ std::unique_ptr<gamegui::JsonGuiInstance> gamegui::GameGui::createJsonGuiInstanc
 		.events = this->eventQueue_,
 		.containers = this->containers_,
 		.effects = this->effects_,
+		.shapes = this->shapes_,
+		.previews = this->previews_,
 		.canvasWidth = this->renderTargetWidth_,
 		.canvasHeight = this->renderTargetHeight_
 	};
@@ -269,6 +271,8 @@ std::unique_ptr<gamegui::LayoutGuiInstance> gamegui::GameGui::createLayoutGuiIns
 		.events = this->eventQueue_,
 		.containers = this->containers_,
 		.effects = this->effects_,
+		.shapes = this->shapes_,
+		.previews = this->previews_,
 		.canvasWidth = this->renderTargetWidth_,
 		.canvasHeight = this->renderTargetHeight_
 	};

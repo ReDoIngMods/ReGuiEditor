@@ -68,6 +68,10 @@
     <ClCompile Include="GameGui\JsonGui\Behaviors\Behaviors.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\ContainerBoxBehavior.cpp" />
     <ClCompile Include="GameGui\Effects\EffectInstance.cpp" />
+    <ClCompile Include="GameGui\Preview\BlueprintScene.cpp" />
+    <ClCompile Include="GameGui\Preview\MeshLibrary.cpp" />
+    <ClCompile Include="GameGui\Preview\PreviewRenderer.cpp" />
+    <ClCompile Include="GameGui\Preview\ShapeLibrary.cpp" />
     <ClCompile Include="GameGui\Effects\EffectLibrary.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\EffectBoxBehavior.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\HyperTextBehavior.cpp" />
@@ -100,6 +104,7 @@
     <ClCompile Include="Render\Resources\DepthStencilState.cpp" />
     <ClCompile Include="Render\Resources\PipelineContext.cpp" />
     <ClCompile Include="Render\Resources\RasterizerState.cpp" />
+    <ClCompile Include="Render\Resources\DepthView.cpp" />
     <ClCompile Include="Render\Resources\RenderView.cpp" />
     <ClCompile Include="Render\Resources\Resource.cpp" />
     <ClCompile Include="Render\Resources\SamplerState.cpp" />
@@ -263,6 +268,11 @@
     <ClInclude Include="GameGui\Widgets\ItemIcons.hpp" />
     <ClInclude Include="GameGui\JsonGui\Behaviors\ContainerBoxBehavior.hpp" />
     <ClInclude Include="GameGui\Effects\EffectInstance.hpp" />
+    <ClInclude Include="GameGui\Preview\BlueprintScene.hpp" />
+    <ClInclude Include="GameGui\Preview\MeshLibrary.hpp" />
+    <ClInclude Include="GameGui\Preview\PreviewRenderer.hpp" />
+    <ClInclude Include="GameGui\Preview\PreviewScene.hpp" />
+    <ClInclude Include="GameGui\Preview\ShapeLibrary.hpp" />
     <ClInclude Include="GameGui\Effects\EffectLibrary.hpp" />
     <ClInclude Include="GameGui\JsonGui\Behaviors\EffectBoxBehavior.hpp" />
     <ClInclude Include="GameGui\JsonGui\Behaviors\HyperTextBehavior.hpp" />
@@ -311,6 +321,7 @@
     <ClInclude Include="Render\Resources\DepthStencilState.hpp" />
     <ClInclude Include="Render\Resources\PipelineContext.hpp" />
     <ClInclude Include="Render\Resources\RasterizerState.hpp" />
+    <ClInclude Include="Render\Resources\DepthView.hpp" />
     <ClInclude Include="Render\Resources\RenderView.hpp" />
     <ClInclude Include="Render\Resources\Resource.hpp" />
     <ClInclude Include="Render\Resources\SamplerState.hpp" />
@@ -493,7 +504,7 @@
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalLibraryDirectories>$(ProjectDir)Dependencies\Libraries;$(ProjectDir)Dependencies\Libraries\$(Configuration)\</AdditionalLibraryDirectories>
-      <AdditionalDependencies>FreeImage.lib;freetype.lib;MyGUIEngine.lib;steam_api64.lib;lz4.lib;lua51.lib;Qt6Cored.lib;Qt6Guid.lib;Qt6Widgetsd.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>FreeImage.lib;assimp.lib;freetype.lib;MyGUIEngine.lib;steam_api64.lib;lz4.lib;lua51.lib;Qt6Cored.lib;Qt6Guid.lib;Qt6Widgetsd.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <Manifest>
       <EnableSegmentHeap>true</EnableSegmentHeap>
@@ -533,7 +544,7 @@ exit /b 0</Command>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalLibraryDirectories>$(ProjectDir)Dependencies\Libraries;$(ProjectDir)Dependencies\Libraries\$(Configuration)\</AdditionalLibraryDirectories>
-      <AdditionalDependencies>FreeImage.lib;freetype.lib;MyGUIEngine.lib;steam_api64.lib;lz4.lib;lua51.lib;Qt6Core.lib;Qt6Gui.lib;Qt6Widgets.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>FreeImage.lib;assimp.lib;freetype.lib;MyGUIEngine.lib;steam_api64.lib;lz4.lib;lua51.lib;Qt6Core.lib;Qt6Gui.lib;Qt6Widgets.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <Manifest>
       <EnableSegmentHeap>true</EnableSegmentHeap>
