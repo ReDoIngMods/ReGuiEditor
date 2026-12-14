@@ -418,6 +418,9 @@ bool editor::Selection::setCustomProperty(const std::string& name, const std::st
 	if (isGrouped)
 		(void)loader->callVoid("endChangeGroup");
 
+	if (success)
+		this->onPropertiesChanged.emit();
+
 	(void)this->refresh();
 	return success;
 }
@@ -436,6 +439,9 @@ bool editor::Selection::removeCustomProperty(const std::string& name) {
 
 	if (isGrouped)
 		(void)loader->callVoid("endChangeGroup");
+
+	if (success)
+		this->onPropertiesChanged.emit();
 
 	(void)this->refresh();
 	return success;
