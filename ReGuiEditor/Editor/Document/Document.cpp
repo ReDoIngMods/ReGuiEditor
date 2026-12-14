@@ -35,10 +35,18 @@ void editor::Document::poll(float deltaTime) {
 		return;
 	}
 
-	// There is always a layout to work on.
-	if (!this->hasLayout() && this->getLoader() && !this->newLayout()) {
-		this->retryTimer_ = FAILED_REFRESH_RETRY_SECONDS;
-		return;
+	// There is always a layout to work on. The Loader has none when it was just loaded again (a script changed): the file the layout came from is read again, or a new one is started.
+	if (!this->hasLayout() && this->getLoader()) {
+		const std::filesystem::path path = this->layoutPath_;
+		const bool wasOpen = !path.empty();
+		const bool success = wasOpen ? this->loadLayout(path) || this->newLayout() : this->newLayout();
+		if (!success) {
+			this->retryTimer_ = FAILED_REFRESH_RETRY_SECONDS;
+			return;
+		}
+
+		if (wasOpen && this->hasLayout())
+			this->onOperationFailed.emit("The scripts were reloaded, so the layout was read from its file again. Changes that were not saved are gone.");
 	}
 
 	this->pollTimer_ += deltaTime;
