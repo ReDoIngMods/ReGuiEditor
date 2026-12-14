@@ -60,6 +60,7 @@ namespace scripting {
 
 namespace ui {
 	class ExplorerPanel;
+	class InputRecorder;
 	class ToolboxPanel;
 	class OutputPanel;
 	class TitleBar;
@@ -118,6 +119,7 @@ namespace ui {
 		ToolboxPanel* toolbox_ = nullptr;
 		PropertiesPanel* properties_ = nullptr;
 		OutputPanel* output_ = nullptr;
+		InputRecorder* recorder_ = nullptr;
 		SettingsDialog* settings_ = nullptr;
 		bool appliedStartupSettings_ = false;
 		int appliedFontSize_ = 0;
@@ -144,6 +146,8 @@ namespace ui {
 		void buildMenus();
 		void applySettings();
 		void showSettings(SettingsPage page);
+		void toggleRecording();
+		void replayLastRecording();
 		void buildStatusBar();
 
 		void updateTitle();

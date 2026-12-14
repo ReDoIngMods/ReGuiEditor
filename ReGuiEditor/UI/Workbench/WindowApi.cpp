@@ -1,5 +1,7 @@
 #include "MainWindow.hpp"
 
+#include "InputRecorder.hpp"
+
 #include <UI/Viewport/ViewportPanel.hpp>
 #include <UI/Viewport/ViewportWidget.hpp>
 
@@ -157,6 +159,39 @@ constexpr NamedKey NAMED_KEYS[] = {
 	return JSONValue(std::move(object));
 }
 
+void ui::MainWindow::toggleRecording() {
+	std::string path;
+	std::string error;
+	if (!this->recorder_->isRecording()) {
+		if (this->recorder_->start(error))
+			this->toasts_.show(Toasts::Type::Info, "Recording input", "Press F9 to stop.");
+		else
+			this->toasts_.show(Toasts::Type::Error, "Could not record", QString::fromStdString(error));
+
+		this->deps_.commands.onStateChanged.emit();
+		return;
+	}
+
+	// The picture of the window as it ended, next to the recording: it shows what was on the screen.
+	const QImage image = captureAllWindows();
+	if (this->recorder_->stop(path, error)) {
+		if (!image.isNull())
+			(void)image.save(QString::fromStdString(path + ".png"));
+
+		this->toasts_.show(Toasts::Type::Info, "Recording saved", QString::fromStdString(path));
+	} else {
+		this->toasts_.show(Toasts::Type::Error, "Could not save the recording", QString::fromStdString(error));
+	}
+
+	this->deps_.commands.onStateChanged.emit();
+}
+
+void ui::MainWindow::replayLastRecording() {
+	std::string error;
+	if (!this->recorder_->replay(this->recorder_->getLastPath(), 1.0, error))
+		this->toasts_.show(Toasts::Type::Error, "Could not replay", QString::fromStdString(error));
+}
+
 void ui::MainWindow::registerApi(scripting::ApiRegistry& api) {
 	editor::CommandRegistry& commands = this->deps_.commands;
 	gamegui::GameGui& gameGui = this->deps_.gameGui;
@@ -211,6 +246,54 @@ void ui::MainWindow::registerApi(scripting::ApiRegistry& api) {
 			info["window"] = JSONValue(std::move(window));
 			info["panels"] = JSONValue(std::move(panels));
 			return ApiResult::ok(JSONValue(std::move(info)));
+		});
+
+	ApiHelpers::add(api, "recorder.state", "Whether the editor is recording or replaying mouse and keyboard input.", {}, "{ recording: boolean, replaying: boolean, events: integer, position: integer, last?: string }", "", true, false,
+		[this](const JSONValue&) -> ApiResult {
+			JSONObject object;
+			object["recording"] = JSONValue(this->recorder_->isRecording());
+			object["replaying"] = JSONValue(this->recorder_->isReplaying());
+			object["events"] = JSONValue(static_cast<double>(this->recorder_->getEventCount()));
+			object["position"] = JSONValue(static_cast<double>(this->recorder_->getReplayPosition()));
+			if (!this->recorder_->getLastPath().empty())
+				object["last"] = JSONValue(this->recorder_->getLastPath());
+
+			return ApiResult::ok(JSONValue(std::move(object)));
+		});
+
+	ApiHelpers::add(api, "recorder.start", "Starts recording the user's mouse and keyboard input in the editor, the same as F9. The layout is kept, so a replay starts from it.", {}, "", "", false, false,
+		[this](const JSONValue&) -> ApiResult {
+			std::string error;
+			return this->recorder_->start(error) ? ApiResult::ok() : ApiResult::fail(error);
+		});
+
+	ApiHelpers::add(api, "recorder.stop", "Stops recording and writes the .rgrec file; a picture of the window as it ended is saved next to it as a PNG.", {}, "{ path: string }", "", false, false,
+		[this](const JSONValue&) -> ApiResult {
+			if (!this->recorder_->isRecording())
+				return ApiResult::fail("Nothing is being recorded.");
+
+			this->toggleRecording();
+			JSONObject object;
+			object["path"] = JSONValue(this->recorder_->getLastPath());
+			return ApiResult::ok(JSONValue(std::move(object)));
+		});
+
+	ApiHelpers::add(api, "recorder.replay", "Plays a recording back into the editor: the layout it started from is opened and the input is sent to the windows. It runs on its own; poll recorder.state until `replaying` is false.",
+		{ ApiHelpers::param("path", "string", "The .rgrec file; the last recording when left out.", false), ApiHelpers::param("speed", "number", "1 plays in real time, 2 twice as fast.", false) },
+		"", "", false, false,
+		[this](const JSONValue& arguments) -> ApiResult {
+			std::string path = ApiHelpers::getString(arguments, "path");
+			if (path.empty())
+				path = this->recorder_->getLastPath();
+
+			std::string error;
+			return this->recorder_->replay(path, ApiHelpers::getNumber(arguments, "speed", 1.0), error) ? ApiResult::ok() : ApiResult::fail(error);
+		});
+
+	ApiHelpers::add(api, "recorder.cancel", "Stops a replay that is running.", {}, "", "", false, false,
+		[this](const JSONValue&) -> ApiResult {
+			this->recorder_->cancelReplay();
+			return ApiResult::ok();
 		});
 
 	ApiHelpers::add(api, "app.toast", "Shows a notification in the corner of the editor.",

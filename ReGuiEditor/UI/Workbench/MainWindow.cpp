@@ -1,5 +1,6 @@
 #include "MainWindow.hpp"
 
+#include "InputRecorder.hpp"
 #include "OutputPanel.hpp"
 #include "ProcessStats.hpp"
 #include "StyleSheets.hpp"
@@ -118,6 +119,7 @@ ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 
 	this->arrangeDocks();
 
+	this->recorder_ = new InputRecorder(*this, this->deps_.document);
 	this->registerCommands();
 	this->buildMenus();
 	this->buildStatusBar();
@@ -252,6 +254,9 @@ void ui::MainWindow::registerCommands() {
 
 	commands.add({ "view.resetLayout", "Reset Layout", {}, {}, {}, [this]() -> void { this->arrangeDocks(); } });
 
+	commands.add({ "debug.recordInput", "Record Input", { "F9" }, {}, [this]() -> bool { return this->recorder_->isRecording(); }, [this]() -> void { this->toggleRecording(); } });
+	commands.add({ "debug.replayInput", "Replay Last Recording", { "F10" }, [this]() -> bool { return !this->recorder_->getLastPath().empty() && !this->recorder_->isRecording() && !this->recorder_->isReplaying(); }, {}, [this]() -> void { this->replayLastRecording(); } });
+
 	commands.add({ "help.shortcuts", "Keyboard Shortcuts", {}, {}, {}, [this]() -> void { this->showSettings(SettingsPage::Keybindings); } });
 }
 
@@ -341,7 +346,7 @@ void ui::MainWindow::buildMenus() {
 	addCommands(viewMenu, { "view.showGrid", "view.snapToGrid", "view.showSnapGrid", "", "view.matchResolution", "view.livePreview", "", "view.testMode", "", "view.resetLayout" });
 
 	QMenu* helpMenu = bar->addMenu("&Help");
-	addCommands(helpMenu, { "help.shortcuts" });
+	addCommands(helpMenu, { "help.shortcuts", "", "debug.recordInput", "debug.replayInput" });
 
 	for (QMenu* menu : { fileMenu, exportMenu, editMenu, viewMenu, panelsMenu, zoomMenu, helpMenu }) {
 		QObject::connect(menu, &QMenu::aboutToShow, this, [this]() -> void {
