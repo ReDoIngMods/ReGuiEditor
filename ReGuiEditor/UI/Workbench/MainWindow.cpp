@@ -142,6 +142,11 @@ ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 		this->viewport_->getViewportWidget()->setCreateTool(type.toStdString());
 	});
 	QObject::connect(this->viewport_->getViewportWidget(), &ViewportWidget::onCreateToolFinished, this->toolbox_, &ToolboxPanel::clearTool);
+
+	// Doing anything else drops the pick: selecting a widget or changing a value means the user is no longer drawing.
+	const auto dropTool = [this]() -> void { this->toolbox_->clearTool(); };
+	deps.document.getSelection().onChanged.connect(dropTool);
+	deps.document.getSelection().onPropertiesChanged.connect(dropTool);
 	QObject::connect(this->viewport_, &ViewportPanel::canvasSizeChanged, this, [this](int width, int height) -> void {
 		// The canvas the editor opens with next time.
 		platform::Configuration& config = this->deps_.config.edit();
