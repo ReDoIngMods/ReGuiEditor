@@ -1,5 +1,6 @@
 #include "ColorPickerDialog.hpp"
 
+#include <UI/Widgets/SelectAllOnFocus.hpp>
 #include <UI/Widgets/Scale.hpp>
 #include <UI/Widgets/Spacing.hpp>
 
@@ -183,6 +184,7 @@ ui::ColorPickerDialog::ColorPickerDialog(QWidget* parent, IconCache& icons, cons
 	this->hex_->setValidator(new QRegularExpressionValidator(QRegularExpression("#?[0-9A-Fa-f]{0,8}"), this->hex_));
 	this->hex_->setPlaceholderText("#RRGGBBAA");
 	fixHeight(this->hex_, CONTROL_HEIGHT);
+	SelectAllOnFocus::install(this->hex_);
 
 	QHBoxLayout* top = new QHBoxLayout();
 	top->setSpacing(0);
@@ -201,6 +203,7 @@ ui::ColorPickerDialog::ColorPickerDialog(QWidget* parent, IconCache& icons, cons
 		this->channels_[index]->setRange(0, 255);
 		this->channels_[index]->setButtonSymbols(QAbstractSpinBox::NoButtons);
 		fixHeight(this->channels_[index], CONTROL_HEIGHT);
+		SelectAllOnFocus::install(this->channels_[index]->findChild<QLineEdit*>());
 		numbers->addWidget(label);
 		numbers->addWidget(this->channels_[index], 1);
 	}

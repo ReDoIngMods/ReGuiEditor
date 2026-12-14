@@ -2,6 +2,7 @@
 
 #include <UI/Widgets/Spacing.hpp>
 #include <UI/Widgets/Scale.hpp>
+#include <UI/Widgets/SelectAllOnFocus.hpp>
 
 #include <QtCore/QLocale>
 #include <QtGui/QDoubleValidator>
@@ -20,6 +21,7 @@ ui::NumberField::NumberField(QWidget* parent) : QLineEdit(parent) {
 	this->setCursor(Qt::SizeHorCursor);
 	fixHeight(this, CONTROL_HEIGHT);
 	this->setObjectName("PropertyInput");
+	SelectAllOnFocus::install(this);
 
 	this->showValue();
 

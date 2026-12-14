@@ -132,7 +132,6 @@ void ui::CompoundEditor::build(const Spec& spec, QWidget* parent, QVBoxLayout* i
 		field->setDecimals(-1);
 		field->setDragSpeed(0.1);
 		field->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-		SelectAllOnFocus::install(field);
 		line->addWidget(field, 1);
 		into->addLayout(line);
 
