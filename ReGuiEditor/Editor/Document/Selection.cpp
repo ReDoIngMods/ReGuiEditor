@@ -389,6 +389,10 @@ bool editor::Selection::setPropertyValue(const std::string& name, const Property
 	if (isGrouped)
 		(void)loader->callVoid("endChangeGroup");
 
+	// applyProperty already stored the value, so the refresh below sees no difference: the picture is told here.
+	if (success)
+		this->onPropertiesChanged.emit();
+
 	(void)this->refresh();
 	return success;
 }
