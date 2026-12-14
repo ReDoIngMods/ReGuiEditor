@@ -173,6 +173,9 @@ void ui::PropertiesPanel::rebuild(const editor::PropertySchema& schema) {
 			if (row.editor) {
 				row.stack->addWidget(row.editor);
 
+				// A two line editor (Position, Size) must not be squeezed to one line when the panel is short.
+				row.widget->setMinimumHeight(std::max(px(ROW_HEIGHT + 1), row.editor->sizeHint().height() + px(SPACE_1)));
+
 				QObject::connect(row.editor, &PropertyEditor::onCommitted, row.editor, [this, name = descriptor.name](const editor::PropertyValue& value) {
 					(void)this->selection_.setPropertyValue(name, value);
 				});
