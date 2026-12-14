@@ -20,6 +20,8 @@ QDockWidget[floating="true"] { border: 1px solid #3A3D44; }
 #BusyTitle { font-weight: 600; }
 #BusyDetail { color: #8B8F96; }
 #ConfirmFooter { background: #25272B; border-top: 1px solid #141517; }
+#JsonEditText { font-family: Consolas, "Cascadia Mono", monospace; background: #1B1C1F; color: #E3E5E8; border: 1px solid #30333A; padding: 6px; selection-background-color: $ACCENT_FILL; }
+#JsonEditError { color: #E5534B; }
 
 /* Notifications. */
 #Toast { background: #25272B; border: 1px solid #3A3D44; border-radius: 4px; }

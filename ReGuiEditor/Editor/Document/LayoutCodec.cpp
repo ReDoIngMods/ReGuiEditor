@@ -2,8 +2,10 @@
 
 #include "LayoutTypes.hpp"
 
+#include <Scripting/Bindings/WrapJson.hpp>
 #include <Scripting/LuaUserdata.hpp>
 
+#include <Base/Json/JSONValue.hpp>
 #include <Base/Uuid/Uuid.hpp>
 
 #include <LuaJIT/lua.h>
@@ -337,8 +339,19 @@ void editor::LayoutCodec::pushCustomValue(lua_State* L, const std::string& type,
 		lua_pushnumber(L, getNumber(value, 0));
 	else if (type == "Boolean")
 		lua_pushboolean(L, value.boolean);
-	else
+	else if (type == "Object") {
+		base::JSONValue parsed;
+		if (base::JSONValue::parse(value.text, parsed))
+			scripting::WrapJson::pushJson(L, parsed);
+		else
+			lua_pushnil(L);
+	} else
 		lua_pushlstring(L, value.text.data(), value.text.size());
+}
+
+bool editor::LayoutCodec::isJsonContainer(const std::string& text) {
+	base::JSONValue parsed;
+	return base::JSONValue::parse(text, parsed) && (parsed.isType(base::JSONType::Object) || parsed.isType(base::JSONType::Array));
 }
 
 void editor::LayoutCodec::pushPropertyValue(lua_State* L, const PropertyDescriptor& descriptor, const PropertyValue& value) {

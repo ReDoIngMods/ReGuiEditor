@@ -62,7 +62,11 @@ namespace editor {
 		// Reads the list getCustomProperties returns.
 		static void readCustomProperties(lua_State* L, int index, std::vector<CustomProperty>& properties);
 
-		// Pushes the plain Lua value of a custom property of `type` ("String", "Float" or "Boolean").
+		// Pushes the plain Lua value of a custom property of `type` ("String", "Float", "Boolean" or "Object").
+		// An Object is parsed from value.text; nil is pushed when the text is not valid JSON.
 		static void pushCustomValue(lua_State* L, const std::string& type, const PropertyValue& value);
+
+		// Whether `text` is a JSON object or array, the values an Object custom property can hold.
+		[[nodiscard]] static bool isJsonContainer(const std::string& text);
 	};
 }

@@ -332,7 +332,10 @@ static void collectNodes(const editor::LayoutTreeNode& node, const std::string& 
 			entry["value"] = JSONValue(property.value.numbers.empty() ? 0.0 : property.value.numbers.front());
 		else if (property.type == "Boolean")
 			entry["value"] = JSONValue(property.value.boolean);
-		else
+		else if (property.type == "Object") {
+			JSONValue parsed;
+			entry["value"] = base::JSONValue::parse(property.value.text, parsed) ? std::move(parsed) : JSONValue(property.value.text);
+		} else
 			entry["value"] = JSONValue(property.value.text);
 
 		customProperties[property.name] = JSONValue(std::move(entry));
@@ -551,7 +554,7 @@ void editor::registerDocumentApi(scripting::ApiRegistry& api, const DocumentApiD
 
 	ApiHelpers::add(api, "widget.get", "A widget's type, name, every property value, custom properties and its bounds.",
 		{ ApiHelpers::param("id", "string", "The widget id.") },
-		"table", "{ id, type, name, properties: table<string, any>, supportsCustomProperties, customProperties: table<string, { type, value }>, bounds: { x, y, width, height } }", true, false,
+		"table", "{ id, type, name, properties: table<string, any>, supportsCustomProperties, customProperties: table<string, { type: String|Float|Boolean|Object, value }> (an Object's value is its JSON), bounds: { x, y, width, height } }", true, false,
 		[&document](const JSONValue& arguments) -> ApiResult {
 			std::string error;
 			const editor::LayoutTreeNode* node = requireNode(document, arguments["id"], error);
@@ -674,7 +677,7 @@ void editor::registerDocumentApi(scripting::ApiRegistry& api, const DocumentApiD
 		});
 
 	ApiHelpers::add(api, "widget.set_custom_property", "Adds or changes a value that no property of the widget's type covers (it is saved in a JsonGui file as it is).",
-		{ ApiHelpers::param("id", "string", "The widget id."), ApiHelpers::param("name", "string", "The key."), ApiHelpers::param("type", "string", "How the value is stored.", true, { "String", "Float", "Boolean" }), ApiHelpers::param("value", "any", "The value.") },
+		{ ApiHelpers::param("id", "string", "The widget id."), ApiHelpers::param("name", "string", "The key."), ApiHelpers::param("type", "string", "How the value is stored. An Object is a JSON object or array, like ContainerData.", true, { "String", "Float", "Boolean", "Object" }), ApiHelpers::param("value", "any", "The value.") },
 		"", "", false, false,
 		[&document](const JSONValue& arguments) -> ApiResult {
 			std::string error;
@@ -684,10 +687,19 @@ void editor::registerDocumentApi(scripting::ApiRegistry& api, const DocumentApiD
 
 			const std::string type = ApiHelpers::getString(arguments, "type");
 			editor::PropertyValue value;
-			editor::PropertyDescriptor descriptor;
-			descriptor.type = type == "Float" ? "Float" : type == "Boolean" ? "Boolean" : "String";
-			if (!propertyFromJson(descriptor, arguments["value"], value, error))
-				return ApiResult::fail(error);
+			if (type == "Object") {
+				const JSONValue& json = arguments["value"];
+				if (!json.isType(base::JSONType::Object) && !json.isType(base::JSONType::Array))
+					return ApiResult::fail("An Object value must be a JSON object or array.");
+
+				value.hasValue = true;
+				value.text = json.dump();
+			} else {
+				editor::PropertyDescriptor descriptor;
+				descriptor.type = type == "Float" ? "Float" : type == "Boolean" ? "Boolean" : "String";
+				if (!propertyFromJson(descriptor, arguments["value"], value, error))
+					return ApiResult::fail(error);
+			}
 
 			scripting::LuaClassInstance* loader = document.getLoader();
 			const bool applied = loader && loader->callBoolean("setCustomProperty", node->uniqueId, ApiHelpers::getString(arguments, "name"), [&](lua_State* L) -> void {

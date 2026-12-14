@@ -169,7 +169,7 @@ void ui::PropertiesPanel::rebuild(const editor::PropertySchema& schema) {
 			styleDim(nil);
 			row.stack->addWidget(nil);
 
-			row.editor = createPropertyEditor(descriptor, row.stack);
+			row.editor = createPropertyEditor(descriptor, this->icons_, row.stack);
 			if (row.editor) {
 				row.stack->addWidget(row.editor);
 
@@ -228,6 +228,7 @@ void ui::PropertiesPanel::buildCustomSection(QWidget* content, QVBoxLayout* layo
 	this->customTypeCombo_->addItem("Text", "String");
 	this->customTypeCombo_->addItem("Number", "Float");
 	this->customTypeCombo_->addItem("Boolean", "Boolean");
+	this->customTypeCombo_->addItem("Object", "Object");
 	fixHeight(this->customTypeCombo_, CONTROL_HEIGHT);
 	addLayout->addWidget(this->customTypeCombo_);
 
@@ -260,6 +261,8 @@ void ui::PropertiesPanel::addCustomProperty() {
 	value.hasValue = true;
 	if (type == "Float")
 		value.numbers.assign(1, 0.0);
+	else if (type == "Object")
+		value.text = "{}";
 
 	if (this->selection_.setCustomProperty(name, type, value))
 		this->customNameEdit_->clear();
@@ -313,20 +316,13 @@ void ui::PropertiesPanel::rebuildCustomRows(const std::vector<editor::CustomProp
 		descriptor.name = property.name;
 		descriptor.type = property.type;
 
-		row.editor = createPropertyEditor(descriptor, valueHost);
-		if (row.editor) {
-			valueLayout->addWidget(row.editor, 1);
-			row.editor->setValue(property.value);
+		row.editor = createPropertyEditor(descriptor, this->icons_, valueHost);
+		valueLayout->addWidget(row.editor, 1);
+		row.editor->setValue(property.value);
 
-			QObject::connect(row.editor, &PropertyEditor::onCommitted, row.editor, [this, name = property.name, type = property.type](const editor::PropertyValue& value) {
-				(void)this->selection_.setCustomProperty(name, type, value);
-			});
-		} else {
-			auto* text = new QLabel(QString::fromStdString(property.value.text), valueHost);
-			styleDim(text);
-			text->setToolTip(QString::fromStdString(property.value.text));
-			valueLayout->addWidget(text, 1);
-		}
+		QObject::connect(row.editor, &PropertyEditor::onCommitted, row.editor, [this, name = property.name, type = property.type](const editor::PropertyValue& value) {
+			(void)this->selection_.setCustomProperty(name, type, value);
+		});
 
 		auto* remove = new QToolButton(valueHost);
 		remove->setObjectName("PropertyRemove");
@@ -369,7 +365,7 @@ void ui::PropertiesPanel::updateCustomProperties() {
 
 	for (size_t index = 0; index < properties.size(); ++index) {
 		const CustomRow& row = this->customRows_[index];
-		if (row.editor && !row.editor->hasInputFocus())
+		if (!row.editor->hasInputFocus())
 			row.editor->setValue(properties[index].value);
 	}
 }

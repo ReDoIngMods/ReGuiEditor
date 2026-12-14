@@ -131,7 +131,8 @@ namespace editor {
 		[[nodiscard]] bool supportsCustomProperties() const { return this->supportsCustomProperties_; }
 		[[nodiscard]] const std::vector<CustomProperty>& getCustomProperties() const { return this->customProperties_; }
 
-		// Adds or changes a custom property of `type` ("String", "Float" or "Boolean") on every selected widget that takes custom properties. One undo step.
+		// Adds or changes a custom property of `type` ("String", "Float", "Boolean" or "Object") on every selected widget that takes custom properties. One undo step.
+		// An Object holds JSON text in value.text; false when the text is not a JSON object or array.
 		[[nodiscard]] bool setCustomProperty(const std::string& name, const std::string& type, const PropertyValue& value);
 
 		// Removes the custom property from every selected widget that has it. One undo step.

@@ -53,7 +53,7 @@ namespace ui {
 			size_t count = 0;
 		};
 
-		// One custom property row. The editor is nullptr for an Object, which is only shown.
+		// One custom property row.
 		struct CustomRow {
 			QWidget* widget = nullptr;
 			PropertyEditor* editor = nullptr;

@@ -398,6 +398,9 @@ bool editor::Selection::setCustomProperty(const std::string& name, const std::st
 	if (!loader || !this->id_ || name.empty() || !value.hasValue)
 		return false;
 
+	if (type == "Object" && !LayoutCodec::isJsonContainer(value.text))
+		return false;
+
 	const bool isGroup = !this->others_.empty();
 	const bool isGrouped = isGroup && loader->callVoid("beginChangeGroup");
 

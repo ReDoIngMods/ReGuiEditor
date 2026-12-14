@@ -71,6 +71,7 @@
     <ClCompile Include="Editor\Files\LayoutFiles.cpp" />
     <ClCompile Include="Editor\Files\RecentFiles.cpp" />
     <ClCompile Include="UI\Widgets\ConfirmDialog.cpp" />
+    <ClCompile Include="UI\Widgets\JsonEditDialog.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\Behaviors.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\ContainerBoxBehavior.cpp" />
     <ClCompile Include="GameGui\Effects\EffectInstance.cpp" />
@@ -188,6 +189,7 @@
     <ClCompile Include="UI\Properties\NumbersEditor.cpp" />
     <ClCompile Include="UI\Properties\StringEditor.cpp" />
     <ClCompile Include="UI\Properties\EnumEditor.cpp" />
+    <ClCompile Include="UI\Properties\ObjectEditor.cpp" />
     <ClCompile Include="UI\Widgets\BusyDialog.cpp" />
     <ClCompile Include="UI\Widgets\BusySpinner.cpp" />
     <ClCompile Include="UI\Widgets\DimOverlay.cpp" />
@@ -274,6 +276,7 @@
     <ClInclude Include="Editor\Files\LayoutFiles.hpp" />
     <ClInclude Include="Editor\Files\RecentFiles.hpp" />
     <ClInclude Include="UI\Widgets\ConfirmDialog.hpp" />
+    <ClInclude Include="UI\Widgets\JsonEditDialog.hpp" />
     <ClInclude Include="GameGui\Content\KeyBindings.hpp" />
     <ClInclude Include="GameGui\LayoutGui\LayoutGrid.hpp" />
     <ClInclude Include="GameGui\LayoutGui\LayoutGuiInstance.hpp" />
@@ -423,6 +426,7 @@
     <ClInclude Include="UI\Properties\NumbersEditor.hpp" />
     <ClInclude Include="UI\Properties\StringEditor.hpp" />
     <ClInclude Include="UI\Properties\EnumEditor.hpp" />
+    <ClInclude Include="UI\Properties\ObjectEditor.hpp" />
     <ClInclude Include="UI\Widgets\BusyDialog.hpp" />
     <ClInclude Include="UI\Widgets\BusySpinner.hpp" />
     <ClInclude Include="UI\Widgets\DimOverlay.hpp" />

@@ -6,6 +6,8 @@
 #include <QtWidgets/QWidget>
 
 namespace ui {
+	class IconCache;
+
 	// Edits the value of one property. setValue is a programmatic update and never emits onCommitted.
 	class PropertyEditor : public QWidget {
 		Q_OBJECT
@@ -24,5 +26,5 @@ namespace ui {
 	};
 
 	// nullptr when the property type has no editor.
-	[[nodiscard]] PropertyEditor* createPropertyEditor(const editor::PropertyDescriptor& descriptor, QWidget* parent);
+	[[nodiscard]] PropertyEditor* createPropertyEditor(const editor::PropertyDescriptor& descriptor, IconCache& icons, QWidget* parent);
 }

@@ -4,6 +4,7 @@
 #include "ColorEditor.hpp"
 #include "EnumEditor.hpp"
 #include "NumbersEditor.hpp"
+#include "ObjectEditor.hpp"
 #include "StringEditor.hpp"
 
 #include <QtWidgets/QApplication>
@@ -15,7 +16,7 @@ bool ui::PropertyEditor::hasInputFocus() const {
 	return focused && (focused == this || this->isAncestorOf(focused));
 }
 
-ui::PropertyEditor* ui::createPropertyEditor(const editor::PropertyDescriptor& descriptor, QWidget* parent) {
+ui::PropertyEditor* ui::createPropertyEditor(const editor::PropertyDescriptor& descriptor, IconCache& icons, QWidget* parent) {
 	const std::string& type = descriptor.type;
 
 	if (type == "String")
@@ -38,6 +39,8 @@ ui::PropertyEditor* ui::createPropertyEditor(const editor::PropertyDescriptor& d
 		return new NumbersEditor(2, 2, false, {}, parent);
 	if (type == "Color")
 		return new ColorEditor(parent);
+	if (type == "Object")
+		return new ObjectEditor(icons, descriptor.name, parent);
 
 	return nullptr;
 }
