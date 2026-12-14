@@ -85,8 +85,8 @@ QWindow* ui::InputRecorder::getWindowAt(const QPoint& global) const {
 }
 
 bool ui::InputRecorder::start(std::string& error) {
-	if (this->isRecording_ || this->isReplaying_) {
-		error = "A recording or a replay is already running.";
+	if (this->isReplaying_) {
+		error = "A replay is running.";
 		return false;
 	}
 
@@ -96,9 +96,7 @@ bool ui::InputRecorder::start(std::string& error) {
 		return false;
 	}
 
-	const QString name = QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss");
-	this->recordingPath_ = (directory + "/input-" + name + ".rgrec").toStdString();
-	this->startLayout_ = (directory + "/input-" + name + ".start.relayout").toStdString();
+	this->startLayout_ = (directory + "/session.start.relayout").toStdString();
 
 	std::string exportError;
 	if (this->document_.hasLayout() && !this->document_.exportLayout(this->startLayout_, "relayout", exportError)) {
@@ -124,6 +122,20 @@ bool ui::InputRecorder::stop(std::string& path, std::string& error) {
 
 	this->isRecording_ = false;
 
+	// The layout the session started from goes with the recording.
+	const QString directory = QString::fromStdString(getDirectory());
+	const QString name = QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss");
+	const std::string recordingPath = (directory + "/input-" + name + ".rgrec").toStdString();
+	std::string keptLayout;
+	if (!this->startLayout_.empty()) {
+		keptLayout = (directory + "/input-" + name + ".start.relayout").toStdString();
+		QFile::remove(QString::fromStdString(keptLayout));
+		if (!QFile::copy(QString::fromStdString(this->startLayout_), QString::fromStdString(keptLayout))) {
+			error = "The layout the recording started from could not be kept.";
+			return false;
+		}
+	}
+
 	QJsonArray events;
 	for (const Event& event : this->events_) {
 		QJsonObject object;
@@ -145,19 +157,19 @@ bool ui::InputRecorder::stop(std::string& path, std::string& error) {
 
 	QJsonObject root;
 	root["version"] = FORMAT_VERSION;
-	root["layout"] = QString::fromStdString(this->startLayout_);
+	root["layout"] = QString::fromStdString(keptLayout);
 	root["width"] = this->window_.width();
 	root["height"] = this->window_.height();
 	root["events"] = events;
 
-	QFile file(QString::fromStdString(this->recordingPath_));
+	QFile file(QString::fromStdString(recordingPath));
 	if (!file.open(QIODevice::WriteOnly) || file.write(QJsonDocument(root).toJson(QJsonDocument::Indented)) < 0) {
-		error = std::format("'{}' could not be written.", this->recordingPath_);
+		error = std::format("'{}' could not be written.", recordingPath);
 		return false;
 	}
 
-	this->lastPath_ = this->recordingPath_;
-	path = this->recordingPath_;
+	this->lastPath_ = recordingPath;
+	path = recordingPath;
 	return true;
 }
 
@@ -214,10 +226,12 @@ void ui::InputRecorder::record(QEvent* event) {
 }
 
 bool ui::InputRecorder::replay(const std::string& path, double speed, std::string& error) {
-	if (this->isRecording_ || this->isReplaying_) {
-		error = "A recording or a replay is already running.";
+	if (this->isReplaying_) {
+		error = "A replay is already running.";
 		return false;
 	}
+
+	this->isRecording_ = false;
 
 	QFile file(QString::fromStdString(path));
 	if (!file.open(QIODevice::ReadOnly)) {
@@ -263,6 +277,8 @@ bool ui::InputRecorder::replay(const std::string& path, double speed, std::strin
 		return false;
 	}
 
+	// Opening the layout started a session; what the replay sends is not part of one.
+	this->isRecording_ = false;
 	this->events_ = std::move(events);
 	this->replayIndex_ = 0;
 	this->replaySpeed_ = std::max(speed, 0.01);
@@ -287,6 +303,10 @@ void ui::InputRecorder::scheduleNext(int generation) {
 	if (this->replayIndex_ >= this->events_.size()) {
 		this->isReplaying_ = false;
 		LOG_INFO(CATEGORY_UI, "The replay of the input is done.");
+
+		// Recording goes on from what the replay left.
+		std::string error;
+		(void)this->start(error);
 		return;
 	}
 

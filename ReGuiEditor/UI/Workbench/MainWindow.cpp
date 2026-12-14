@@ -120,6 +120,14 @@ ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 	this->arrangeDocks();
 
 	this->recorder_ = new InputRecorder(*this, this->deps_.document);
+	deps.document.onLoaded.connect([this]() -> void {
+		std::string error;
+		(void)this->recorder_->start(error);
+	});
+	{
+		std::string error;
+		(void)this->recorder_->start(error);
+	}
 	this->registerCommands();
 	this->buildMenus();
 	this->buildStatusBar();
@@ -254,7 +262,7 @@ void ui::MainWindow::registerCommands() {
 
 	commands.add({ "view.resetLayout", "Reset Layout", {}, {}, {}, [this]() -> void { this->arrangeDocks(); } });
 
-	commands.add({ "debug.recordInput", "Record Input", { "F9" }, {}, [this]() -> bool { return this->recorder_->isRecording(); }, [this]() -> void { this->toggleRecording(); } });
+	commands.add({ "debug.recordInput", "Save Input Recording", { "F9" }, {}, {}, [this]() -> void { this->saveRecording(); } });
 	commands.add({ "debug.replayInput", "Replay Last Recording", { "F10" }, [this]() -> bool { return !this->recorder_->getLastPath().empty() && !this->recorder_->isRecording() && !this->recorder_->isReplaying(); }, {}, [this]() -> void { this->replayLastRecording(); } });
 
 	commands.add({ "help.shortcuts", "Keyboard Shortcuts", {}, {}, {}, [this]() -> void { this->showSettings(SettingsPage::Keybindings); } });

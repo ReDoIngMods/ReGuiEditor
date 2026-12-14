@@ -159,16 +159,11 @@ constexpr NamedKey NAMED_KEYS[] = {
 	return JSONValue(std::move(object));
 }
 
-void ui::MainWindow::toggleRecording() {
+void ui::MainWindow::saveRecording() {
 	std::string path;
 	std::string error;
 	if (!this->recorder_->isRecording()) {
-		if (this->recorder_->start(error))
-			this->toasts_.show(Toasts::Type::Info, "Recording input", "Press F9 to stop.");
-		else
-			this->toasts_.show(Toasts::Type::Error, "Could not record", QString::fromStdString(error));
-
-		this->deps_.commands.onStateChanged.emit();
+		this->toasts_.show(Toasts::Type::Error, "Could not save the recording", "Nothing is being recorded.");
 		return;
 	}
 
@@ -183,6 +178,8 @@ void ui::MainWindow::toggleRecording() {
 		this->toasts_.show(Toasts::Type::Error, "Could not save the recording", QString::fromStdString(error));
 	}
 
+	// The next session starts from the layout as it is now.
+	(void)this->recorder_->start(error);
 	this->deps_.commands.onStateChanged.emit();
 }
 
@@ -261,18 +258,18 @@ void ui::MainWindow::registerApi(scripting::ApiRegistry& api) {
 			return ApiResult::ok(JSONValue(std::move(object)));
 		});
 
-	ApiHelpers::add(api, "recorder.start", "Starts recording the user's mouse and keyboard input in the editor, the same as F9. The layout is kept, so a replay starts from it.", {}, "", "", false, false,
+	ApiHelpers::add(api, "recorder.start", "Starts a new input session: the layout as it is now is kept and what was recorded before is dropped. The editor also starts one whenever a layout is opened.", {}, "", "", false, false,
 		[this](const JSONValue&) -> ApiResult {
 			std::string error;
 			return this->recorder_->start(error) ? ApiResult::ok() : ApiResult::fail(error);
 		});
 
-	ApiHelpers::add(api, "recorder.stop", "Stops recording and writes the .rgrec file; a picture of the window as it ended is saved next to it as a PNG.", {}, "{ path: string }", "", false, false,
+	ApiHelpers::add(api, "recorder.stop", "Saves the input recorded since the session started as a .rgrec file (the same as F9); a picture of the window as it ended is saved next to it as a PNG.", {}, "{ path: string }", "", false, false,
 		[this](const JSONValue&) -> ApiResult {
 			if (!this->recorder_->isRecording())
 				return ApiResult::fail("Nothing is being recorded.");
 
-			this->toggleRecording();
+			this->saveRecording();
 			JSONObject object;
 			object["path"] = JSONValue(this->recorder_->getLastPath());
 			return ApiResult::ok(JSONValue(std::move(object)));

@@ -18,7 +18,8 @@ namespace editor {
 
 namespace ui {
 	// Records the mouse and keyboard the user gives the editor and plays them back, so a problem that needs the real input can be repeated.
-	// A recording is a .rgrec file (JSON) with the layout the editor held when it started next to it. Positions are relative to the main window.
+	// The editor records all the time: a session starts with every layout that is opened and keeps the input since, so that a problem can be saved after it happened.
+	// A recording is a .rgrec file (JSON) with the layout the session started from next to it. Positions are relative to the main window.
 	// Not covered: shortcuts (a key goes to the focused widget, not to the shortcut map) and drags that start in the system's drag and drop.
 	class InputRecorder final : public QObject {
 		static constexpr int MOVE_INTERVAL_MILLISECONDS = 8;
@@ -48,7 +49,6 @@ namespace ui {
 		qint64 lastMoveTime_ = -MOVE_INTERVAL_MILLISECONDS;
 		QPoint lastMovePosition_;
 		std::string startLayout_;
-		std::string recordingPath_;
 		std::string lastPath_;
 
 		size_t replayIndex_ = 0;
@@ -77,10 +77,10 @@ namespace ui {
 		[[nodiscard]] size_t getReplayPosition() const { return this->replayIndex_; }
 		[[nodiscard]] const std::string& getLastPath() const { return this->lastPath_; }
 
-		// Keeps a copy of the layout as it is now, so a replay starts from the same place.
+		// Starts a session: the layout as it is now is kept, so a replay starts from the same place, and what was recorded before is dropped.
 		[[nodiscard]] bool start(std::string& error);
 
-		// Writes the recording. `path` is where it went.
+		// Ends the session and writes the recording. `path` is where it went.
 		[[nodiscard]] bool stop(std::string& path, std::string& error);
 
 		[[nodiscard]] bool replay(const std::string& path, double speed, std::string& error);

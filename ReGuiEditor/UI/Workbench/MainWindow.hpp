@@ -146,7 +146,7 @@ namespace ui {
 		void buildMenus();
 		void applySettings();
 		void showSettings(SettingsPage page);
-		void toggleRecording();
+		void saveRecording();
 		void replayLastRecording();
 		void buildStatusBar();
 
