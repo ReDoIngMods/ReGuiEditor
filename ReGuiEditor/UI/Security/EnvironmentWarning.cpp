@@ -60,7 +60,6 @@ ui::EnvironmentWarning::EnvironmentWarning(IconCache& icons, const std::string& 
 		"#WarningAcknowledge:hover:enabled { background: #B3261E; }"
 		"#WarningAcknowledge:disabled { background: #2A1212; color: #8F6B67; border-color: #5A1E1E; }");
 
-	auto* banner = new QLabel("SECURITY WARNING", this);
 	banner->setObjectName("WarningBanner");
 	banner->setAlignment(Qt::AlignCenter);
 
@@ -71,11 +70,6 @@ ui::EnvironmentWarning::EnvironmentWarning(IconCache& icons, const std::string& 
 	message->setWordWrap(true);
 	message->setTextFormat(Qt::RichText);
 	message->setText(
-		"<p style='font-size:16px'><b>The file that decides what scripts may do on your computer has been changed.</b></p>"
-		"<p>This file is checked every time the editor starts. It does <b>not</b> match the one this editor was built with.</p>"
-		"<p>Nobody legitimate will ask you to change it. If you did not edit it yourself, <b>someone may be trying to run malware on your computer</b>: "
-		"scripts could read and delete your files, steal your accounts or install other software.</p>"
-		"<p><b>Close the editor now and get a fresh copy of it from its official source.</b></p>");
 
 	auto* top = new QHBoxLayout();
 	top->setSpacing(SPACE_4);

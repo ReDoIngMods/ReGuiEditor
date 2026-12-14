@@ -35,7 +35,7 @@ QDockWidget[floating="true"] { border: 1px solid #3A3D44; }
 #ToastClose:hover { background: #34373D; }
 
 /* Settings window */
-#SettingsBody { background: #25272B; }
+#SettingsBody, #ProtectedFilesBody { background: #25272B; }
 #SettingsNavColumn { background: #202227; border-right: 1px solid #141517; }
 #SettingsNav { background: transparent; border: 0; padding: 8px 0; outline: 0; }
 #SettingsNav::item { height: 32px; padding: 0 16px; color: #B4B8BF; border: 0; }

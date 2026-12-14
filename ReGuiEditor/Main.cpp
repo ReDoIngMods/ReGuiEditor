@@ -7,7 +7,7 @@
 
 #include <UI/Workbench/Heartbeat.hpp>
 #include <UI/Workbench/MainWindow.hpp>
-#include <UI/Security/EnvironmentWarning.hpp>
+#include <UI/Security/ProtectedFilesWarning.hpp>
 #include <UI/Widgets/IconCache.hpp>
 #include <UI/Workbench/Splash.hpp>
 #include <UI/Workbench/StyleSheets.hpp>
@@ -37,7 +37,7 @@
 #include <Render/Renderer.hpp>
 
 #include <Scripting/Api/ApiRegistry.hpp>
-#include <Platform/Security/EnvironmentIntegrity.hpp>
+#include <Platform/Security/ProtectedFiles.hpp>
 #include <Scripting/LuaRuntime.hpp>
 
 #include <QtCore/qobject.h>
@@ -87,12 +87,11 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR commandLine, 
 	ui::StyleSheets styleSheets(qt, *fileSystem, *hotReload);
 	if (!styleSheets.load()) return fail("Style sheets");
 
-	// The file that sets what scripts may do is checked before anything runs; a changed one is shown in a window of its own.
+	// The files that must never be edited are checked before anything runs; changed ones are shown in a window of their own.
 	ui::IconCache securityIcons(*fileSystem);
-	std::string environmentHash;
-	if (!platform::EnvironmentIntegrity::isIntact(*fileSystem, environmentHash)
-		&& !ui::EnvironmentWarning::confirm(securityIcons, platform::EnvironmentIntegrity::FILE_PATH, platform::EnvironmentIntegrity::EXPECTED_HASH, environmentHash)) {
-		LOG_ERROR(CATEGORY_GENERAL, "The user did not accept the changed environment file; exiting.");
+	const std::vector<platform::ProtectedFileViolation> violations = platform::ProtectedFiles::check(*fileSystem);
+	if (!violations.empty() && !ui::ProtectedFilesWarning::confirm(securityIcons, violations)) {
+		LOG_ERROR(CATEGORY_GENERAL, "The user did not accept the changed protected files; exiting.");
 		return 1;
 	}
 

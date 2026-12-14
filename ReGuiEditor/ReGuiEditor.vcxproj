@@ -185,9 +185,9 @@
     <ClCompile Include="UI\Workbench\StyleSheets.cpp" />
     <ClCompile Include="UI\Workbench\Theme.cpp" />
     <ClCompile Include="UI\Workbench\Toasts.cpp" />
-    <ClCompile Include="UI\Security\EnvironmentWarning.cpp" />
+    <ClCompile Include="UI\Security\ProtectedFilesWarning.cpp" />
     <ClCompile Include="Base\Hash\Sha256.cpp" />
-    <ClCompile Include="Platform\Security\EnvironmentIntegrity.cpp" />
+    <ClCompile Include="Platform\Security\ProtectedFiles.cpp" />
     <ClCompile Include="UI\Workbench\InputRecorder.cpp" />
     <ClCompile Include="Base\Json\JSONParserContext.cpp" />
     <ClCompile Include="GameGui\Content\PatternMatcher.cpp" />
@@ -415,9 +415,9 @@
     <ClInclude Include="UI\Workbench\StyleSheets.hpp" />
     <ClInclude Include="UI\Workbench\Theme.hpp" />
     <ClInclude Include="UI\Workbench\Toasts.hpp" />
-    <ClInclude Include="UI\Security\EnvironmentWarning.hpp" />
+    <ClInclude Include="UI\Security\ProtectedFilesWarning.hpp" />
     <ClInclude Include="Base\Hash\Sha256.hpp" />
-    <ClInclude Include="Platform\Security\EnvironmentIntegrity.hpp" />
+    <ClInclude Include="Platform\Security\ProtectedFiles.hpp" />
     <ClInclude Include="UI\Workbench\InputRecorder.hpp" />
     <ClInclude Include="Base\Json\JSONDumper.hpp" />
     <ClInclude Include="Base\Json\JSONParserContext.hpp" />
