@@ -155,12 +155,12 @@ void ui::CompoundEditor::build(const Spec& spec, QWidget* parent, QVBoxLayout* i
 	arrow->setCheckable(true);
 	arrow->setCursor(Qt::PointingHandCursor);
 	arrow->setObjectName("PropertyExpand");
-	const QColor tint(0x8B, 0x8F, 0x96);
-	const QIcon closedIcon = this->icons_.icon("$RGE_DATA/Icons/fluent/chevron-right.svg", SPACE_3, tint);
-	const QIcon openIcon = this->icons_.icon("$RGE_DATA/Icons/fluent/chevron-down.svg", SPACE_3, tint);
+	const QColor tint(0xD0, 0xD3, 0xD8);
+	const QIcon closedIcon = this->icons_.icon("$RGE_DATA/Icons/fluent/chevron-right.svg", SPACE_4, tint);
+	const QIcon openIcon = this->icons_.icon("$RGE_DATA/Icons/fluent/chevron-down.svg", SPACE_4, tint);
 	arrow->setIcon(closedIcon);
-	arrow->setIconSize(QSize(px(SPACE_3), px(SPACE_3)));
-	fixSize(arrow, SPACE_4, CONTROL_HEIGHT);
+	arrow->setIconSize(QSize(px(SPACE_4), px(SPACE_4)));
+	fixSize(arrow, SPACE_4 + SPACE_1, CONTROL_HEIGHT);
 	header->addWidget(arrow);
 
 	if (!spec.label.isEmpty())
@@ -203,6 +203,10 @@ void ui::CompoundEditor::build(const Spec& spec, QWidget* parent, QVBoxLayout* i
 	QObject::connect(arrow, &QToolButton::toggled, this, [this, arrow, body, openIcon, closedIcon](bool open) -> void {
 		arrow->setIcon(open ? openIcon : closedIcon);
 		body->setVisible(open);
+
+		// The layout learns the new size before the row asks for it, also when a part inside a part closes.
+		this->layout()->invalidate();
+		this->layout()->activate();
 		this->updateGeometry();
 		Q_EMIT this->onSizeChanged();
 	});

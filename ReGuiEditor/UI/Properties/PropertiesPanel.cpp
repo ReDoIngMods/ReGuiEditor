@@ -12,6 +12,7 @@
 
 #include <UI/Widgets/IconCache.hpp>
 
+#include <QtCore/QTimer>
 #include <QtGui/QPalette>
 #include <QtWidgets/QComboBox>
 #include <QtWidgets/QFrame>
@@ -184,7 +185,14 @@ void ui::PropertiesPanel::rebuild(const editor::PropertySchema& schema) {
 
 				// An editor that opens its parts needs a taller row.
 				QObject::connect(row.editor, &PropertyEditor::onSizeChanged, row.widget, [this, rowWidget = row.widget, editor = row.editor]() {
-					rowWidget->setMinimumHeight(std::max(px(ROW_HEIGHT + 1), editor->sizeHint().height() + px(SPACE_1)));
+					const auto resize = [this, rowWidget, editor]() {
+						rowWidget->setMinimumHeight(std::max(px(ROW_HEIGHT + 1), editor->sizeHint().height() + px(SPACE_1)));
+						rowWidget->resize(rowWidget->width(), rowWidget->minimumHeight());
+						rowWidget->updateGeometry();
+					};
+
+					resize();
+					QTimer::singleShot(0, rowWidget, resize);
 				});
 			} else {
 				auto* unsupported = new QLabel(QString::fromStdString("Unsupported type '" + descriptor.type + "'"), row.stack);
