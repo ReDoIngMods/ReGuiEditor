@@ -56,9 +56,18 @@ ui::ViewportWidget::ViewportWidget(editor::Document& document, rend::Renderer& r
 	this->livePreviewTimer_ = new QTimer(this);
 	this->livePreviewTimer_->setTimerType(Qt::PreciseTimer);
 	this->livePreviewTimer_->setInterval(LIVE_PREVIEW_INTERVAL_MS);
+	// Live Preview follows the scene: the GUI is drawn on every tick, so scripts, animations and effects move, but the editor view is only redrawn when the picture changed.
 	QObject::connect(this->livePreviewTimer_, &QTimer::timeout, this, [this]() -> void {
-		this->requestRedraw(true);
+		if (!this->isVisible() || this->gameGui_.isBusy() || this->guiDirty_ || this->redrawPending_)
+			return;
+
+		this->lua_.tick();
+		if (this->gameGui_.renderAndDetectChange())
+			this->requestRedraw(false);
 	});
+
+	// Only a changed picture is presented, so it can stay on.
+	this->livePreviewTimer_->start();
 
 	document.onTreeChanged.connect([this]() -> void { this->requestRedraw(true); });
 	document.onLoaded.connect([this]() -> void {

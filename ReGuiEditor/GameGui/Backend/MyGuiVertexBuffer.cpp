@@ -14,6 +14,7 @@
 
 gamegui::MyGuiVertexBuffer::~MyGuiVertexBuffer() {
 	this->unlock();
+	++changeCount_;
 }
 
 void gamegui::MyGuiVertexBuffer::setVertexCount(size_t _count) {
@@ -21,6 +22,7 @@ void gamegui::MyGuiVertexBuffer::setVertexCount(size_t _count) {
 		return;
 
 	this->unlock();
+	++changeCount_;
 	this->buffer_.reset();
 	this->vertexCount_ = 0;
 
@@ -65,4 +67,5 @@ void gamegui::MyGuiVertexBuffer::unlock() {
 		LOG_ERROR(CATEGORY_GUI, "MyGuiVertexBuffer::unlock: Failed to unmap vertex buffer.");
 
 	this->mappedData_ = nullptr;
+	++changeCount_;
 }

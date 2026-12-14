@@ -113,9 +113,6 @@ ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 	this->properties_->setObjectName("PropertiesDock");
 	this->output_->setObjectName("OutputDock");
 
-	this->setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
-	this->setCorner(Qt::TopRightCorner, Qt::RightDockWidgetArea);
-
 	for (QDockWidget* dock : { static_cast<QDockWidget*>(this->explorer_), static_cast<QDockWidget*>(this->toolbox_), static_cast<QDockWidget*>(this->properties_), static_cast<QDockWidget*>(this->output_) })
 		new DockTitleBar(*dock, this->icons_);
 
@@ -177,10 +174,16 @@ void ui::MainWindow::arrangeDocks() {
 		this->removeDockWidget(dock);
 	}
 
+	this->addDockWidget(Qt::LeftDockWidgetArea, this->toolbox_);
 	this->addDockWidget(Qt::RightDockWidgetArea, this->explorer_);
 	this->splitDockWidget(this->explorer_, this->properties_, Qt::Vertical);
-	this->addDockWidget(Qt::LeftDockWidgetArea, this->toolbox_);
 	this->addDockWidget(Qt::BottomDockWidgetArea, this->output_);
+
+	// The side docks own the corners, so the output sits between the toolbox and the right side docks and does not run under them.
+	this->setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
+	this->setCorner(Qt::TopLeftCorner, Qt::LeftDockWidgetArea);
+	this->setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
+	this->setCorner(Qt::TopRightCorner, Qt::RightDockWidgetArea);
 
 	for (QDockWidget* dock : { static_cast<QDockWidget*>(this->explorer_), static_cast<QDockWidget*>(this->toolbox_), static_cast<QDockWidget*>(this->properties_), static_cast<QDockWidget*>(this->output_) })
 		dock->show();
@@ -203,13 +206,13 @@ void ui::MainWindow::restoreLayout() {
 		(void)this->restoreGeometry(QByteArray::fromBase64(QByteArray::fromStdString(config.windowGeometry)));
 
 	if (!config.windowState.empty())
-		(void)this->restoreState(QByteArray::fromBase64(QByteArray::fromStdString(config.windowState)));
+		(void)this->restoreState(QByteArray::fromBase64(QByteArray::fromStdString(config.windowState)), WINDOW_STATE_VERSION);
 }
 
 void ui::MainWindow::saveLayout() {
 	platform::Configuration& config = this->deps_.config.edit();
 	config.windowGeometry = this->saveGeometry().toBase64().toStdString();
-	config.windowState = this->saveState().toBase64().toStdString();
+	config.windowState = this->saveState(WINDOW_STATE_VERSION).toBase64().toStdString();
 	(void)this->deps_.config.save();
 }
 

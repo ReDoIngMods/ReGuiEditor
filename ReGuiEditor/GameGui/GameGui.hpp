@@ -183,6 +183,9 @@ namespace gamegui {
 
 		[[nodiscard]] platform::AudioEngine& getAudio() { return this->deps_.audio; }
 
+		// Draws the GUI the way render() does, and tells whether the picture is another one than the last time.
+		[[nodiscard]] bool renderAndDetectChange();
+
 		// Reads the effects and the sound banks of a mod, so that its effects can be played. `contentPath` is the mod's content path, like $CONTENT_<id>.
 		void loadModContent(const std::string& contentPath);
 

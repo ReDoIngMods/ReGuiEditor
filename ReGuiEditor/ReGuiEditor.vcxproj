@@ -73,6 +73,7 @@
     <ClCompile Include="Editor\Files\RecentFiles.cpp" />
     <ClCompile Include="UI\Widgets\ConfirmDialog.cpp" />
     <ClCompile Include="UI\Widgets\JsonEditDialog.cpp" />
+    <ClCompile Include="UI\Widgets\ColorPickerDialog.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\Behaviors.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\ContainerBoxBehavior.cpp" />
     <ClCompile Include="GameGui\Effects\EffectInstance.cpp" />
@@ -285,6 +286,7 @@
     <ClInclude Include="Editor\Files\RecentFiles.hpp" />
     <ClInclude Include="UI\Widgets\ConfirmDialog.hpp" />
     <ClInclude Include="UI\Widgets\JsonEditDialog.hpp" />
+    <ClInclude Include="UI\Widgets\ColorPickerDialog.hpp" />
     <ClInclude Include="GameGui\Content\KeyBindings.hpp" />
     <ClInclude Include="GameGui\LayoutGui\LayoutGrid.hpp" />
     <ClInclude Include="GameGui\LayoutGui\LayoutGuiInstance.hpp" />
@@ -461,6 +463,7 @@
     <QtMoc Include="UI\Properties\PropertiesPanel.hpp" />
     <QtMoc Include="UI\Properties\PropertyEditors.hpp" />
     <QtMoc Include="UI\Widgets\CollapsibleSection.hpp" />
+    <QtMoc Include="UI\Widgets\ColorPickerDialog.hpp" />
     <QtMoc Include="UI\Widgets\NumberField.hpp" />
     <QtMoc Include="UI\Widgets\ThumbnailLoader.hpp" />
     <QtMoc Include="UI\FilePicker\FilePickerDialog.hpp" />

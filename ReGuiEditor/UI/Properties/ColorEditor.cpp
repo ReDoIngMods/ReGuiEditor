@@ -1,15 +1,15 @@
 #include "ColorEditor.hpp"
 
+#include <UI/Widgets/ColorPickerDialog.hpp>
 #include <UI/Widgets/Scale.hpp>
 #include <UI/Widgets/Spacing.hpp>
 
-#include <QtWidgets/QColorDialog>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QPushButton>
 
 #include <algorithm>
 
-ui::ColorEditor::ColorEditor(QWidget* parent) : PropertyEditor(parent) {
+ui::ColorEditor::ColorEditor(IconCache& icons, const QString& name, QWidget* parent) : PropertyEditor(parent), icons_(icons), name_(name) {
 	this->button_ = new QPushButton(this);
 	fixSize(this->button_, SPACE_4, SPACE_4);
 	this->button_->setObjectName("PropertyColorSwatch");
@@ -57,20 +57,16 @@ void ui::ColorEditor::showColor() {
 }
 
 void ui::ColorEditor::openDialog() {
-	auto* dialog = new QColorDialog(this->color(), this->window());
-	dialog->setOption(QColorDialog::ShowAlphaChannel);
-	dialog->setAttribute(Qt::WA_DeleteOnClose);
+	const std::optional<QColor> color = ColorPickerDialog::pick(this->window(), this->icons_, this->color(), QString("Pick %1").arg(this->name_));
+	if (!color)
+		return;
 
-	QObject::connect(dialog, &QColorDialog::colorSelected, this, [this](const QColor& color) {
-		editor::PropertyValue value = this->value_;
-		value.hasValue = true;
-		value.numbers = { color.redF(), color.greenF(), color.blueF(), color.alphaF() };
+	editor::PropertyValue value = this->value_;
+	value.hasValue = true;
+	value.numbers = { color->redF(), color->greenF(), color->blueF(), color->alphaF() };
 
-		this->value_ = value;
-		this->showColor();
+	this->value_ = value;
+	this->showColor();
 
-		Q_EMIT this->onCommitted(value);
-	});
-
-	dialog->open();
+	Q_EMIT this->onCommitted(value);
 }

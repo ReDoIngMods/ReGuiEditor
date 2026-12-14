@@ -6,6 +6,7 @@
 #include <Render/ResourceManager.hpp>
 #include <Render/Resources/Buffers/VertexBuffer.hpp>
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -18,7 +19,12 @@ namespace gamegui {
 		uint32_t id_ = 0;
 
 		MyGUI::Vertex* mappedData_ = nullptr;
+
+		inline static std::atomic<uint64_t> changeCount_ = 0;
 	public:
+		// Counts every write to and every release of a vertex buffer: the drawn GUI is the same as long as the number is.
+		[[nodiscard]] static uint64_t getChangeCount() { return changeCount_.load(); }
+
 		explicit MyGuiVertexBuffer(rend::ResourceManager& resourceManager) : resourceManager_(resourceManager) {}
 		~MyGuiVertexBuffer() override;
 

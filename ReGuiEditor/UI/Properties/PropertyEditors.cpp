@@ -38,7 +38,7 @@ ui::PropertyEditor* ui::createPropertyEditor(const editor::PropertyDescriptor& d
 	if (type == "UDim2")
 		return new NumbersEditor(2, 2, false, {}, parent);
 	if (type == "Color")
-		return new ColorEditor(parent);
+		return new ColorEditor(icons, QString::fromStdString(descriptor.displayName), parent);
 	if (type == "Object")
 		return new ObjectEditor(icons, descriptor.name, parent);
 
