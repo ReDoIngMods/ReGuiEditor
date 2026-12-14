@@ -3,6 +3,8 @@
 #include <Base/Log/LogCategory.hpp>
 #include <Base/Log/Logger.hpp>
 
+#include <Platform/Audio/AudioEngine.hpp>
+
 #include <MyGui/MyGUI_Align.h>
 #include <MyGui/MyGUI_Gui.h>
 #include <MyGui/MyGUI_RotatingSkin.h>
@@ -18,10 +20,16 @@ bool gamegui::EffectInstance::start() {
 	this->systems_.clear();
 	this->emitters_.clear();
 	this->isEmitting_ = false;
+	this->stopAudio(true);
 
 	const EffectDefinition* definition = this->library_.findEffect(this->effectName_);
 	if (!definition)
 		return false;
+
+	for (const AudioPart& part : definition->audio) {
+		if (const uint64_t handle = this->library_.getAudio().play(part.eventPath, part.parameters, part.delay); handle != 0)
+			this->audioHandles_.push_back(handle);
+	}
 
 	for (const EffectPart& part : definition->parts) {
 		std::shared_ptr<ParticleSystem> system = this->library_.findParticleSystem(part.particle);
@@ -43,14 +51,22 @@ bool gamegui::EffectInstance::start() {
 
 	this->isEmitting_ = !this->emitters_.empty();
 	this->time_ = 0.0f;
-	return this->isEmitting_;
+	return this->isEmitting_ || !this->audioHandles_.empty();
 }
 
 void gamegui::EffectInstance::stop(bool immediate) {
 	this->isEmitting_ = false;
+	this->stopAudio(immediate);
 
 	if (immediate)
 		this->clearSprites();
+}
+
+void gamegui::EffectInstance::stopAudio(bool immediate) {
+	for (const uint64_t handle : this->audioHandles_)
+		this->library_.getAudio().stop(handle, immediate);
+
+	this->audioHandles_.clear();
 }
 
 void gamegui::EffectInstance::clearSprites() {
@@ -66,6 +82,11 @@ void gamegui::EffectInstance::clearSprites() {
 bool gamegui::EffectInstance::isPlaying() const {
 	if (!this->sprites_.empty())
 		return true;
+
+	for (const uint64_t handle : this->audioHandles_) {
+		if (this->library_.getAudio().isPlaying(handle))
+			return true;
+	}
 
 	if (!this->isEmitting_)
 		return false;

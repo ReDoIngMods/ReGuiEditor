@@ -37,6 +37,11 @@ gamegui::LayoutGuiInstance::LayoutGuiInstance(uint32_t id, GuiSettings settings,
 	context_(context),
 	destroyOnClose_(destroyOnClose) {
 
+	if (this->settings_.openCloseAudio) {
+		this->openEffect_ = "Gui - MenuOpen";
+		this->closeEffect_ = "Gui - MenuClose";
+	}
+
 	MyGUI::Gui::getInstance().eventFrameStart += MyGUI::newDelegate(this, &LayoutGuiInstance::onFrameStart);
 }
 
@@ -86,7 +91,21 @@ bool gamegui::LayoutGuiInstance::load(const std::string& path) {
 		return false;
 	}
 
+	for (MyGUI::Widget* widget : widgets)
+		this->bindSounds(widget);
+
 	return true;
+}
+
+// Every button of the layout clicks and highlights like the game's.
+void gamegui::LayoutGuiInstance::bindSounds(MyGUI::Widget* widget) {
+	if (widget->castType<MyGUI::Button>(false)) {
+		widget->eventMouseButtonClick += MyGUI::newDelegate(this, &LayoutGuiInstance::onSoundClick);
+		widget->eventMouseSetFocus += MyGUI::newDelegate(this, &LayoutGuiInstance::onSoundFocus);
+	}
+
+	for (size_t index = 0; index < widget->getChildCount(); ++index)
+		this->bindSounds(widget->getChildAt(index));
 }
 
 void gamegui::LayoutGuiInstance::updateDim() {
@@ -125,6 +144,10 @@ void gamegui::LayoutGuiInstance::open() {
 	this->holder_->setVisible(!this->hidden_);
 
 	this->active_ = true;
+
+	if (!this->openEffect_.empty())
+		this->context_.effects.playSound(this->openEffect_);
+
 	this->emit(GuiEventType::Open, this->openHandler_, {});
 }
 
@@ -133,6 +156,10 @@ void gamegui::LayoutGuiInstance::close() {
 		return;
 
 	this->active_ = false;
+
+	if (!this->closeEffect_.empty())
+		this->context_.effects.playSound(this->closeEffect_);
+
 	this->emit(GuiEventType::Close, this->closeHandler_, {});
 
 	this->destroyDim();
@@ -143,7 +170,8 @@ void gamegui::LayoutGuiInstance::close() {
 }
 
 void gamegui::LayoutGuiInstance::destroy() {
-	// The sliders take their delegates off the widgets before these go.
+	// The effects hold sprites on the widgets, and the sliders take their delegates off them, before the widgets go.
+	this->hostedEffects_.clear();
 	this->sliders_.clear();
 	this->grids_.clear();
 	this->dropDowns_.clear();
@@ -579,11 +607,76 @@ void gamegui::LayoutGuiInstance::emitDropDownChanged(const std::string& handler,
 	this->emit(GuiEventType::DropDownChanged, handler, name, option);
 }
 
-void gamegui::LayoutGuiInstance::onFrameStart(float deltaTime) {
-	(void)deltaTime;
+void gamegui::LayoutGuiInstance::host(const std::string& key, MyGUI::Widget* widget, const std::string& effect, bool isLooping) {
+	HostedEffect hosted{ std::make_unique<EffectInstance>(this->context_.effects, widget, effect), isLooping };
 
+	// An effect started again on the same widget replaces the first.
+	this->hostedEffects_.erase(key);
+
+	if (hosted.instance->start())
+		this->hostedEffects_[key] = std::move(hosted);
+}
+
+bool gamegui::LayoutGuiInstance::playEffect(const std::string& name, const std::string& effect, bool isLooping) {
+	MyGUI::Widget* widget = this->findWidget(name);
+	if (!widget)
+		return false;
+
+	this->host(name, widget, effect, isLooping);
+	return true;
+}
+
+bool gamegui::LayoutGuiInstance::playGridEffect(const std::string& gridName, int index, const std::string& effect, bool isLooping) {
+	LayoutGrid* grid = this->findGrid(gridName);
+	if (!grid)
+		return false;
+
+	// An item that is scrolled out of sight has no widget, and nothing to play on.
+	if (index >= 0) {
+		if (MyGUI::Widget* item = grid->getBox()->getWidgetByIndex(static_cast<size_t>(index)))
+			this->host(gridName + "#" + std::to_string(index), item, effect, isLooping);
+	}
+
+	return true;
+}
+
+void gamegui::LayoutGuiInstance::stopEffect(const std::string& name) {
+	const std::string gridPrefix = name + "#";
+	for (auto iterator = this->hostedEffects_.begin(); iterator != this->hostedEffects_.end();) {
+		if (iterator->first == name || iterator->first.starts_with(gridPrefix))
+			iterator = this->hostedEffects_.erase(iterator);
+		else
+			++iterator;
+	}
+}
+
+void gamegui::LayoutGuiInstance::setOpenCloseEffect(std::string openEffect, std::string closeEffect) {
+	this->openEffect_ = std::move(openEffect);
+	this->closeEffect_ = std::move(closeEffect);
+}
+
+void gamegui::LayoutGuiInstance::onFrameStart(float deltaTime) {
 	for (const auto& [name, grid] : this->grids_)
 		grid->frame();
+
+	for (auto iterator = this->hostedEffects_.begin(); iterator != this->hostedEffects_.end();) {
+		EffectInstance& instance = *iterator->second.instance;
+		instance.update(deltaTime);
+
+		const bool isDone = !instance.isPlaying() && !(iterator->second.isLooping && instance.start());
+		if (isDone)
+			iterator = this->hostedEffects_.erase(iterator);
+		else
+			++iterator;
+	}
+}
+
+void gamegui::LayoutGuiInstance::onSoundClick(MyGUI::Widget*) {
+	this->context_.effects.playSound("Gui - Click");
+}
+
+void gamegui::LayoutGuiInstance::onSoundFocus(MyGUI::Widget*, MyGUI::Widget*) {
+	this->context_.effects.playSound("Gui - Highlight");
 }
 
 void gamegui::LayoutGuiInstance::onClick(MyGUI::Widget* sender) {

@@ -3,6 +3,7 @@
 #include "LayoutGrid.hpp"
 #include "LayoutSlider.hpp"
 
+#include <GameGui/Effects/EffectInstance.hpp>
 #include <GameGui/JsonGui/JsonGuiTypes.hpp>
 
 #include <Base/Json/JSONValue.hpp>
@@ -32,6 +33,12 @@ namespace gamegui {
 			std::string handler;
 		};
 
+		// An effect that plays on a widget of the layout until it is done, or for good when it loops.
+		struct HostedEffect {
+			std::unique_ptr<EffectInstance> instance;
+			bool isLooping = false;
+		};
+
 		uint32_t id_;
 		std::string prefix_; // Every widget name of the layout starts with it, so that two guis of one layout do not clash
 		GuiSettings settings_;
@@ -55,6 +62,12 @@ namespace gamegui {
 		std::unordered_map<std::string, std::string> gridButtonHandlers_; // By the name of the button, which any grid's items may have
 		std::unordered_map<std::string, std::vector<int>> containerIds_; // By the name of a grid; the empty name is for every grid
 		std::unordered_map<std::string, std::unique_ptr<LayoutDropDown>> dropDowns_;
+		std::unordered_map<std::string, HostedEffect> hostedEffects_; // By the name of the widget, or "grid#index" for the item of a grid
+		std::string openEffect_;
+		std::string closeEffect_;
+
+		void bindSounds(MyGUI::Widget* widget);
+		void host(const std::string& key, MyGUI::Widget* widget, const std::string& effect, bool isLooping);
 
 		[[nodiscard]] LayoutGrid* findGrid(const std::string& name);
 		[[nodiscard]] std::vector<int> getContainersOf(const std::string& gridName) const;
@@ -68,6 +81,8 @@ namespace gamegui {
 		[[nodiscard]] LayoutSlider* findSlider(const std::string& name);
 
 		void onClick(MyGUI::Widget* sender);
+		void onSoundClick(MyGUI::Widget* sender);
+		void onSoundFocus(MyGUI::Widget* sender, MyGUI::Widget* previous);
 		void onEditTextChange(MyGUI::EditBox* sender);
 		void onEditSelectAccept(MyGUI::EditBox* sender);
 	public:
@@ -132,6 +147,14 @@ namespace gamegui {
 		bool setGridItemClickedCallback(const std::string& name, std::string handler);
 
 		bool setItemIcon(const std::string& name, const std::string& resource, const std::string& group, const std::string& item);
+
+		// Effects of the game's effect sets, played on a widget. False if the gui has no widget of that name (or no grid).
+		bool playEffect(const std::string& name, const std::string& effect, bool isLooping);
+		bool playGridEffect(const std::string& gridName, int index, const std::string& effect, bool isLooping);
+		void stopEffect(const std::string& name);
+
+		// Played when the gui opens and when it closes. They start as "Gui - MenuOpen" and "Gui - MenuClose" unless the settings turn the audio off.
+		void setOpenCloseEffect(std::string openEffect, std::string closeEffect);
 
 		// A drop down shows `options` and calls `handler` with the one the user picks. Nothing is picked at first.
 		// False if there is no widget of that name; a second drop down in one widget is refused.

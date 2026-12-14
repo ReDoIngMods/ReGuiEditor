@@ -35,6 +35,7 @@
     <ClCompile Include="Editor\Content\ContentBrowser.cpp" />
     <ClCompile Include="Editor\Api\DocumentApi.cpp" />
     <ClCompile Include="Editor\Api\ScriptApi.cpp" />
+    <ClCompile Include="Editor\Api\AudioApi.cpp" />
     <ClCompile Include="Editor\Mcp\McpServer.cpp" />
     <ClCompile Include="Platform\Net\HttpServer.cpp" />
     <ClCompile Include="Scripting\Api\ApiRegistry.cpp" />
@@ -91,6 +92,8 @@
     <ClCompile Include="GameGui\JsonGui\JsonGuiParsing.cpp" />
     <ClCompile Include="GameGui\JsonGui\JsonGuiRegistration.cpp" />
     <ClCompile Include="Platform\Cache\CacheStore.cpp" />
+    <ClCompile Include="Platform\Audio\AudioEngine.cpp" />
+    <ClCompile Include="Platform\Audio\FmodApi.cpp" />
     <ClCompile Include="Platform\Config\Config.cpp" />
     <ClCompile Include="Platform\FileSystem\FileSystem.cpp" />
     <ClCompile Include="Platform\Imaging\SvgRasterizer.cpp" />
@@ -243,8 +246,11 @@
     <ClInclude Include="Editor\Api\ApiHelpers.hpp" />
     <ClInclude Include="Editor\Api\DocumentApi.hpp" />
     <ClInclude Include="Editor\Api\ScriptApi.hpp" />
+    <ClInclude Include="Editor\Api\AudioApi.hpp" />
     <ClInclude Include="Editor\Mcp\McpServer.hpp" />
     <ClInclude Include="Platform\Net\HttpServer.hpp" />
+    <ClInclude Include="Platform\Audio\AudioEngine.hpp" />
+    <ClInclude Include="Platform\Audio\FmodApi.hpp" />
     <ClInclude Include="Scripting\Api\ApiRegistry.hpp" />
     <ClInclude Include="Editor\Document\Document.hpp" />
     <ClInclude Include="Editor\Document\LayoutCodec.hpp" />

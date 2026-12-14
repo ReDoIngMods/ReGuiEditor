@@ -28,6 +28,10 @@ namespace platform {
 		bool mcpEnabled = false;
 		int mcpPort = 8765;
 
+		// The game's GUI sounds, such as button clicks. They play while Test Mode is open.
+		bool soundEnabled = true;
+		int soundVolume = 60; // Percent
+
 		int consoleFontSize = 13;
 		int consoleMaxEntries = 5000;
 		bool consoleWordWrap = false;
@@ -56,6 +60,8 @@ namespace platform {
 			archive.optional("matchResolution", this->matchResolution);
 			archive.optional("mcpEnabled", this->mcpEnabled);
 			archive.optional("mcpPort", this->mcpPort);
+			archive.optional("soundEnabled", this->soundEnabled);
+			archive.optional("soundVolume", this->soundVolume);
 			archive.optional("consoleFontSize", this->consoleFontSize);
 			archive.optional("consoleMaxEntries", this->consoleMaxEntries);
 			archive.optional("consoleWordWrap", this->consoleWordWrap);

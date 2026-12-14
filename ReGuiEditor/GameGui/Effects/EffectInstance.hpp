@@ -5,6 +5,7 @@
 #include <MyGui/MyGUI_Widget.h>
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <random>
 #include <string>
@@ -48,6 +49,7 @@ namespace gamegui {
 		std::vector<std::shared_ptr<ParticleSystem>> systems_;
 		std::vector<EmitterState> emitters_;
 		std::vector<Sprite> sprites_;
+		std::vector<uint64_t> audioHandles_;
 
 		std::array<float, 3> offset_ = { 0.0f, 0.0f, 0.0f };
 		float time_ = 0.0f;
@@ -62,9 +64,13 @@ namespace gamegui {
 		void place(Sprite& sprite) const;
 		void colorWithCutoff(Sprite& sprite, const std::array<float, 4>& color, float life) const;
 		void clearSprites();
+		void stopAudio(bool immediate);
 	public:
 		EffectInstance(EffectLibrary& library, MyGUI::Widget* widget, std::string effectName) : library_(library), widget_(widget), effectName_(std::move(effectName)) {}
-		~EffectInstance() { this->clearSprites(); }
+		~EffectInstance() {
+			this->clearSprites();
+			this->stopAudio(true);
+		}
 
 		EffectInstance(const EffectInstance&) = delete;
 		EffectInstance& operator=(const EffectInstance&) = delete;

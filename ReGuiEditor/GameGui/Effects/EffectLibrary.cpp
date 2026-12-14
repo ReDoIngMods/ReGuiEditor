@@ -3,6 +3,7 @@
 #include <Base/Json/JSONValue.hpp>
 #include <Base/Log/LogCategory.hpp>
 #include <Base/Log/Logger.hpp>
+#include <Platform/Audio/AudioEngine.hpp>
 #include <Platform/FileSystem/FileSystem.hpp>
 
 #include <MyGui/MyGUI_ITexture.h>
@@ -11,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <string_view>
 #include <utility>
 
 constexpr const char* EFFECT_SET_FILES[] = {
@@ -126,46 +128,114 @@ std::array<float, 4> gamegui::Curve::evaluate(float time) const {
 	return curve;
 }
 
+void gamegui::EffectLibrary::loadEffectSet(const std::string& path) {
+	base::JSONValue document;
+	if (!this->fileSystem_.readJsonFile(path, document) || !document.isType(base::JSONType::Object))
+		return;
+
+	for (const auto& [name, effect] : document.as<base::JSONObject>().getValues()) {
+		const base::JSONValue& list = member(effect, "effectList");
+		if (!list.isType(base::JSONType::Array))
+			continue;
+
+		EffectDefinition definition;
+		definition.name = name;
+
+		for (const base::JSONValue& part : list.as<base::JSONArray>()) {
+			const base::JSONValue& type = member(part, "type");
+			if (!type.isType(base::JSONType::String))
+				continue;
+
+			if (type.as<std::string>() == "audio") {
+				const base::JSONValue& events = member(part, "audio");
+				if (!events.isType(base::JSONType::Array))
+					continue;
+
+				const float delay = readFloat(member(part, "delay"), 0.0f);
+
+				std::unordered_map<std::string, float> parameters;
+				if (const base::JSONValue& parameterList = member(part, "parameterList"); parameterList.isType(base::JSONType::Object)) {
+					for (const auto& [parameter, value] : parameterList.as<base::JSONObject>().getValues())
+						parameters[parameter] = readFloat(value, 0.0f);
+				}
+
+				for (const base::JSONValue& event : events.as<base::JSONArray>()) {
+					if (event.isType(base::JSONType::String))
+						definition.audio.push_back(AudioPart{ event.as<std::string>(), delay, parameters });
+				}
+
+				continue;
+			}
+
+			if (type.as<std::string>() != "particle")
+				continue;
+
+			EffectPart result;
+			if (const base::JSONValue& particle = member(part, "name"); particle.isType(base::JSONType::String))
+				result.particle = particle.as<std::string>();
+
+			result.delay = readFloat(member(part, "delay"), 0.0f);
+
+			if (const base::JSONValue& offset = member(part, "offset"); offset.isType(base::JSONType::Array)) {
+				const base::JSONArray& values = offset.as<base::JSONArray>();
+				for (size_t axis = 0; axis < std::min<size_t>(3, values.size()); ++axis)
+					result.offset[axis] = readFloat(values[axis], 0.0f);
+			}
+
+			definition.parts.push_back(std::move(result));
+		}
+
+		// The first set that has an effect wins, as the game's own files come before the mods'.
+		this->effects_.emplace(name, std::move(definition));
+	}
+}
+
 void gamegui::EffectLibrary::loadEffects() {
 	this->hasLoadedEffects_ = true;
 
-	for (const char* path : EFFECT_SET_FILES) {
-		base::JSONValue document;
-		if (!this->fileSystem_.readJsonFile(path, document) || !document.isType(base::JSONType::Object))
+	for (const char* path : EFFECT_SET_FILES)
+		this->loadEffectSet(path);
+}
+
+void gamegui::EffectLibrary::loadModEffects(const std::string& contentPath) {
+	if (!this->hasLoadedEffects_)
+		this->loadEffects();
+
+	if (!this->modContentPaths_.insert(contentPath).second)
+		return;
+
+	base::JSONValue database;
+	if (!this->fileSystem_.readJsonFile(contentPath + "/Effects/Database/effectsets.effectdb", database))
+		return;
+
+	const base::JSONValue& list = member(database, "effectSetList");
+	if (!list.isType(base::JSONType::Array))
+		return;
+
+	constexpr std::string_view CONTENT_DATA = "$CONTENT_DATA";
+	for (const base::JSONValue& entry : list.as<base::JSONArray>()) {
+		const base::JSONValue& path = member(entry, "path");
+		if (!path.isType(base::JSONType::String))
 			continue;
 
-		for (const auto& [name, effect] : document.as<base::JSONObject>().getValues()) {
-			const base::JSONValue& list = member(effect, "effectList");
-			if (!list.isType(base::JSONType::Array))
-				continue;
+		std::string file = path.as<std::string>();
+		if (file.starts_with(CONTENT_DATA))
+			file = contentPath + file.substr(CONTENT_DATA.size());
 
-			EffectDefinition definition;
-			definition.name = name;
-
-			for (const base::JSONValue& part : list.as<base::JSONArray>()) {
-				const base::JSONValue& type = member(part, "type");
-				if (!type.isType(base::JSONType::String) || type.as<std::string>() != "particle")
-					continue;
-
-				EffectPart result;
-				if (const base::JSONValue& particle = member(part, "name"); particle.isType(base::JSONType::String))
-					result.particle = particle.as<std::string>();
-
-				result.delay = readFloat(member(part, "delay"), 0.0f);
-
-				if (const base::JSONValue& offset = member(part, "offset"); offset.isType(base::JSONType::Array)) {
-					const base::JSONArray& values = offset.as<base::JSONArray>();
-					for (size_t axis = 0; axis < std::min<size_t>(3, values.size()); ++axis)
-						result.offset[axis] = readFloat(values[axis], 0.0f);
-				}
-
-				definition.parts.push_back(std::move(result));
-			}
-
-			// The first set that has an effect wins, as the game's own files come before the mods'.
-			this->effects_.emplace(name, std::move(definition));
-		}
+		this->loadEffectSet(file);
 	}
+}
+
+bool gamegui::EffectLibrary::playSound(const std::string& name) {
+	const EffectDefinition* definition = this->findEffect(name);
+	if (!definition)
+		return false;
+
+	bool hasStarted = false;
+	for (const AudioPart& part : definition->audio)
+		hasStarted = this->audio_.play(part.eventPath, part.parameters, part.delay) != 0 || hasStarted;
+
+	return hasStarted;
 }
 
 void gamegui::EffectLibrary::loadParticleIndex() {

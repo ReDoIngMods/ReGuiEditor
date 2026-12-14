@@ -16,9 +16,9 @@ namespace scripting {
 	// `sm.gui`, and the GuiInterface of `sm.gui.createGuiFromLayout`: the game's older GUI, whose widgets are the ones of a MyGUI layout.
 	// `sm.gui.createGui` and `sm.gui.widgets` are deprecated in the game and do nothing there, so they are not here.
 	class WrapGui final {
-		// Methods that work in the game but need what the editor does not have (containers, effects, 3D previews): they do nothing, and say so once.
+		// Methods that work in the game but need what the editor does not have (containers, 3D previews): they do nothing, and say so once.
 		static constexpr auto UNSUPPORTED_METHODS = std::to_array<const char*>({
-			"setGridMouseFocusCallback", "playGridEffect", "playEffect", "stopEffect", "setOpenCloseEffect", "setMeshPreview"
+			"setGridMouseFocusCallback", "setMeshPreview"
 		});
 
 		// The functions of sm.gui that only matter in a running game.
@@ -98,6 +98,10 @@ namespace scripting {
 		static int gui_addGridItemsFromFile(lua_State* L);
 		static int gui_setGridButtonCallback(lua_State* L);
 		static int gui_setGridItemClickedCallback(lua_State* L);
+		static int gui_playEffect(lua_State* L);
+		static int gui_playGridEffect(lua_State* L);
+		static int gui_stopEffect(lua_State* L);
+		static int gui_setOpenCloseEffect(lua_State* L);
 	public:
 		static void wrap(lua_State* L);
 	};

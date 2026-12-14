@@ -4,9 +4,11 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace platform {
+	class AudioEngine;
 	class FileSystem;
 }
 
@@ -98,27 +100,46 @@ namespace gamegui {
 		std::array<float, 3> offset = { 0.0f, 0.0f, 0.0f };
 	};
 
+	// A sound of an effect: an FMOD event, as `event:/ui/click`.
+	struct AudioPart {
+		std::string eventPath;
+		float delay = 0.0f; // Seconds
+		std::unordered_map<std::string, float> parameters;
+	};
+
 	struct EffectDefinition {
 		std::string name;
 		std::vector<EffectPart> parts;
+		std::vector<AudioPart> audio;
 	};
 
-	// The effects of the GUI that the game keeps in its effect sets and the particle systems they use. Only the pictures are read: sounds, shapes and customization renderables are left out.
+	// The effects of the GUI that the game keeps in its effect sets and the particle systems they use. The pictures and the sounds are read: shapes and customization renderables are left out.
 	class EffectLibrary final {
 		platform::FileSystem& fileSystem_;
+		platform::AudioEngine& audio_;
 		std::function<void(const std::string&)> markAdditive_;
 		bool hasRegisteredCutoffShader_ = false;
 
 		bool hasLoadedEffects_ = false;
 		bool hasLoadedParticleIndex_ = false;
 		std::unordered_map<std::string, EffectDefinition> effects_;
+		std::unordered_set<std::string> modContentPaths_;
 		std::unordered_map<std::string, std::string> particlePaths_; // Name of a particle system, path of its file
 		std::unordered_map<std::string, std::shared_ptr<ParticleSystem>> particles_;
 
 		void loadEffects();
+		void loadEffectSet(const std::string& path);
 		void loadParticleIndex();
 	public:
-		EffectLibrary(platform::FileSystem& fileSystem, std::function<void(const std::string&)> markAdditive) : fileSystem_(fileSystem), markAdditive_(std::move(markAdditive)) {}
+		EffectLibrary(platform::FileSystem& fileSystem, platform::AudioEngine& audio, std::function<void(const std::string&)> markAdditive) : fileSystem_(fileSystem), audio_(audio), markAdditive_(std::move(markAdditive)) {}
+
+		[[nodiscard]] platform::AudioEngine& getAudio() const { return this->audio_; }
+
+		// Adds the effect sets a mod lists in Effects/Database/effectsets.effectdb. An effect the library already has keeps its definition; each mod is read once.
+		void loadModEffects(const std::string& contentPath);
+
+		// Plays the sounds of an effect and nothing else. False if there is no such effect or no sound started.
+		bool playSound(const std::string& name);
 
 		// Draws the texture with the shader that keeps a band of its alpha, which the particles of an emitter with a cutoff need.
 		void useCutoffShader(const std::string& texture);

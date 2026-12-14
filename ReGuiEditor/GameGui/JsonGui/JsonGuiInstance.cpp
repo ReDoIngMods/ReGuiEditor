@@ -4,6 +4,7 @@
 #include "JsonGuiInstance.hpp"
 
 #include <GameGui/Containers/ContainerRegistry.hpp>
+#include <GameGui/Effects/EffectLibrary.hpp>
 #include <Platform/FileSystem/FileSystem.hpp>
 
 #include "JsonGuiLayout.hpp"
@@ -287,6 +288,20 @@ void gamegui::JsonGuiInstance::syncEvents(JsonDomNode& dom, const base::JSONValu
 		if (key.starts_with("on") && gamegui::JsonGui::isEngineKey(key) && key != "onClickData")
 			this->bindEvent(dom, dom.name, key, value, clickDataPointer, isRoot);
 	}
+
+	if (dom.type == "Button") {
+		if (!gamegui::JsonGui::getBool(node, "DisableOnClickSound"))
+			events.clickEffect = gamegui::JsonGui::getString(node, "OnClickEffect", "Gui - Click");
+
+		if (!gamegui::JsonGui::getBool(node, "DisableOnFocusSound"))
+			events.focusEffect = gamegui::JsonGui::getString(node, "OnFocusEffect", "Gui - Highlight");
+
+		if (!dom.isSoundBound) {
+			dom.isSoundBound = true;
+			dom.widget->eventMouseButtonClick += MyGUI::newDelegate(this, &JsonGuiInstance::onSoundClick);
+			dom.widget->eventMouseSetFocus += MyGUI::newDelegate(this, &JsonGuiInstance::onSoundFocus);
+		}
+	}
 }
 
 void gamegui::JsonGuiInstance::syncLayout(JsonDomNode& dom, const base::JSONValue& node) {
@@ -568,6 +583,9 @@ bool gamegui::JsonGuiInstance::render(const base::JSONValue& document, bool forc
 
 	this->active_ = true;
 
+	if (!wasActive && this->settings_.openCloseAudio)
+		this->context_.effects.playSound("Gui - MenuOpen");
+
 	if (!wasActive && this->eventSink_ && !this->openHandler_.empty()) {
 		GuiEvent event;
 		event.type = GuiEventType::Open;
@@ -584,6 +602,9 @@ bool gamegui::JsonGuiInstance::render(const base::JSONValue& document, bool forc
 void gamegui::JsonGuiInstance::close() {
 	if (!this->active_)
 		return;
+
+	if (this->settings_.openCloseAudio)
+		this->context_.effects.playSound("Gui - MenuClose");
 
 	if (this->eventSink_ && !this->closeHandler_.empty()) {
 		GuiEvent event;

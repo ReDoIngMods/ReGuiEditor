@@ -608,6 +608,38 @@ int scripting::WrapGui::gui_setGridItemClickedCallback(lua_State* L) {
 	return 0;
 }
 
+// The loop flag is optional; the game's scripts leave it out for an effect that plays once.
+int scripting::WrapGui::gui_playEffect(lua_State* L) {
+	gamegui::LayoutGuiInstance& gui = checkGui(L);
+	const std::string widget = checkString(L, 2);
+
+	if (!gui.playEffect(widget, checkString(L, 3), lua_toboolean(L, 4) != 0))
+		reportMissing("playEffect", widget);
+
+	return 0;
+}
+
+int scripting::WrapGui::gui_playGridEffect(lua_State* L) {
+	gamegui::LayoutGuiInstance& gui = checkGui(L);
+	const std::string grid = checkString(L, 2);
+	const int index = static_cast<int>(luaL_checkinteger(L, 3));
+
+	if (!gui.playGridEffect(grid, index, checkString(L, 4), lua_toboolean(L, 5) != 0))
+		reportMissing("playGridEffect", grid);
+
+	return 0;
+}
+
+int scripting::WrapGui::gui_stopEffect(lua_State* L) {
+	checkGui(L).stopEffect(checkString(L, 2));
+	return 0;
+}
+
+int scripting::WrapGui::gui_setOpenCloseEffect(lua_State* L) {
+	checkGui(L).setOpenCloseEffect(checkString(L, 2), checkString(L, 3));
+	return 0;
+}
+
 void scripting::WrapGui::wrap(lua_State* L) {
 	static const luaL_Reg functions[] = {
 		{ "createGuiFromLayout", sm_gui_createGuiFromLayout },
@@ -668,6 +700,10 @@ void scripting::WrapGui::wrap(lua_State* L) {
 	definition->addMethod("addGridItemsFromFile", gui_addGridItemsFromFile);
 	definition->addMethod("setGridButtonCallback", gui_setGridButtonCallback);
 	definition->addMethod("setGridItemClickedCallback", gui_setGridItemClickedCallback);
+	definition->addMethod("playEffect", gui_playEffect);
+	definition->addMethod("playGridEffect", gui_playGridEffect);
+	definition->addMethod("stopEffect", gui_stopEffect);
+	definition->addMethod("setOpenCloseEffect", gui_setOpenCloseEffect);
 
 	addGuiStubs(definition, std::make_index_sequence<UNSUPPORTED_METHODS.size()>());
 	definition->addMethod("setData", gui_unimplemented);

@@ -4,6 +4,7 @@
 #include "JsonGuiInstance.hpp"
 
 #include "JsonGuiParsing.hpp"
+#include <GameGui/Effects/EffectLibrary.hpp>
 #include "JsonGuiTypes.hpp"
 
 #include <Base/Json/JSONValue.hpp>
@@ -123,6 +124,18 @@ void gamegui::JsonGuiInstance::queueEvent(MyGUI::Widget* sender, GuiEventType ty
 	event.y = y;
 
 	this->context_.events.push(this->eventSink_, std::move(event));
+}
+
+void gamegui::JsonGuiInstance::onSoundClick(MyGUI::Widget* sender) {
+	const auto found = this->widgetEvents_.find(sender);
+	if (found != this->widgetEvents_.end() && !found->second.clickEffect.empty())
+		this->context_.effects.playSound(found->second.clickEffect);
+}
+
+void gamegui::JsonGuiInstance::onSoundFocus(MyGUI::Widget* sender, MyGUI::Widget*) {
+	const auto found = this->widgetEvents_.find(sender);
+	if (found != this->widgetEvents_.end() && !found->second.focusEffect.empty())
+		this->context_.effects.playSound(found->second.focusEffect);
 }
 
 void gamegui::JsonGuiInstance::onMouseClick(MyGUI::Widget* sender) {

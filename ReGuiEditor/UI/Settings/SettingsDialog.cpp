@@ -227,6 +227,18 @@ QWidget* ui::SettingsDialog::buildGeneralPage() {
 		applyPort->start();
 	});
 
+	this->addToggle(layout, page, "Sound", "Plays the game's GUI sounds, such as button clicks, while Test Mode is open.", &platform::Configuration::soundEnabled);
+	QSpinBox* volume = new QSpinBox(page);
+	volume->setRange(0, 100);
+	volume->setSuffix(" %");
+	volume->setValue(this->config_.get().soundVolume);
+	fixWidth(volume, ui::SPACE_4 * 8);
+	addRow(layout, "Sound volume", "How loud the GUI sounds are.", volume);
+	QObject::connect(volume, &QSpinBox::valueChanged, this, [this](int value) -> void {
+		this->config_.edit().soundVolume = value;
+		this->save();
+	});
+
 	return this->finishPage(layout, page, SettingsPage::General);
 }
 
@@ -408,6 +420,8 @@ void ui::SettingsDialog::resetPage(SettingsPage page) {
 		config.showHotReloadToasts = defaults.showHotReloadToasts;
 		config.mcpEnabled = defaults.mcpEnabled;
 		config.mcpPort = defaults.mcpPort;
+		config.soundEnabled = defaults.soundEnabled;
+		config.soundVolume = defaults.soundVolume;
 		break;
 	case SettingsPage::Appearance:
 		config.fontSize = defaults.fontSize;

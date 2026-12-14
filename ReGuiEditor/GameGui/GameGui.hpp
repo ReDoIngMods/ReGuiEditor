@@ -41,6 +41,7 @@
 #include <vector>
 
 namespace platform {
+	class AudioEngine;
 	class FileSystem;
 }
 
@@ -58,6 +59,7 @@ namespace gamegui {
 			platform::FileSystem& fileSystem;
 			base::ICache& cache;
 			const platform::Configuration& config;
+			platform::AudioEngine& audio;
 			base::StatusSink status;
 		};
 	private:
@@ -136,7 +138,7 @@ namespace gamegui {
 		ContainerRegistry containers_;
 		ShapeLibrary shapes_{ deps_.fileSystem };
 		PreviewRenderer previews_{ deps_.renderer.getResourceManager(), deps_.fileSystem };
-		EffectLibrary effects_{ deps_.fileSystem, [this](const std::string& texture) -> void { if (this->renderManager_) this->renderManager_->markAdditive(texture); } };
+		EffectLibrary effects_{ deps_.fileSystem, deps_.audio, [this](const std::string& texture) -> void { if (this->renderManager_) this->renderManager_->markAdditive(texture); } };
 		int mouseWheel_ = 0;
 		bool isShiftDown_ = false;
 		bool isControlDown_ = false;
@@ -178,6 +180,11 @@ namespace gamegui {
 		[[nodiscard]] std::vector<std::pair<uint32_t, uint32_t>> getResolutions() const { return this->resolutionManager_ ? this->resolutionManager_->getResolutions() : std::vector<std::pair<uint32_t, uint32_t>>{}; }
 		[[nodiscard]] uint32_t getResolutionWidth() const { return this->resolutionManager_ ? this->resolutionManager_->getResolutionWidth() : 0; }
 		[[nodiscard]] uint32_t getResolutionHeight() const { return this->resolutionManager_ ? this->resolutionManager_->getResolutionHeight() : 0; }
+
+		[[nodiscard]] platform::AudioEngine& getAudio() { return this->deps_.audio; }
+
+		// Reads the effects and the sound banks of a mod, so that its effects can be played. `contentPath` is the mod's content path, like $CONTENT_<id>.
+		void loadModContent(const std::string& contentPath);
 
 		[[nodiscard]] std::unique_ptr<JsonGuiInstance> createJsonGuiInstance(GuiSettings settings);
 

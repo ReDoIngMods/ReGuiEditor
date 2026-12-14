@@ -19,6 +19,7 @@
 #include <Base/Log/LogCategory.hpp>
 #include <Base/Log/Logger.hpp>
 
+#include <Platform/Audio/AudioEngine.hpp>
 #include <Platform/FileSystem/FileSystem.hpp>
 
 #include <Render/Common/Format.hpp>
@@ -449,6 +450,13 @@ void gamegui::GameGui::reportStatus(std::string_view text) {
 	const std::scoped_lock lock(this->statusMutex_);
 	if (this->statusSink_)
 		this->statusSink_(text);
+}
+
+void gamegui::GameGui::loadModContent(const std::string& contentPath) {
+	this->effects_.loadModEffects(contentPath);
+
+	if (const std::optional<std::filesystem::path> banks = this->deps_.fileSystem.resolve(contentPath + "/Data/Audio/Banks"))
+		this->deps_.audio.loadBanks(*banks);
 }
 
 void gamegui::GameGui::setStatusSink(base::StatusSink sink) {

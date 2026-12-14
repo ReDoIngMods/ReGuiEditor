@@ -12,6 +12,7 @@
 #include <UI/Workbench/Theme.hpp>
 
 #include <Editor/Commands/CommandRegistry.hpp>
+#include <Editor/Api/AudioApi.hpp>
 #include <Editor/Api/DocumentApi.hpp>
 #include <Editor/Api/ScriptApi.hpp>
 #include <Editor/Commands/EditCommands.hpp>
@@ -23,6 +24,7 @@
 
 #include <Base/HotReload/HotReloadManager.hpp>
 
+#include <Platform/Audio/AudioEngine.hpp>
 #include <Platform/Cache/CacheStore.hpp>
 #include <Platform/Config/Config.hpp>
 #include <Platform/FileSystem/FileSystem.hpp>
@@ -90,6 +92,18 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR commandLine, 
 	ui::setBodyFontSize(qt, config->get().fontSize);
 	styleSheets.reapply();
 
+	// Sound loads in the background and only plays while Test Mode is open. Declared before the GUI, which plays through it.
+	const auto audio = std::make_unique<platform::AudioEngine>(*fileSystem, steam->getInstallDirectory());
+	const auto applySoundSettings = [&]() -> void {
+		const platform::Configuration& settings = config->get();
+		audio->setEnabled(settings.soundEnabled);
+		audio->setVolume(static_cast<float>(settings.soundVolume) / 100.0f);
+
+		if (settings.soundEnabled)
+			audio->start();
+	};
+	applySoundSettings();
+
 	splash.beginStep("Finding mods");
 	const auto ugc = std::make_unique<platform::UgcCatalog>(*fileSystem, *steam, *hotReload);
 	if (!ugc->initialize()) return fail("UGC");
@@ -104,6 +118,7 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR commandLine, 
 		.fileSystem = *fileSystem,
 		.cache = *cache,
 		.config = config->get(),
+		.audio = *audio,
 		.status = [&splash](std::string_view text) -> void { splash.setStatus(text); }
 	});
 	if (!gameGui->initialize()) return fail("Game GUI");
@@ -123,6 +138,15 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR commandLine, 
 
 	editor::registerDocumentApi(api, editor::DocumentApiDeps{ *document, commands, *browser, *fileSystem });
 	editor::registerScriptApi(api, editor::ScriptApiDeps{ *lua, *fileSystem });
+	editor::registerAudioApi(api, *audio);
+
+	// The effects and sound banks of the mod the layout is in.
+	document->onLoaded.connect([&]() -> void {
+		const std::string path = document->getLayoutPath().generic_string();
+		const std::string root = path.substr(0, path.find('/'));
+		if (root.starts_with("$CONTENT_"))
+			gameGui->loadModContent(root);
+	});
 
 	// Declared after everything it uses, so it is destroyed first.
 	ui::MainWindow window(ui::MainWindowDeps{
@@ -154,7 +178,10 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR commandLine, 
 			LOG_ERROR(CATEGORY_MCP, "The MCP server could not start: {}", mcp.getError());
 	};
 	// Moving the server while a tool of its own changes the settings would cut that tool's answer short, so it waits for the next turn of the event loop.
-	QObject::connect(&window, &ui::MainWindow::onSettingsApplied, &window, [&]() -> void { QTimer::singleShot(0, &window, applyMcpSettings); });
+	QObject::connect(&window, &ui::MainWindow::onSettingsApplied, &window, [&]() -> void {
+		applySoundSettings();
+		QTimer::singleShot(0, &window, applyMcpSettings);
+	});
 	applyMcpSettings();
 
 	mcp.onClientConnected.connect([&window](std::string name) -> void {
@@ -179,6 +206,7 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR commandLine, 
 			// Reloads touch the GUI, which belongs to a resolution change on another thread while that runs.
 			if (!gameGui->isBusy()) {
 				hotReload->update();
+				audio->update();
 				mcp.pump();
 			}
 		}

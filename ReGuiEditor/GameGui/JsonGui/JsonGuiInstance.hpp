@@ -37,6 +37,7 @@ namespace gamegui {
 		JsonGui::CrossAlign verticalAlign = JsonGui::CrossAlign::Left;
 
 		std::array<bool, static_cast<size_t>(GuiEventType::COUNT)> isBound{};
+		bool isSoundBound = false;       // A Button has the delegates that play its click and focus sounds
 		bool isForwardingScroll = false; // The widget has the delegate that hands the wheel to a NeedScroll widget above it
 		std::unique_ptr<NodeBehavior> behavior;
 
@@ -50,6 +51,8 @@ namespace gamegui {
 			std::string name;
 			std::array<std::string, static_cast<size_t>(GuiEventType::COUNT)> handlers;
 			base::JSONValue clickData;
+			std::string clickEffect; // The effect a Button plays when it is clicked and when the mouse enters it; empty for none
+			std::string focusEffect;
 		};
 
 		uint32_t id_;
@@ -101,6 +104,8 @@ namespace gamegui {
 		void bindEvent(JsonDomNode& dom, const std::string& name, std::string_view key, const base::JSONValue& value, const base::JSONValue* clickData, bool isRoot);
 		void queueEvent(MyGUI::Widget* sender, GuiEventType type, int x = 0, int y = 0, std::string text = {});
 
+		void onSoundClick(MyGUI::Widget* sender);
+		void onSoundFocus(MyGUI::Widget* sender, MyGUI::Widget* previous);
 		void onMouseClick(MyGUI::Widget* sender);
 		void onMousePressed(MyGUI::Widget* sender, int left, int top, MyGUI::MouseButton id);
 		void onMouseReleased(MyGUI::Widget* sender, int left, int top, MyGUI::MouseButton id);

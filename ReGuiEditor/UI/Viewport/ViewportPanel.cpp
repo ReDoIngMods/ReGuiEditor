@@ -8,6 +8,8 @@
 
 #include <GameGui/GameGui.hpp>
 
+#include <Platform/Audio/AudioEngine.hpp>
+
 #include <UI/Test/TestWindow.hpp>
 #include <UI/Widgets/IconCache.hpp>
 #include <UI/Widgets/Scale.hpp>
@@ -231,7 +233,8 @@ void ui::ViewportPanel::setSnapGridSize(int size) {
 void ui::ViewportPanel::toggleTestMode() {
 	if (!this->testWindow_) {
 		this->testWindow_ = new TestWindow(this->window(), this->icons_, this->renderer_, this->gameGui_);
-		QObject::connect(this->testWindow_, &TestWindow::onVisibilityChanged, this, [this](bool) -> void {
+		QObject::connect(this->testWindow_, &TestWindow::onVisibilityChanged, this, [this](bool visible) -> void {
+			this->gameGui_.getAudio().setActive(visible);
 			this->commands_.onStateChanged.emit();
 		});
 	}
