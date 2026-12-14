@@ -27,7 +27,7 @@ The ReGui Editor has a lot more features unlike the MyGui Layout Editor and the 
  
 1. Download the latest [release](../../releases/latest).
 2. Extract the archive to any folder.
-3. Run `ReGuiEditor.exe`.
+3. Run `bin/ReGuiEditor.exe`. The editor keeps its `Data`, `Cache` and `Logs` folders next to `bin`.
 > [!TIP]
 > Pin a shortcut to your desktop or taskbar for quick access.
  

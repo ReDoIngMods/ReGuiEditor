@@ -7,7 +7,7 @@
 #include <vector>
 
 namespace scripting {
-	constexpr const char* EDITOR_VERSION = "0.1.0";
+	constexpr const char* EDITOR_VERSION = "0.2.0";
 
 	// What the editor offers to scripts (`reguieditor.<namespace>.<function>`) and to the MCP server (a tool for each operation) is defined once, here.
 	struct ApiParam {
