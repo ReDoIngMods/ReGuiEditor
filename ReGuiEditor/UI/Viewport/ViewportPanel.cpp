@@ -269,7 +269,7 @@ void ui::ViewportPanel::registerCommands() {
 			commands.onStateChanged.emit();
 		} });
 
-	commands.add({ "view.snapToGrid", "Snap to Grid", {}, {},
+	commands.add({ "view.snapToGrid", "Snap to Grid", { "Ctrl+Shift+G" }, {},
 		[viewport]() -> bool { return viewport->isSnappingToGrid(); },
 		[viewport, &commands]() -> void {
 			viewport->setSnapToGrid(!viewport->isSnappingToGrid());
@@ -287,7 +287,7 @@ void ui::ViewportPanel::registerCommands() {
 		[this]() -> bool { return this->testWindow_ && this->testWindow_->isVisible(); },
 		[this]() -> void { this->toggleTestMode(); } });
 
-	commands.add({ "view.livePreview", "Live Preview", {}, {},
+	commands.add({ "view.livePreview", "Live Preview", { "Ctrl+L" }, {},
 		[viewport]() -> bool { return viewport->isLivePreview(); },
 		[viewport, &commands]() -> void {
 			viewport->setLivePreview(!viewport->isLivePreview());
