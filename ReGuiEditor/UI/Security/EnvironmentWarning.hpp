@@ -1,7 +1,7 @@
 #pragma once
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QString>
-#include <QtWidgets/QDialog>
+#include <UI/Widgets/FramelessDialog.hpp>
 #include <QtWidgets/QPushButton>
 
 #include <string>
@@ -24,7 +24,7 @@ namespace ui {
 	};
 
 	// Shown on its own, before the editor starts, when the file that sets what scripts may do is not the one the editor was built with.
-	class EnvironmentWarning final : public QDialog {
+	class EnvironmentWarning final : public FramelessDialog {
 		static constexpr int WINDOW_WIDTH = 620;
 		static constexpr int WAIT_MILLISECONDS = 5000;
 		static constexpr int TICK_MILLISECONDS = 30;

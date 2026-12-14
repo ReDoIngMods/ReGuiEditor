@@ -41,15 +41,15 @@ void ui::CountdownButton::paintEvent(QPaintEvent* event) {
 	painter.drawArc(ring, 90 * 16, -static_cast<int>(this->progress_ * 3.6 * 16.0));
 }
 
-ui::EnvironmentWarning::EnvironmentWarning(IconCache& icons, const std::string& path, const std::string& expectedHash, const std::string& actualHash) : QDialog(nullptr) {
+ui::EnvironmentWarning::EnvironmentWarning(IconCache& icons, const std::string& path, const std::string& expectedHash, const std::string& actualHash) : FramelessDialog(nullptr, icons, false) {
 	this->setWindowTitle("SECURITY WARNING - ReGui Layout Editor");
 	this->setModal(true);
 	this->setWindowFlag(Qt::WindowStaysOnTopHint, true);
-	this->setWindowFlag(Qt::WindowContextHelpButtonHint, false);
 	fixWidth(this, WINDOW_WIDTH);
-	this->setObjectName("EnvironmentWarning");
+	this->body()->setObjectName("EnvironmentWarning");
+	this->body()->setAttribute(Qt::WA_StyledBackground, true);
 
-	this->setStyleSheet(
+	this->body()->setStyleSheet(
 		"#EnvironmentWarning { background: #1A0B0B; }"
 		"#EnvironmentWarning QLabel { color: #F3DADA; }"
 		"#WarningBanner { background: #B3261E; color: white; font-weight: 800; font-size: 20px; padding: 10px; letter-spacing: 1px; }"
@@ -119,7 +119,7 @@ ui::EnvironmentWarning::EnvironmentWarning(IconCache& icons, const std::string& 
 	content->addWidget(makeHash("Hash of the file now:", actualHash));
 	content->addLayout(buttons);
 
-	auto* layout = new QVBoxLayout(this);
+	auto* layout = new QVBoxLayout(this->body());
 	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setSpacing(0);
 	layout->addWidget(banner);
@@ -149,7 +149,7 @@ void ui::EnvironmentWarning::keyPressEvent(QKeyEvent* event) {
 		return;
 	}
 
-	QDialog::keyPressEvent(event);
+	FramelessDialog::keyPressEvent(event);
 }
 
 bool ui::EnvironmentWarning::confirm(IconCache& icons, const std::string& path, const std::string& expectedHash, const std::string& actualHash) {

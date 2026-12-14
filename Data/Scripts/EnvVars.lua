@@ -211,4 +211,4 @@ unsafe_env = {
         difftime = os.difftime,
         time = os.time
     }
-}-- tampered
+}
