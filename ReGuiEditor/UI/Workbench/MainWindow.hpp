@@ -96,6 +96,7 @@ namespace ui {
 		static constexpr int MIN_OUTPUT_HEIGHT = 168;
 		static constexpr int STATS_INTERVAL_MILLISECONDS = 500;
 		static constexpr int RECENT_MENU_TEXT_WIDTH = 480;
+		static constexpr int RECENT_ICON_SIZE = 16;
 		static constexpr double LAUNCH_SCREEN_FRACTION = 0.90; // of the side that limits the window
 
 		MainWindowDeps deps_;

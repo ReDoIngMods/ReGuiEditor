@@ -26,6 +26,7 @@
 #include <Editor/Commands/CommandRegistry.hpp>
 #include <Editor/Content/ContentBrowser.hpp>
 #include <Editor/Document/Document.hpp>
+#include <Editor/Files/LayoutFiles.hpp>
 
 #include <GameGui/GameGui.hpp>
 
@@ -42,6 +43,7 @@
 #include <QtGui/QCursor>
 #include <QtGui/QFontMetrics>
 #include <QtGui/QGuiApplication>
+#include <QtGui/QPalette>
 #include <QtGui/QScreen>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QDockWidget>
@@ -213,18 +215,18 @@ void ui::MainWindow::registerCommands() {
 	const auto hasLayout = [&document]() -> bool { return document.hasLayout(); };
 	commands.add({ "file.save", "Save", { "Ctrl+S" }, hasLayout, {}, [this]() -> void { (void)this->saveDocument(); } });
 	commands.add({ "file.saveAs", "Save As...", { "Ctrl+Shift+S" }, hasLayout, {}, [this]() -> void { (void)this->saveDocumentAs(); } });
-	commands.add({ "file.exportJsonGui", "Export as JsonGui...", {}, hasLayout, {}, [this]() -> void { this->exportDocument(editor::LayoutFormat::JsonGui); } });
-	commands.add({ "file.exportGuiInterface", "Export as GuiInterface...", {}, hasLayout, {}, [this]() -> void { this->exportDocument(editor::LayoutFormat::GuiInterface); } });
+	commands.add({ "file.exportJsonGui", "Export as JsonGui...", { "Ctrl+Shift+E" }, hasLayout, {}, [this]() -> void { this->exportDocument(editor::LayoutFormat::JsonGui); } });
+	commands.add({ "file.exportGuiInterface", "Export as GuiInterface...", { "Ctrl+Alt+E" }, hasLayout, {}, [this]() -> void { this->exportDocument(editor::LayoutFormat::GuiInterface); } });
 	commands.add({ "file.runScript", "Run Lua Script...", { "Ctrl+Shift+R" }, {}, {}, [this]() -> void { this->runScript(); } });
 	commands.add({ "file.settings", "Settings...", { "Ctrl+," }, {}, {}, [this]() -> void { this->showSettings(SettingsPage::General); } });
 	commands.add({ "file.exit", "Exit", { "Ctrl+Q" }, {}, {}, [this]() -> void { this->close(); } });
 
-	const auto addPanel = [this, &commands](const char* id, const char* text, QDockWidget* dock) -> void {
-		commands.add({ id, text, {}, {}, [dock]() -> bool { return dock->isVisible(); }, [dock]() -> void { dock->setVisible(!dock->isVisible()); } });
+	const auto addPanel = [this, &commands](const char* id, const char* text, const char* shortcut, QDockWidget* dock) -> void {
+		commands.add({ id, text, { shortcut }, {}, [dock]() -> bool { return dock->isVisible(); }, [dock]() -> void { dock->setVisible(!dock->isVisible()); } });
 	};
-	addPanel("panel.explorer", "Explorer", this->explorer_);
-	addPanel("panel.properties", "Properties", this->properties_);
-	addPanel("panel.output", "Output", this->output_);
+	addPanel("panel.explorer", "Explorer", "Ctrl+1", this->explorer_);
+	addPanel("panel.properties", "Properties", "Ctrl+2", this->properties_);
+	addPanel("panel.output", "Output", "Ctrl+3", this->output_);
 
 	commands.add({ "view.resetLayout", "Reset Layout", {}, {}, {}, [this]() -> void { this->arrangeDocks(); } });
 
@@ -414,7 +416,25 @@ void ui::MainWindow::rebuildRecentMenu() {
 		const QString shown = metrics.elidedText(path, Qt::ElideMiddle, px(RECENT_MENU_TEXT_WIDTH)).replace('&', "&&");
 
 		QAction* action = this->recentMenu_->addAction(number <= 9 ? QString("&%1  %2").arg(number).arg(shown) : shown);
-		action->setToolTip(path);
+
+		// The icon tells the format of the file, which the ending alone makes easy to miss in a long path.
+		const std::optional<editor::LayoutFormat> format = editor::LayoutFiles::getFormat(entry);
+		QString formatName = "layout";
+		if (format) {
+			const char* iconName = "relayout";
+			formatName = "ReGui layout";
+			if (*format == editor::LayoutFormat::JsonGui) {
+				iconName = "jsongui";
+				formatName = "JsonGui";
+			} else if (*format == editor::LayoutFormat::GuiInterface) {
+				iconName = "guiinterface";
+				formatName = "GuiInterface";
+			}
+
+			action->setIcon(this->icons_.icon(std::string("$RGE_DATA/Icons/format-") + iconName + ".svg", RECENT_ICON_SIZE, this->recentMenu_->palette().color(QPalette::Text)));
+		}
+
+		action->setToolTip(path + "\nFormat: " + formatName);
 
 		QObject::connect(action, &QAction::triggered, this, [this, entry]() -> void { this->openLayoutFile(entry); });
 		++number;
