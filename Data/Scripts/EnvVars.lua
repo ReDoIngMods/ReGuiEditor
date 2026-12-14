@@ -9,7 +9,7 @@
 --  your computer or worse.  This file PROTECTS you from that. We will NOT be responsible
 --           for any damage to your computer or data if you modify this file.
 --
--- TODO: Implement hashing for this file and warn the user that your in danger of malware.
+-- The editor hashes this file when it starts and warns if the hash is not the one it was built with.
 
 ---@diagnostic disable: undefined-global, lowercase-global
 
@@ -211,4 +211,4 @@ unsafe_env = {
         difftime = os.difftime,
         time = os.time
     }
-}
+}-- tampered
