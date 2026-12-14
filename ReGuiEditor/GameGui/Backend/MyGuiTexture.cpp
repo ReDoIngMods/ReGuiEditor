@@ -64,8 +64,10 @@ base::CacheKey gamegui::MyGuiTexture::getCacheKey(const std::string& filename) {
 }
 
 bool gamegui::MyGuiTexture::loadCache(const std::string& filename) {
+	// The key is the file that was found, not its name: the skins of every resolution name the same pictures, in folders of their own.
+	const std::string sourcePath = MyGUI::DataManager::getInstance().getDataPath(filename);
 	TextureCacheEntry entry;
-	if (!this->renderManager_.getCache().load(getCacheKey(filename), entry))
+	if (sourcePath.empty() || !this->renderManager_.getCache().load(getCacheKey(sourcePath), entry))
 		return false;
 
 	const uint64_t expectedSize = static_cast<uint64_t>(entry.width) * entry.height * BYTES_PER_PIXEL;
@@ -107,7 +109,7 @@ bool gamegui::MyGuiTexture::storeCache(const std::string& filename, const uint8_
 	entry.pixels.assign(pixels, pixels + static_cast<size_t>(width) * height * BYTES_PER_PIXEL);
 
 	const std::filesystem::path dependencies[] = { sourcePath };
-	return this->renderManager_.getCache().store(getCacheKey(filename), dependencies, entry);
+	return this->renderManager_.getCache().store(getCacheKey(sourcePath), dependencies, entry);
 }
 
 void gamegui::MyGuiTexture::createManual(int width, int height, MyGUI::TextureUsage usage, MyGUI::PixelFormat format) {

@@ -23,7 +23,7 @@ namespace gamegui {
 
 		static constexpr uint32_t BYTES_PER_PIXEL = 4;
 		static constexpr uint32_t MAX_CACHED_TEXTURE_SIZE = 8192;
-		static constexpr uint32_t TEXTURE_CACHE_VERSION = 7;
+		static constexpr uint32_t TEXTURE_CACHE_VERSION = 8;
 
 		MyGuiRenderManager& renderManager_;
 
