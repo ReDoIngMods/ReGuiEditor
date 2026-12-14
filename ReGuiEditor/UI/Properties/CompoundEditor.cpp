@@ -224,9 +224,10 @@ void ui::CompoundEditor::applyText(const Spec& spec, const QString& text) {
 
 	for (size_t index = 0; index < leaves.size(); ++index) {
 		if (numbers.size() == 1) {
-			// One number: the offset of a UDim (pixels), every part of a vector.
+			// One number: every part of a vector. For a UDim a fraction up to 1 is most likely a scale, anything else pixels.
 			const bool isUDim = std::ranges::any_of(leaves, [](const Spec* leaf) -> bool { return leaf->isOffset; });
-			this->value_.numbers[leaves[index]->first] = isUDim && !leaves[index]->isOffset ? 0.0 : numbers.front();
+			const bool isScale = numbers.front() > 0.0 && numbers.front() <= 1.0;
+			this->value_.numbers[leaves[index]->first] = isUDim && leaves[index]->isOffset == isScale ? 0.0 : numbers.front();
 		} else if (index < numbers.size()) {
 			this->value_.numbers[leaves[index]->first] = numbers[index];
 		}
