@@ -98,7 +98,7 @@ namespace ui {
 		static constexpr int STATS_INTERVAL_MILLISECONDS = 500;
 		static constexpr int RECENT_MENU_TEXT_WIDTH = 480;
 		static constexpr int RECENT_ICON_SIZE = 16;
-		static constexpr int TOOLBOX_WIDTH = 200;
+		static constexpr int TOOLBOX_WIDTH = 260;
 		// A layout saved by an earlier version of the docks is not restored: the toolbox and the corners changed the arrangement.
 		static constexpr int WINDOW_STATE_VERSION = 2;
 		static constexpr double LAUNCH_SCREEN_FRACTION = 0.90; // of the side that limits the window

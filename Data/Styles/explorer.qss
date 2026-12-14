@@ -22,6 +22,6 @@
 #AddWidgetPopup QLineEdit { background: #1B1C1F; color: #E3E5E8; border: 1px solid #30333A; border-radius: 0px; padding: 0 8px; min-height: 24px; max-height: 24px; selection-background-color: $ACCENT_FILL; }
 #AddWidgetPopup QLineEdit:focus { border: 1px solid $ACCENT_FILL; }
 #AddWidgetList, #ToolboxList { background: #25272B; color: #E3E5E8; outline: 0; }
-#AddWidgetList::item, #ToolboxList::item { min-height: 24px; padding-left: 4px; border: 0; }
+#AddWidgetList::item, #ToolboxList::item { min-height: 30px; padding-left: 6px; border: 0; }
 #AddWidgetList::item:hover, #ToolboxList::item:hover { background: #2B2D31; }
 #AddWidgetList::item:selected, #ToolboxList::item:selected { background: $ACCENT_FILL; color: white; }

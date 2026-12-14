@@ -47,7 +47,7 @@ ui::ToolboxPanel::ToolboxPanel(editor::Document& document, IconCache& icons, QWi
 	this->list_ = new ToolboxList(body);
 	this->list_->setObjectName("ToolboxList");
 	this->list_->setFrameShape(QFrame::NoFrame);
-	this->list_->setIconSize(QSize(16, 16));
+	this->list_->setIconSize(QSize(20, 20));
 	this->list_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
 	this->list_->setDragEnabled(true);
 	this->list_->setDragDropMode(QAbstractItemView::DragOnly);
