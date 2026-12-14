@@ -1,10 +1,13 @@
 #pragma once
+#include <UI/Widgets/FramelessDialog.hpp>
+
+#include <Platform/Security/ProtectedFiles.hpp>
+
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QString>
-#include <UI/Widgets/FramelessDialog.hpp>
 #include <QtWidgets/QPushButton>
 
-#include <string>
+#include <vector>
 
 class QTimer;
 
@@ -23,9 +26,10 @@ namespace ui {
 		void paintEvent(QPaintEvent* event) override;
 	};
 
-	// Shown on its own, before the editor starts, when the file that sets what scripts may do is not the one the editor was built with.
-	class EnvironmentWarning final : public FramelessDialog {
-		static constexpr int WINDOW_WIDTH = 620;
+	// Shown on its own, before the editor starts, when files that must never be edited are not the ones the editor was built with.
+	class ProtectedFilesWarning final : public FramelessDialog {
+		static constexpr int WINDOW_WIDTH = 760;
+		static constexpr int TABLE_MAX_HEIGHT = 300;
 		static constexpr int WAIT_MILLISECONDS = 5000;
 		static constexpr int TICK_MILLISECONDS = 30;
 
@@ -33,12 +37,12 @@ namespace ui {
 		QTimer* timer_ = nullptr;
 		QElapsedTimer clock_;
 
-		EnvironmentWarning(IconCache& icons, const std::string& path, const std::string& expectedHash, const std::string& actualHash);
+		ProtectedFilesWarning(IconCache& icons, const std::vector<platform::ProtectedFileViolation>& violations);
 
 		void tick();
 	public:
 		// True when the user accepted the danger and wants to go on; false means the editor must not start.
-		[[nodiscard]] static bool confirm(IconCache& icons, const std::string& path, const std::string& expectedHash, const std::string& actualHash);
+		[[nodiscard]] static bool confirm(IconCache& icons, const std::vector<platform::ProtectedFileViolation>& violations);
 
 	protected:
 		void keyPressEvent(QKeyEvent* event) override;
