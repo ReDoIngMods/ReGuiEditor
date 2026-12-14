@@ -8,15 +8,12 @@
 
 #include <MyGui/MyGUI_VertexData.h>
 
-#include "SceneChanges.hpp"
-
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 
 gamegui::MyGuiVertexBuffer::~MyGuiVertexBuffer() {
 	this->unlock();
-	SceneChanges::mark();
 }
 
 void gamegui::MyGuiVertexBuffer::setVertexCount(size_t _count) {
@@ -24,7 +21,6 @@ void gamegui::MyGuiVertexBuffer::setVertexCount(size_t _count) {
 		return;
 
 	this->unlock();
-	SceneChanges::mark();
 	this->buffer_.reset();
 	this->vertexCount_ = 0;
 
@@ -69,5 +65,4 @@ void gamegui::MyGuiVertexBuffer::unlock() {
 		LOG_ERROR(CATEGORY_GUI, "MyGuiVertexBuffer::unlock: Failed to unmap vertex buffer.");
 
 	this->mappedData_ = nullptr;
-	SceneChanges::mark();
 }

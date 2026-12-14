@@ -6,7 +6,6 @@
 
 #include "Background/BackgroundImageHelper.hpp"
 #include "Backend/MyGuiRenderManager.hpp"
-#include "Backend/SceneChanges.hpp"
 #include "Blur/BlurManager.hpp"
 #include "Blur/BlurrySubSkinRegistry.hpp"
 #include "Blur/BlurrySubSkinRenderer.hpp"
@@ -451,12 +450,6 @@ void gamegui::GameGui::reportStatus(std::string_view text) {
 	const std::scoped_lock lock(this->statusMutex_);
 	if (this->statusSink_)
 		this->statusSink_(text);
-}
-
-bool gamegui::GameGui::renderAndDetectChange() {
-	const uint64_t before = SceneChanges::get();
-	this->render();
-	return SceneChanges::get() != before;
 }
 
 void gamegui::GameGui::loadModContent(const std::string& contentPath) {

@@ -72,6 +72,7 @@ namespace ui {
 		void finishCreate(const QPointF& position);
 
 		QTimer* livePreviewTimer_ = nullptr;
+		bool livePreview_ = true;
 
 		bool guiDirty_ = true;
 		bool redrawPending_ = false;

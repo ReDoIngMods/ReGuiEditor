@@ -1,7 +1,5 @@
 #include "PreviewRenderer.hpp"
 
-#include <GameGui/Backend/SceneChanges.hpp>
-
 #include <Base/Log/LogCategory.hpp>
 #include <Base/Log/Logger.hpp>
 
@@ -123,7 +121,6 @@ bool gamegui::PreviewRenderer::ensureScene(uint32_t width, uint32_t height) {
 }
 
 bool gamegui::PreviewRenderer::render(const std::vector<SceneBox>& boxes, rend::Texture2D* target) {
-	SceneChanges::mark();
 	if (boxes.empty() || !target)
 		return false;
 

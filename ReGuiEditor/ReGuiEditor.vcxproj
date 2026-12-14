@@ -286,7 +286,6 @@
     <ClInclude Include="Editor\Files\RecentFiles.hpp" />
     <ClInclude Include="UI\Widgets\ConfirmDialog.hpp" />
     <ClInclude Include="UI\Widgets\JsonEditDialog.hpp" />
-    <ClInclude Include="GameGui\Backend\SceneChanges.hpp" />
     <ClInclude Include="UI\Widgets\ColorPickerDialog.hpp" />
     <ClInclude Include="GameGui\Content\KeyBindings.hpp" />
     <ClInclude Include="GameGui\LayoutGui\LayoutGrid.hpp" />

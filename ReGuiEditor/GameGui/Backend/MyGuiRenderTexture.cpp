@@ -2,7 +2,6 @@
 
 #include "MyGuiRenderManager.hpp"
 #include "MyGuiTexture.hpp"
-#include "SceneChanges.hpp"
 
 #include <Base/Log/LogCategory.hpp>
 #include <Base/Log/Logger.hpp>
@@ -50,7 +49,6 @@ void gamegui::MyGuiRenderTexture::begin() {
 	}
 
 	this->isActive_ = true;
-	SceneChanges::mark();
 
 	constexpr float transparent[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 	this->renderManager_.getRenderer().getD3D11Device().getDeviceContext1()->ClearRenderTargetView(this->renderView_->getRenderTargetView(), transparent);

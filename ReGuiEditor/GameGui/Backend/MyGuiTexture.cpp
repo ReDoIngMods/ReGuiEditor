@@ -20,8 +20,6 @@
 #include <MyGui/MyGUI_IRenderTarget.h>
 #include <MyGui/MyGUI_RenderFormat.h>
 
-#include "SceneChanges.hpp"
-
 #include <Windows.h>
 
 #include <cstdint>
@@ -54,7 +52,6 @@ bool gamegui::MyGuiTexture::createBacking(int width, int height, rend::Texture2D
 }
 
 bool gamegui::MyGuiTexture::upload(const uint8_t* pixels, size_t size) {
-	SceneChanges::mark();
 	if (!this->texture_ || !pixels)
 		return false;
 
