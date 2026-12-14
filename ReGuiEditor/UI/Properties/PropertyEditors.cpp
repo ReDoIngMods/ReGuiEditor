@@ -2,6 +2,7 @@
 
 #include "BooleanEditor.hpp"
 #include "ColorEditor.hpp"
+#include "CompoundEditor.hpp"
 #include "EnumEditor.hpp"
 #include "NumbersEditor.hpp"
 #include "ObjectEditor.hpp"
@@ -29,14 +30,8 @@ ui::PropertyEditor* ui::createPropertyEditor(const editor::PropertyDescriptor& d
 		return new NumbersEditor(1, 1, true, {}, parent);
 	if (type == "Float")
 		return new NumbersEditor(1, 1, false, {}, parent);
-	if (type == "UDim")
-		return new NumbersEditor(1, 2, false, { "S", "O" }, parent);
-	if (type == "Vector2")
-		return new NumbersEditor(1, 2, false, { "X", "Y" }, parent);
-	if (type == "Vector3")
-		return new NumbersEditor(1, 3, false, { "X", "Y", "Z" }, parent);
-	if (type == "UDim2")
-		return new NumbersEditor(2, 2, false, {}, parent);
+	if (type == "UDim" || type == "Vector2" || type == "Vector3" || type == "UDim2")
+		return new CompoundEditor(type, icons, parent);
 	if (type == "Color")
 		return new ColorEditor(icons, QString::fromStdString(descriptor.displayName), parent);
 	if (type == "Object")

@@ -7,6 +7,7 @@
 
 #include <UI/Widgets/CollapsibleSection.hpp>
 #include <UI/Widgets/Scale.hpp>
+#include <UI/Widgets/SelectAllOnFocus.hpp>
 #include <UI/Widgets/Spacing.hpp>
 
 #include <UI/Widgets/IconCache.hpp>
@@ -45,6 +46,7 @@ ui::PropertiesPanel::PropertiesPanel(editor::Document& document, IconCache& icon
 	this->filter_->setClearButtonEnabled(true);
 	fixHeight(this->filter_, ROW_HEIGHT);
 	this->filter_->setObjectName("PropertiesFilter");
+	SelectAllOnFocus::install(this->filter_);
 
 	auto* filterBar = new QWidget(container);
 	filterBar->setObjectName("PropertiesFilterBar");
@@ -179,6 +181,11 @@ void ui::PropertiesPanel::rebuild(const editor::PropertySchema& schema) {
 				QObject::connect(row.editor, &PropertyEditor::onCommitted, row.editor, [this, name = descriptor.name](const editor::PropertyValue& value) {
 					(void)this->selection_.setPropertyValue(name, value);
 				});
+
+				// An editor that opens its parts needs a taller row.
+				QObject::connect(row.editor, &PropertyEditor::onSizeChanged, row.widget, [this, rowWidget = row.widget, editor = row.editor]() {
+					rowWidget->setMinimumHeight(std::max(px(ROW_HEIGHT + 1), editor->sizeHint().height() + px(SPACE_1)));
+				});
 			} else {
 				auto* unsupported = new QLabel(QString::fromStdString("Unsupported type '" + descriptor.type + "'"), row.stack);
 				styleDim(unsupported);
@@ -224,6 +231,7 @@ void ui::PropertiesPanel::buildCustomSection(QWidget* content, QVBoxLayout* layo
 	this->customNameEdit_ = new QLineEdit(addRow);
 	this->customNameEdit_->setPlaceholderText("Name, like NeedMouse");
 	this->customNameEdit_->setObjectName("PropertyInput");
+	SelectAllOnFocus::install(this->customNameEdit_);
 	fixHeight(this->customNameEdit_, CONTROL_HEIGHT);
 	addLayout->addWidget(this->customNameEdit_, 1);
 

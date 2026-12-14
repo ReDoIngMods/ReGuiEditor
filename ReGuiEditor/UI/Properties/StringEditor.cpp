@@ -1,6 +1,7 @@
 #include "StringEditor.hpp"
 
 #include <UI/Widgets/Scale.hpp>
+#include <UI/Widgets/SelectAllOnFocus.hpp>
 
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLineEdit>
@@ -9,6 +10,7 @@ ui::StringEditor::StringEditor(QWidget* parent) : PropertyEditor(parent) {
 	this->edit_ = new QLineEdit(this);
 	fixHeight(this->edit_, LINE_HEIGHT);
 	this->edit_->setObjectName("PropertyInput");
+	SelectAllOnFocus::install(this->edit_);
 
 	auto* layout = new QHBoxLayout(this);
 	layout->setContentsMargins(0, 0, 0, 0);

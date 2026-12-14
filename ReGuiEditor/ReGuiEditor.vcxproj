@@ -74,6 +74,7 @@
     <ClCompile Include="UI\Widgets\ConfirmDialog.cpp" />
     <ClCompile Include="UI\Widgets\JsonEditDialog.cpp" />
     <ClCompile Include="UI\Widgets\ColorPickerDialog.cpp" />
+    <ClCompile Include="UI\Widgets\SelectAllOnFocus.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\Behaviors.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\ContainerBoxBehavior.cpp" />
     <ClCompile Include="GameGui\Effects\EffectInstance.cpp" />
@@ -191,6 +192,7 @@
     <ClCompile Include="UI\FilePicker\ContentRowDelegate.cpp" />
     <ClCompile Include="UI\Properties\BooleanEditor.cpp" />
     <ClCompile Include="UI\Properties\ColorEditor.cpp" />
+    <ClCompile Include="UI\Properties\CompoundEditor.cpp" />
     <ClCompile Include="UI\Properties\NumbersEditor.cpp" />
     <ClCompile Include="UI\Properties\StringEditor.cpp" />
     <ClCompile Include="UI\Properties\EnumEditor.cpp" />
@@ -288,6 +290,7 @@
     <ClInclude Include="UI\Widgets\ConfirmDialog.hpp" />
     <ClInclude Include="UI\Widgets\JsonEditDialog.hpp" />
     <ClInclude Include="UI\Widgets\ColorPickerDialog.hpp" />
+    <ClInclude Include="UI\Widgets\SelectAllOnFocus.hpp" />
     <ClInclude Include="GameGui\Content\KeyBindings.hpp" />
     <ClInclude Include="GameGui\LayoutGui\LayoutGrid.hpp" />
     <ClInclude Include="GameGui\LayoutGui\LayoutGuiInstance.hpp" />
@@ -435,6 +438,7 @@
     <ClInclude Include="UI\FilePicker\ContentRowDelegate.hpp" />
     <ClInclude Include="UI\Properties\BooleanEditor.hpp" />
     <ClInclude Include="UI\Properties\ColorEditor.hpp" />
+    <ClInclude Include="UI\Properties\CompoundEditor.hpp" />
     <ClInclude Include="UI\Properties\NumbersEditor.hpp" />
     <ClInclude Include="UI\Properties\StringEditor.hpp" />
     <ClInclude Include="UI\Properties\EnumEditor.hpp" />

@@ -143,6 +143,11 @@ ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 	});
 	QObject::connect(this->viewport_->getViewportWidget(), &ViewportWidget::onCreateToolFinished, this->toolbox_, &ToolboxPanel::clearTool);
 
+	QObject::connect(this->toolbox_, &ToolboxPanel::onInsertRequested, this, [this](const QString& type) -> void {
+		if (const std::optional<base::Uuid> parentId = this->deps_.document.getDefaultParentId())
+			(void)this->deps_.document.createWidget(*parentId, type.toStdString());
+	});
+
 	// Doing anything else drops the pick: selecting a widget or changing a value means the user is no longer drawing.
 	const auto dropTool = [this]() -> void { this->toolbox_->clearTool(); };
 	deps.document.getSelection().onChanged.connect(dropTool);

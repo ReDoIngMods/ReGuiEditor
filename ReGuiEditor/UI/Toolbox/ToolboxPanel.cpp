@@ -11,6 +11,8 @@
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QVBoxLayout>
 
+#include <algorithm>
+
 QMimeData* ui::ToolboxList::mimeData(const QList<QListWidgetItem*>& items) const {
 	for (const QListWidgetItem* item : items) {
 		const QString type = item->data(AddWidgetPopup::TYPE_ROLE).toString();
@@ -63,6 +65,16 @@ ui::ToolboxPanel::ToolboxPanel(editor::Document& document, IconCache& icons, QWi
 		const QString type = item->data(AddWidgetPopup::TYPE_ROLE).toString();
 		if (type.isEmpty())
 			return;
+
+		// A component has no place on the canvas: it goes straight into the selected widget.
+		const auto info = std::ranges::find(this->types_, type.toStdString(), &editor::WidgetTypeInfo::type);
+		if (info != this->types_.end() && info->category != "Widgets") {
+			this->clearTool();
+			this->list_->clearSelection();
+			this->list_->setCurrentRow(-1);
+			Q_EMIT this->onInsertRequested(type);
+			return;
+		}
 
 		if (type == this->tool_) {
 			this->clearTool();

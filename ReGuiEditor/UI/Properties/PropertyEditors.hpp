@@ -23,6 +23,7 @@ namespace ui {
 
 	Q_SIGNALS:
 		void onCommitted(const editor::PropertyValue& value);
+		void onSizeChanged(); // The editor opened or closed parts of itself; its row needs another height.
 	};
 
 	// nullptr when the property type has no editor.

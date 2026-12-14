@@ -31,3 +31,5 @@ QLabel#PropertyName[mixed="true"] { color: $ACCENT; }
 #PropertyColorText { background: transparent; color: #A9ADB4; border: 0; text-align: left; padding: 0; }
 #PropertyColorText:hover { color: #FFFFFF; }
 #PropertyColorSwatch { border: 1px solid #4A4E56; border-radius: 2px; }
+
+#PropertyExpand, #PropertyExpand:checked, #PropertyExpand:hover { background: transparent; border: 0; }

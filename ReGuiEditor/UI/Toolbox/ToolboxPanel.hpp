@@ -47,5 +47,8 @@ namespace ui {
 	Q_SIGNALS:
 		// The type the user picked to draw on the canvas, or an empty text when the pick was undone.
 		void onToolChanged(const QString& type);
+
+		// A type that is not drawn on the canvas (a UI component) was clicked: it is to be added to the selected widget right away.
+		void onInsertRequested(const QString& type);
 	};
 }
