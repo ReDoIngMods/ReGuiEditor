@@ -216,6 +216,9 @@ namespace gamegui {
 
 		void setStatusSink(base::StatusSink sink);
 
+		// Reads the canvas back as RGBA8, the top row first. False when there is no canvas.
+		[[nodiscard]] bool captureCanvas(std::vector<uint8_t>& pixels, uint32_t& width, uint32_t& height);
+
 		[[nodiscard]] uint32_t getRenderTargetWidth() const { return this->renderTargetWidth_; }
 		[[nodiscard]] uint32_t getRenderTargetHeight() const { return this->renderTargetHeight_; }
 		[[nodiscard]] const rend::ShaderResourceView* getRenderShaderResourceView() const { return this->renderView_.get(); }

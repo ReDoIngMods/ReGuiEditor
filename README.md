@@ -20,6 +20,9 @@ The ReGui Editor has a lot more features unlike the MyGui Layout Editor and the 
 - **Easy to use**: The editor is designed to be easy to use, with a simple and intuitive interface that allows you to quickly create and edit your GUI layouts.
 - **JsonGui Support**: The editor supports both ReGui and JsonGui, allowing you to create layouts incase you don't want to use ReGui.
 - **Near 1:1 accurate rendering**: The editor uses MyGui to render the layouts and copies the same structure that the game uses, so what you see in the editor is what you see in the game.
+- **Scriptable editor**: Scripts can drive the whole editor through the `reguieditor` table (`reguieditor.document`, `.widget`, `.selection`, `.view`, `.input`, ...). Call `reguieditor.meta.generate()` to write a meta file for the Lua language server (`Data/Scripts/reguieditor.meta.lua`) with every function and its parameters.
+- **MCP server**: The editor runs a [Model Context Protocol](https://modelcontextprotocol.io) server, so an AI assistant can work in it while you do something else: open and edit layouts, read properties, take screenshots, click through the GUI and run Lua. It is off until you turn it on under `File > Settings > General`; then it listens on `http://127.0.0.1:8765/mcp` (streamable HTTP, this computer only, port changeable). The editor shows a notification when an assistant connects or disconnects.
+
 ## Installation
  
 1. Download the latest [release](../../releases/latest).

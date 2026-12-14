@@ -33,6 +33,12 @@
     <ClCompile Include="Editor\Commands\CommandRegistry.cpp" />
     <ClCompile Include="Editor\Commands\EditCommands.cpp" />
     <ClCompile Include="Editor\Content\ContentBrowser.cpp" />
+    <ClCompile Include="Editor\Api\DocumentApi.cpp" />
+    <ClCompile Include="Editor\Api\ScriptApi.cpp" />
+    <ClCompile Include="Editor\Mcp\McpServer.cpp" />
+    <ClCompile Include="Platform\Net\HttpServer.cpp" />
+    <ClCompile Include="Scripting\Api\ApiRegistry.cpp" />
+    <ClCompile Include="UI\Workbench\WindowApi.cpp" />
     <ClCompile Include="Editor\Document\Document.cpp" />
     <ClCompile Include="Editor\Document\LayoutCodec.cpp" />
     <ClCompile Include="Editor\Snapping\GridSnap.cpp" />
@@ -231,6 +237,12 @@
     <ClInclude Include="Editor\Commands\CommandRegistry.hpp" />
     <ClInclude Include="Editor\Commands\EditCommands.hpp" />
     <ClInclude Include="Editor\Content\ContentBrowser.hpp" />
+    <ClInclude Include="Editor\Api\ApiHelpers.hpp" />
+    <ClInclude Include="Editor\Api\DocumentApi.hpp" />
+    <ClInclude Include="Editor\Api\ScriptApi.hpp" />
+    <ClInclude Include="Editor\Mcp\McpServer.hpp" />
+    <ClInclude Include="Platform\Net\HttpServer.hpp" />
+    <ClInclude Include="Scripting\Api\ApiRegistry.hpp" />
     <ClInclude Include="Editor\Document\Document.hpp" />
     <ClInclude Include="Editor\Document\LayoutCodec.hpp" />
     <ClInclude Include="Editor\Snapping\GridSnap.hpp" />

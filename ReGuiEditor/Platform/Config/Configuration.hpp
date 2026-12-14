@@ -24,6 +24,10 @@ namespace platform {
 		int snapGridSize = 5; // In layout units; the default grid step of the MyGUI LayoutEditor.
 		bool matchResolution = false;
 
+		// The MCP server lets other programs, like an AI assistant, control the editor. It listens on this machine only.
+		bool mcpEnabled = false;
+		int mcpPort = 8765;
+
 		int consoleFontSize = 13;
 		int consoleMaxEntries = 5000;
 		bool consoleWordWrap = false;
@@ -50,6 +54,8 @@ namespace platform {
 			archive.optional("showSnapGrid", this->showSnapGrid);
 			archive.optional("snapGridSize", this->snapGridSize);
 			archive.optional("matchResolution", this->matchResolution);
+			archive.optional("mcpEnabled", this->mcpEnabled);
+			archive.optional("mcpPort", this->mcpPort);
 			archive.optional("consoleFontSize", this->consoleFontSize);
 			archive.optional("consoleMaxEntries", this->consoleMaxEntries);
 			archive.optional("consoleWordWrap", this->consoleWordWrap);

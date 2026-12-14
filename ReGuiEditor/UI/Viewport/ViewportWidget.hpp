@@ -128,6 +128,7 @@ namespace ui {
 		[[nodiscard]] bool isShowingSnapGrid() const { return this->showSnapGrid_; }
 		[[nodiscard]] bool isLivePreview() const;
 		[[nodiscard]] bool isMatchingResolution() const { return this->matchResolution_; }
+		[[nodiscard]] int getZoomPercent() const { return this->lastZoomPercent_ < 0 ? 100 : this->lastZoomPercent_; }
 
 		[[nodiscard]] QPaintEngine* paintEngine() const override { return nullptr; }
 

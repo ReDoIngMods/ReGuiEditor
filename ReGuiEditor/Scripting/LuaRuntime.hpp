@@ -26,12 +26,15 @@ namespace gamegui {
 }
 
 namespace scripting {
+	class ApiRegistry;
+
 	class LuaRuntime final {
 	public:
 		struct Deps {
 			platform::FileSystem& fileSystem;
 			gamegui::GameGui& gameGui;
 			base::HotReloadManager& hotReload;
+			ApiRegistry& api;
 		};
 	private:
 		Deps deps_;
@@ -46,7 +49,7 @@ namespace scripting {
 		LuaClassInstance* loadMod(const base::Uuid& modLocalId);
 		bool openState();
 	public:
-		explicit LuaRuntime(Deps deps) : deps_(deps), environment_{ deps.fileSystem, deps.gameGui, *this } {}
+		explicit LuaRuntime(Deps deps) : deps_(deps), environment_{ deps.fileSystem, deps.gameGui, *this, deps.api } {}
 		~LuaRuntime();
 
 		LuaRuntime(const LuaRuntime&) = delete;

@@ -71,6 +71,21 @@ bool gamegui::GameGui::createRenderTarget(uint32_t width, uint32_t height) {
 	return true;
 }
 
+bool gamegui::GameGui::captureCanvas(std::vector<uint8_t>& pixels, uint32_t& width, uint32_t& height) {
+	if (!this->renderView_ || !this->renderView_->getTexture())
+		return false;
+
+	rend::Texture2DHandle canvas = this->renderView_->getTexture();
+	rend::Texture2DHandle staging = this->deps_.renderer.getResourceManager().createTexture2D(canvas->getWidth(), canvas->getHeight(), canvas->getFormat(), rend::Texture2DFlags::StagingRead);
+	if (!staging || !canvas->copyResource(staging.get()))
+		return false;
+
+	width = canvas->getWidth();
+	height = canvas->getHeight();
+	pixels.resize(staging->getTotalSize());
+	return staging->readData(pixels.data(), static_cast<uint32_t>(pixels.size()));
+}
+
 bool gamegui::GameGui::initializeLogging() {
 	this->logManager_ = std::make_unique<MyGUI::LogManager>();
 	this->logManager_->setSTDOutputEnabled(false);

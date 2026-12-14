@@ -16,6 +16,7 @@ namespace gamegui {
 }
 
 namespace scripting {
+	class ApiRegistry;
 	class LuaRuntime;
 	class LuaVm;
 
@@ -24,6 +25,7 @@ namespace scripting {
 		platform::FileSystem& fileSystem;
 		gamegui::GameGui& gameGui;
 		LuaRuntime& runtime;
+		ApiRegistry& api;
 	};
 
 	void setEnvironment(lua_State* L, ScriptEnvironment& environment);

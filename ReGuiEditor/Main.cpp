@@ -12,9 +12,12 @@
 #include <UI/Workbench/Theme.hpp>
 
 #include <Editor/Commands/CommandRegistry.hpp>
+#include <Editor/Api/DocumentApi.hpp>
+#include <Editor/Api/ScriptApi.hpp>
 #include <Editor/Commands/EditCommands.hpp>
 #include <Editor/Content/ContentBrowser.hpp>
 #include <Editor/Document/Document.hpp>
+#include <Editor/Mcp/McpServer.hpp>
 
 #include <GameGui/GameGui.hpp>
 
@@ -29,10 +32,12 @@
 
 #include <Render/Renderer.hpp>
 
+#include <Scripting/Api/ApiRegistry.hpp>
 #include <Scripting/LuaRuntime.hpp>
 
 #include <QtCore/qobject.h>
 #include <QtCore/qstring.h>
+#include <QtCore/qtimer.h>
 #include <QtCore/qtypes.h>
 
 #include <QtWidgets/QMessageBox>
@@ -44,6 +49,7 @@
 #include <string_view>
 
 constexpr const char* APPLICATION_TITLE = "ReGui Layout Editor";
+constexpr int MCP_TOAST_MILLISECONDS = 10 * 1000;
 
 static int fail(std::string_view step) {
 	LOG_ERROR(CATEGORY_GENERAL, "Failed to start: {}.", step);
@@ -103,7 +109,9 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR commandLine, 
 	if (!gameGui->initialize()) return fail("Game GUI");
 
 	splash.beginStep("Starting scripting");
-	const auto lua = std::make_unique<scripting::LuaRuntime>(scripting::LuaRuntime::Deps{ *fileSystem, *gameGui, *hotReload });
+	// What scripts and the MCP server can do with the editor; filled in as the parts of the editor come up.
+	scripting::ApiRegistry api;
+	const auto lua = std::make_unique<scripting::LuaRuntime>(scripting::LuaRuntime::Deps{ *fileSystem, *gameGui, *hotReload, api });
 	if (!lua->initialize()) return fail("Scripting");
 
 	const auto document = std::make_unique<editor::Document>(*lua);
@@ -112,6 +120,9 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR commandLine, 
 	editor::CommandRegistry commands;
 	editor::registerEditCommands(commands, *document);
 	commands.loadOverrides(config->get().keybindings);
+
+	editor::registerDocumentApi(api, editor::DocumentApiDeps{ *document, commands, *browser, *fileSystem });
+	editor::registerScriptApi(api, editor::ScriptApiDeps{ *lua, *fileSystem });
 
 	// Declared after everything it uses, so it is destroyed first.
 	ui::MainWindow window(ui::MainWindowDeps{
@@ -128,6 +139,31 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR commandLine, 
 		.styleSheets = styleSheets
 	});
 
+	window.registerApi(api);
+
+	// Declared after the window and everything it works on, so it stops first.
+	editor::McpServer mcp(api);
+	const auto applyMcpSettings = [&]() -> void {
+		const platform::Configuration& settings = config->get();
+		const uint16_t port = static_cast<uint16_t>(settings.mcpPort);
+
+		if (mcp.isRunning() && (!settings.mcpEnabled || mcp.getPort() != port))
+			mcp.stop();
+
+		if (settings.mcpEnabled && !mcp.isRunning() && !mcp.start(port))
+			LOG_ERROR(CATEGORY_MCP, "The MCP server could not start: {}", mcp.getError());
+	};
+	// Moving the server while a tool of its own changes the settings would cut that tool's answer short, so it waits for the next turn of the event loop.
+	QObject::connect(&window, &ui::MainWindow::onSettingsApplied, &window, [&]() -> void { QTimer::singleShot(0, &window, applyMcpSettings); });
+	applyMcpSettings();
+
+	mcp.onClientConnected.connect([&window](std::string name) -> void {
+		window.showToast(ui::Toasts::Type::Info, "MCP client connected", QString::fromStdString(name), MCP_TOAST_MILLISECONDS);
+	});
+	mcp.onClientDisconnected.connect([&window](std::string name) -> void {
+		window.showToast(ui::Toasts::Type::Info, "MCP client disconnected", QString::fromStdString(name), MCP_TOAST_MILLISECONDS);
+	});
+
 	ui::Heartbeat heartbeat(
 		[&](float step) -> void {
 			// A resolution change on another thread owns the GUI until it is done.
@@ -141,8 +177,10 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR commandLine, 
 			steam->runCallbacks();
 
 			// Reloads touch the GUI, which belongs to a resolution change on another thread while that runs.
-			if (!gameGui->isBusy())
+			if (!gameGui->isBusy()) {
 				hotReload->update();
+				mcp.pump();
+			}
 		}
 	);
 

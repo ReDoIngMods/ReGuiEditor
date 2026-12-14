@@ -5,11 +5,13 @@
 #include "LuaUtil.hpp"
 
 #include <Base/HotReload/HotReloadable.hpp>
+#include <Base/Json/JSONValue.hpp>
 #include <Base/Uuid/Uuid.hpp>
 
 #include <LuaJIT/lauxlib.h>
 #include <LuaJIT/lua.h>
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -32,6 +34,9 @@ namespace scripting {
 		bool initialized_ = false;
 
 		int errorHandlerRef_ = LUA_NOREF;
+
+		// Loads and runs the source. With `expressionFirst` it is tried as an expression, and `onResults` sees its values (the stack from `first` to `last`).
+		[[nodiscard]] bool execute(const std::string& code, const std::string& chunkName, bool expressionFirst, const std::function<void(lua_State*, int, int)>& onResults);
 
 		platform::FileSystem& fileSystem_;
 		LuaScriptWatcher scriptWatcher_;
@@ -73,6 +78,9 @@ namespace scripting {
 		// Runs source text in this VM. With `logResults` it behaves like a console: an expression's values are logged,
 		// and anything that is not an expression runs as statements. Errors are logged either way.
 		[[nodiscard]] bool doString(const std::string& code, const std::string& chunkName, bool logResults);
+
+		// Like the console, but the values the code gives go to `results` as JSON (a function or userdata as its description). Errors are logged.
+		[[nodiscard]] bool evaluate(const std::string& code, const std::string& chunkName, std::vector<base::JSONValue>& results);
 
 		[[nodiscard]] bool getField(const std::string& fieldName);
 		[[nodiscard]] bool protectedCall(int argCount, int resultCount);

@@ -55,6 +55,8 @@ namespace ui {
 
 		void setSnapGridSize(int size);
 
+		[[nodiscard]] ViewportWidget* getViewportWidget() const { return this->viewport_; }
+
 	Q_SIGNALS:
 		// The first frame reached the screen.
 		void onFirstFramePresented();

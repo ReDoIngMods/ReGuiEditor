@@ -1,6 +1,7 @@
 #include "LuaRuntime.hpp"
 
 #include "LuaClassInstance.hpp"
+#include "Api/ApiRegistry.hpp"
 #include "LuaUtil.hpp"
 #include "LuaVm.hpp"
 
@@ -106,7 +107,7 @@ bool scripting::LuaRuntime::openState() {
 	WrapSm::wrap(L);
 
 	lua_newtable(L);
-	lua_pushstring(L, "0.1.0");
+	lua_pushstring(L, EDITOR_VERSION);
 	lua_setfield(L, -2, "version");
 	lua_setglobal(L, "reguieditor");
 	WrapReGuiEditor::wrap(L);

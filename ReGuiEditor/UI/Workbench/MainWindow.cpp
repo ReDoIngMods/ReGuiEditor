@@ -256,6 +256,8 @@ void ui::MainWindow::applySettings() {
 	this->output_->applySettings(config);
 	this->viewport_->setSnapGridSize(config.snapGridSize);
 
+	Q_EMIT this->onSettingsApplied();
+
 	// The viewport toggles are start-up defaults; they are applied once, when the window is made.
 	if (this->appliedStartupSettings_)
 		return;

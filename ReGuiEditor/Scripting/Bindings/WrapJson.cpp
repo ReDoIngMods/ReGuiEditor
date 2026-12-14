@@ -4,6 +4,7 @@
 #include <Base/Json/JSONObject.hpp>
 #include <Base/Json/JSONParserResult.hpp>
 #include <Base/Json/JSONValue.hpp>
+#include <Base/Uuid/Uuid.hpp>
 
 #include <Platform/FileSystem/FileSystem.hpp>
 #include <Scripting/LuaUtil.hpp>
@@ -13,6 +14,7 @@
 
 #include <cstddef>
 #include <format>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -42,6 +44,14 @@ bool scripting::WrapJson::toJson(lua_State* L, int index, base::JSONValue& outpu
 		return true;
 	case LUA_TTABLE:
 		break;
+	case LUA_TUSERDATA:
+		// An id of a widget goes through as its text.
+		if (const std::optional<base::Uuid> id = LuaUtils::readUuid(L, index))
+			output = id->toString();
+		else
+			output = nullptr;
+
+		return true;
 	default:
 		output = nullptr;
 		return true;

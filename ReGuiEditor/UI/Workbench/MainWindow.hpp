@@ -54,6 +54,7 @@ namespace rend {
 }
 
 namespace scripting {
+	class ApiRegistry;
 	class LuaRuntime;
 }
 
@@ -157,6 +158,11 @@ namespace ui {
 	public:
 		explicit MainWindow(const MainWindowDeps& deps);
 
+		void showToast(Toasts::Type type, const QString& title, const QString& message, int durationMilliseconds = 0) { this->toasts_.show(type, title, message, durationMilliseconds); }
+
+		// Adds the operations that work the window (view, screenshots, input, settings, toasts, recent files) to the API registry.
+		void registerApi(scripting::ApiRegistry& api);
+
 	protected:
 		void closeEvent(QCloseEvent* event) override;
 
@@ -165,5 +171,8 @@ namespace ui {
 	Q_SIGNALS:
 		// The first frame of the viewport reached the screen.
 		void onFirstFramePresented();
+
+		// The settings were changed and applied.
+		void onSettingsApplied();
 	};
 }

@@ -4,6 +4,8 @@
 #include "LuaError.hpp"
 #include "LuaUtil.hpp"
 
+#include "Bindings/WrapJson.hpp"
+
 #include <Base/Log/LogCategory.hpp>
 #include <Base/Log/Logger.hpp>
 
@@ -212,6 +214,39 @@ bool scripting::LuaVm::doFile(const std::string& path) {
 }
 
 bool scripting::LuaVm::doString(const std::string& code, const std::string& chunkName, bool logResults) {
+	if (!logResults)
+		return this->execute(code, chunkName, false, {});
+
+	return this->execute(code, chunkName, true, [](lua_State* L, int first, int last) -> void {
+		std::string line;
+		for (int index = first; index <= last; ++index) {
+			if (index > first)
+				line += '\t';
+
+			line += describeValue(L, index);
+		}
+
+		if (!line.empty())
+			LOG_INFO(CATEGORY_LUA, "{}", line);
+	});
+}
+
+bool scripting::LuaVm::evaluate(const std::string& code, const std::string& chunkName, std::vector<base::JSONValue>& results) {
+	return this->execute(code, chunkName, true, [&results](lua_State* L, int first, int last) -> void {
+		for (int index = first; index <= last; ++index) {
+			const int type = lua_type(L, index);
+
+			base::JSONValue value;
+			std::string error;
+			if ((type == LUA_TBOOLEAN || type == LUA_TNUMBER || type == LUA_TSTRING || type == LUA_TTABLE) && WrapJson::toJson(L, index, value, error))
+				results.push_back(std::move(value));
+			else
+				results.push_back(base::JSONValue(describeValue(L, index)));
+		}
+	});
+}
+
+bool scripting::LuaVm::execute(const std::string& code, const std::string& chunkName, bool expressionFirst, const std::function<void(lua_State*, int, int)>& onResults) {
 	if (!this->isInitialized()) {
 		LOG_ERROR(CATEGORY_LUA, "The Lua state is not initialized; cannot run code.");
 		return false;
@@ -221,7 +256,7 @@ bool scripting::LuaVm::doString(const std::string& code, const std::string& chun
 
 	// A console line is tried as an expression first so that `1 + 1` prints 2.
 	int status = LUA_ERRSYNTAX;
-	if (logResults) {
+	if (expressionFirst) {
 		const std::string expression = "return " + code;
 		status = luaL_loadbufferx(L, expression.data(), expression.size(), chunkName.c_str(), "t");
 		if (status != LUA_OK)
@@ -241,21 +276,14 @@ bool scripting::LuaVm::doString(const std::string& code, const std::string& chun
 
 	// The chunk sits at `first`; once the protected call returns, its results start there.
 	const int first = lua_gettop(L);
-	if (!this->protectedCall(0, logResults ? LUA_MULTRET : 0))
+	if (!this->protectedCall(0, expressionFirst ? LUA_MULTRET : 0))
 		return false;
 
-	if (logResults) {
-		std::string line;
-		for (int index = first; index <= lua_gettop(L); ++index) {
-			if (index > first)
-				line += '\t';
-
-			line += describeValue(L, index);
-		}
+	if (expressionFirst) {
+		if (onResults)
+			onResults(L, first, lua_gettop(L));
 
 		lua_settop(L, first - 1);
-		if (!line.empty())
-			LOG_INFO(CATEGORY_LUA, "{}", line);
 	}
 
 	return true;

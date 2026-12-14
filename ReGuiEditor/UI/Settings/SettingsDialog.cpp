@@ -210,6 +210,23 @@ QWidget* ui::SettingsDialog::buildGeneralPage() {
 
 	this->addToggle(layout, page, "Hot reload notifications", "Show a notification when a style sheet, script, mod preview or the mod list reloads.", &platform::Configuration::showHotReloadToasts);
 
+	this->addToggle(layout, page, "MCP server", "Lets other programs, such as an AI assistant, control this editor over the Model Context Protocol. It only accepts connections from this computer.", &platform::Configuration::mcpEnabled);
+	QSpinBox* port = new QSpinBox(page);
+	port->setRange(1024, 65535);
+	port->setValue(this->config_.get().mcpPort);
+	fixWidth(port, ui::SPACE_4 * 10);
+	addRow(layout, "MCP server port", "The server listens on http://127.0.0.1:<port>/mcp.", port);
+
+	// Typing a port passes through many values; the server moves only once the user stops.
+	QTimer* applyPort = new QTimer(this);
+	applyPort->setSingleShot(true);
+	applyPort->setInterval(FONT_APPLY_DELAY_MILLISECONDS);
+	QObject::connect(applyPort, &QTimer::timeout, this, [this]() -> void { this->save(); });
+	QObject::connect(port, &QSpinBox::valueChanged, this, [this, applyPort](int value) -> void {
+		this->config_.edit().mcpPort = value;
+		applyPort->start();
+	});
+
 	return this->finishPage(layout, page, SettingsPage::General);
 }
 
@@ -389,6 +406,8 @@ void ui::SettingsDialog::resetPage(SettingsPage page) {
 	switch (page) {
 	case SettingsPage::General:
 		config.showHotReloadToasts = defaults.showHotReloadToasts;
+		config.mcpEnabled = defaults.mcpEnabled;
+		config.mcpPort = defaults.mcpPort;
 		break;
 	case SettingsPage::Appearance:
 		config.fontSize = defaults.fontSize;
