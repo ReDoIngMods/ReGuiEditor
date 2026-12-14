@@ -9,10 +9,17 @@ void editor::registerEditCommands(editor::CommandRegistry& registry, editor::Doc
 		return document.getSelection().getNode() != nullptr;
 	};
 
+	// The root of the layout is always there: it cannot be cut or deleted.
+	const auto canRemove = [&document]() -> bool {
+		const std::optional<editor::LayoutTreeNode>& tree = document.getLayoutTree();
+		const std::optional<base::Uuid>& selected = document.getSelection().getId();
+		return document.getSelection().getNode() != nullptr && tree && selected && *selected != tree->uniqueId;
+	};
+
 	registry.add({ "edit.undo", "Undo", { "Ctrl+Z" }, [&document]() -> bool { return document.canUndo(); }, {}, [&document]() -> void { (void)document.undo(); } });
 	registry.add({ "edit.redo", "Redo", { "Ctrl+Y", "Ctrl+Shift+Z" }, [&document]() -> bool { return document.canRedo(); }, {}, [&document]() -> void { (void)document.redo(); } });
 
-	registry.add({ "edit.cut", "Cut", { "Ctrl+X" }, hasSelection, {}, [&document]() -> void {
+	registry.add({ "edit.cut", "Cut", { "Ctrl+X" }, canRemove, {}, [&document]() -> void {
 		(void)document.cut(document.getSelection().getTopLevelIds());
 	} });
 
@@ -24,11 +31,11 @@ void editor::registerEditCommands(editor::CommandRegistry& registry, editor::Doc
 		if (!document.getLayoutTree())
 			return;
 
-		const base::Uuid parentId = document.getSelection().getId() ? *document.getSelection().getId() : document.getLayoutTree()->uniqueId;
-		(void)document.paste(parentId);
+		if (const std::optional<base::Uuid> parentId = document.getDefaultParentId())
+			(void)document.paste(*parentId);
 	} });
 
-	registry.add({ "edit.delete", "Delete", { "Del" }, hasSelection, {}, [&document]() -> void {
+	registry.add({ "edit.delete", "Delete", { "Del" }, canRemove, {}, [&document]() -> void {
 		(void)document.deleteWidgets(document.getSelection().getTopLevelIds());
 	} });
 

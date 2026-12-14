@@ -38,41 +38,58 @@ QColor ui::TreeRowDelegate::glyphColor(const QString& type) {
 	return GLYPH_PALETTE[hash % GLYPH_PALETTE.size()];
 }
 
-const char* ui::TreeRowDelegate::glyphIconName(const QString& type) {
-	const QString t = type.toLower();
-	QString compact = t;
+// The pictures are Lucide icons (ISC), named after the widgets they stand for.
+std::string ui::TreeRowDelegate::glyphPath(const QString& type) {
+	QString compact = type.toLower();
 	compact.remove(' ');
+
+	const char* name = "box";
 	if (compact.contains("uilistlayout"))
-		return "ui-list";
-	if (compact.contains("uigridlayout"))
-		return "grid";
-	if (compact.contains("uipagelayout"))
-		return "ui-page";
-	if (compact.contains("uitablelayout"))
-		return "ui-table";
-	if (compact.contains("uipadding"))
-		return "ui-padding";
-	if (compact.contains("uimargin"))
-		return "ui-margin";
-	if (compact.contains("uiaspectratio"))
-		return "ui-aspect";
-	if (compact.contains("uisizeconstraint"))
-		return "ui-size";
-	if (compact.contains("uiflexitem"))
-		return "ui-flex";
-	if (t.contains("scroll"))
-		return "scroll";
-	if (t.contains("textbox") || t.contains("edit") || t.contains("input"))
-		return "textbox";
-	if (t.contains("button"))
-		return "button";
-	if (t.contains("image") || t.contains("icon"))
-		return "image";
-	if (t.contains("text") || t.contains("label"))
-		return "text";
-	if (t.contains("frame") || t.contains("panel"))
-		return "frame";
-	return "box";
+		name = "layout-list";
+	else if (compact.contains("uigridlayout"))
+		name = "layout-grid";
+	else if (compact.contains("uipagelayout"))
+		name = "gallery-horizontal";
+	else if (compact.contains("uitablelayout"))
+		name = "table";
+	else if (compact.contains("uipadding"))
+		name = "square-dashed";
+	else if (compact.contains("uimargin"))
+		name = "scan";
+	else if (compact.contains("uiaspectratio"))
+		name = "ratio";
+	else if (compact.contains("uisizeconstraint"))
+		name = "scaling";
+	else if (compact.contains("uiflexitem"))
+		name = "columns-3";
+	else if (compact.contains("scroll"))
+		name = "scroll-text";
+	else if (compact.contains("slider"))
+		name = "sliders-horizontal";
+	else if (compact.contains("progress"))
+		name = "gauge";
+	else if (compact.contains("effect"))
+		name = "sparkles";
+	else if (compact.contains("preview"))
+		name = "cuboid";
+	else if (compact.contains("container"))
+		name = "package";
+	else if (compact.contains("hypertext"))
+		name = "text-quote";
+	else if (compact.contains("window"))
+		name = "app-window";
+	else if (compact.contains("textbox") || compact.contains("edit") || compact.contains("input"))
+		name = "text-cursor-input";
+	else if (compact.contains("button"))
+		name = "mouse-pointer-click";
+	else if (compact.contains("image") || compact.contains("icon"))
+		name = "image";
+	else if (compact.contains("text") || compact.contains("label"))
+		name = "type";
+	else if (compact.contains("frame") || compact.contains("panel"))
+		name = "square";
+
+	return std::string("$RGE_DATA/Icons/lucide/") + name + ".svg";
 }
 
 QSize ui::TreeRowDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const {
@@ -101,8 +118,7 @@ void ui::TreeRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& o
 	int textLeft = option.rect.left() + LEFT_PADDING;
 	if (!type.isEmpty()) {
 		const QRect glyph(textLeft, option.rect.top() + (option.rect.height() - GLYPH_SIZE) / 2, GLYPH_SIZE, GLYPH_SIZE);
-		const std::string path = std::string("$RGE_DATA/Icons/fluent/") + glyphIconName(type) + ".svg";
-		const QIcon icon = this->icons_.icon(path, GLYPH_SIZE, glyphColor(type));
+		const QIcon icon = this->icons_.icon(glyphPath(type), GLYPH_SIZE, glyphColor(type));
 		icon.paint(painter, glyph);
 		textLeft += GLYPH_SIZE + GLYPH_GAP;
 	}

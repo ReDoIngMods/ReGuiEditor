@@ -9,6 +9,7 @@
 #include <UI/Explorer/ExplorerPanel.hpp>
 #include <UI/FilePicker/FilePickerDialog.hpp>
 #include <UI/Properties/PropertiesPanel.hpp>
+#include <UI/Toolbox/ToolboxPanel.hpp>
 #include <UI/Viewport/ViewportPanel.hpp>
 #include <UI/Widgets/ConfirmDialog.hpp>
 #include <UI/Widgets/DockTitleBar.hpp>
@@ -98,6 +99,7 @@ ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 	this->setCentralWidget(this->viewport_);
 
 	this->explorer_ = new ExplorerPanel(deps.document, this->menus_, this->icons_, this);
+	this->toolbox_ = new ToolboxPanel(deps.document, this->icons_, this);
 	this->properties_ = new PropertiesPanel(deps.document, this->icons_, this);
 	this->output_ = new OutputPanel(deps.lua, this);
 	this->output_->attachToLogger();
@@ -105,13 +107,14 @@ ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 
 	// Saved with the window state, so each needs a name.
 	this->explorer_->setObjectName("ExplorerDock");
+	this->toolbox_->setObjectName("ToolboxDock");
 	this->properties_->setObjectName("PropertiesDock");
 	this->output_->setObjectName("OutputDock");
 
 	this->setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
 	this->setCorner(Qt::TopRightCorner, Qt::RightDockWidgetArea);
 
-	for (QDockWidget* dock : { static_cast<QDockWidget*>(this->explorer_), static_cast<QDockWidget*>(this->properties_), static_cast<QDockWidget*>(this->output_) })
+	for (QDockWidget* dock : { static_cast<QDockWidget*>(this->explorer_), static_cast<QDockWidget*>(this->toolbox_), static_cast<QDockWidget*>(this->properties_), static_cast<QDockWidget*>(this->output_) })
 		new DockTitleBar(*dock, this->icons_);
 
 	this->arrangeDocks();
@@ -160,17 +163,20 @@ ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 }
 
 void ui::MainWindow::arrangeDocks() {
-	for (QDockWidget* dock : { static_cast<QDockWidget*>(this->explorer_), static_cast<QDockWidget*>(this->properties_), static_cast<QDockWidget*>(this->output_) }) {
+	for (QDockWidget* dock : { static_cast<QDockWidget*>(this->explorer_), static_cast<QDockWidget*>(this->toolbox_), static_cast<QDockWidget*>(this->properties_), static_cast<QDockWidget*>(this->output_) }) {
 		dock->setFloating(false);
 		this->removeDockWidget(dock);
 	}
 
 	this->addDockWidget(Qt::RightDockWidgetArea, this->explorer_);
 	this->splitDockWidget(this->explorer_, this->properties_, Qt::Vertical);
+	this->tabifyDockWidget(this->explorer_, this->toolbox_);
 	this->addDockWidget(Qt::BottomDockWidgetArea, this->output_);
 
-	for (QDockWidget* dock : { static_cast<QDockWidget*>(this->explorer_), static_cast<QDockWidget*>(this->properties_), static_cast<QDockWidget*>(this->output_) })
+	for (QDockWidget* dock : { static_cast<QDockWidget*>(this->explorer_), static_cast<QDockWidget*>(this->toolbox_), static_cast<QDockWidget*>(this->properties_), static_cast<QDockWidget*>(this->output_) })
 		dock->show();
+
+	this->explorer_->raise();
 
 	const auto onGrid = [](double value) -> int { return static_cast<int>(value / SPACE_2) * SPACE_2; };
 	const int sideWidth = std::max(px(MIN_SIDE_DOCK_WIDTH), onGrid(this->width() * SIDE_DOCK_WIDTH_SHARE));
@@ -227,6 +233,9 @@ void ui::MainWindow::registerCommands() {
 	addPanel("panel.explorer", "Explorer", "Ctrl+1", this->explorer_);
 	addPanel("panel.properties", "Properties", "Ctrl+2", this->properties_);
 	addPanel("panel.output", "Output", "Ctrl+3", this->output_);
+	addPanel("panel.toolbox", "Toolbox", "Ctrl+4", this->toolbox_);
+
+	commands.add({ "edit.addWidget", "Add Widget...", { "Ctrl+Shift+A" }, hasLayout, {}, [this]() -> void { this->explorer_->addWidget(); } });
 
 	commands.add({ "view.resetLayout", "Reset Layout", {}, {}, {}, [this]() -> void { this->arrangeDocks(); } });
 
@@ -306,11 +315,11 @@ void ui::MainWindow::buildMenus() {
 	addCommands(fileMenu, { "", "file.runScript", "", "file.settings", "", "file.exit" });
 
 	QMenu* editMenu = bar->addMenu("&Edit");
-	addCommands(editMenu, { "edit.undo", "edit.redo", "", "edit.cut", "edit.copy", "edit.paste", "", "edit.delete" });
+	addCommands(editMenu, { "edit.undo", "edit.redo", "", "edit.addWidget", "", "edit.cut", "edit.copy", "edit.paste", "", "edit.delete" });
 
 	QMenu* viewMenu = bar->addMenu("&View");
 	QMenu* panelsMenu = viewMenu->addMenu("Panels");
-	addCommands(panelsMenu, { "panel.explorer", "panel.properties", "panel.output" });
+	addCommands(panelsMenu, { "panel.explorer", "panel.toolbox", "panel.properties", "panel.output" });
 
 	QMenu* zoomMenu = viewMenu->addMenu("Zoom");
 	addCommands(zoomMenu, { "view.zoomIn", "view.zoomOut", "view.resetZoom", "", "view.fit", "view.resetPan" });

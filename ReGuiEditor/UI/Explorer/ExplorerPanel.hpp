@@ -33,7 +33,6 @@ namespace ui {
 		LayoutFilterProxy* proxy_ = nullptr;
 		QTreeView* view_ = nullptr;
 		QLineEdit* filterEdit_ = nullptr;
-		QToolButton* createButton_ = nullptr;
 		QStackedWidget* stack_ = nullptr;
 		QLabel* emptyLabel_ = nullptr;
 
@@ -54,9 +53,13 @@ namespace ui {
 		void updatePage();
 
 		void fillCreateMenu(QMenu& menu, const base::Uuid& parentId);
+		void openAddWidgetPopup(const base::Uuid& parentId, const QPoint& globalPosition);
 		void showContextMenu(const QPoint& viewportPosition);
 		void showRootContextMenu(const QPoint& globalPosition);
 	public:
 		ExplorerPanel(editor::Document& document, Menus& menus, IconCache& icons, QWidget* parent);
+
+		// Opens the search popup for a new widget in the place the user means: the selected container, or the root. It comes up in the middle of the window.
+		void addWidget();
 	};
 }

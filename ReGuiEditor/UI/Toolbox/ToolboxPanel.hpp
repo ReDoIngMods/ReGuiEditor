@@ -1,0 +1,40 @@
+#pragma once
+#include <Editor/Document/LayoutTypes.hpp>
+
+#include <QtWidgets/QDockWidget>
+#include <QtWidgets/QListWidget>
+
+#include <vector>
+
+class QLineEdit;
+
+namespace editor {
+	class Document;
+}
+
+namespace ui {
+	class IconCache;
+
+	// The widget types as a list: a click adds one where the selection says, a drag drops it on the Explorer or the canvas.
+	class ToolboxList final : public QListWidget {
+	public:
+		explicit ToolboxList(QWidget* parent) : QListWidget(parent) {}
+
+	protected:
+		[[nodiscard]] QMimeData* mimeData(const QList<QListWidgetItem*>& items) const override;
+	};
+
+	class ToolboxPanel : public QDockWidget {
+		editor::Document& document_;
+		IconCache& icons_;
+
+		QLineEdit* search_ = nullptr;
+		ToolboxList* list_ = nullptr;
+		std::vector<editor::WidgetTypeInfo> types_;
+
+		void reload();
+		void fill();
+	public:
+		ToolboxPanel(editor::Document& document, IconCache& icons, QWidget* parent);
+	};
+}

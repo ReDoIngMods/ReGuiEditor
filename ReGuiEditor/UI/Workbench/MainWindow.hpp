@@ -60,6 +60,7 @@ namespace scripting {
 
 namespace ui {
 	class ExplorerPanel;
+	class ToolboxPanel;
 	class OutputPanel;
 	class TitleBar;
 	class PropertiesPanel;
@@ -111,6 +112,7 @@ namespace ui {
 
 		ViewportPanel* viewport_ = nullptr;
 		ExplorerPanel* explorer_ = nullptr;
+		ToolboxPanel* toolbox_ = nullptr;
 		PropertiesPanel* properties_ = nullptr;
 		OutputPanel* output_ = nullptr;
 		SettingsDialog* settings_ = nullptr;

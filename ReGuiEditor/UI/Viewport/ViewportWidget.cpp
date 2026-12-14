@@ -10,6 +10,8 @@
 #include <Editor/Document/Document.hpp>
 #include <Editor/Document/Selection.hpp>
 
+#include <UI/Explorer/LayoutTreeModel.hpp>
+
 #include <GameGui/GameGui.hpp>
 
 #include <Render/Renderer.hpp>
@@ -17,8 +19,12 @@
 #include <Scripting/LuaRuntime.hpp>
 
 #include <QtCore/QMetaObject>
+#include <QtCore/QMimeData>
 #include <QtCore/QTimer>
 #include <QtGui/QCursor>
+#include <QtGui/QDragEnterEvent>
+#include <QtGui/QDragMoveEvent>
+#include <QtGui/QDropEvent>
 #include <QtGui/QKeyEvent>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QResizeEvent>
@@ -40,6 +46,7 @@ ui::ViewportWidget::ViewportWidget(editor::Document& document, rend::Renderer& r
 	this->setAttribute(Qt::WA_NoSystemBackground);
 	this->setAttribute(Qt::WA_OpaquePaintEvent);
 	this->setMouseTracking(true);
+	this->setAcceptDrops(true);
 	this->setFocusPolicy(Qt::ClickFocus);
 	this->setMinimumSize(64, 64);
 
@@ -427,6 +434,42 @@ void ui::ViewportWidget::mouseReleaseEvent(QMouseEvent* event) {
 	this->isPickCandidate_ = false;
 	this->updateCursor(position);
 	this->requestRedraw(false);
+}
+
+void ui::ViewportWidget::dragEnterEvent(QDragEnterEvent* event) {
+	if (event->mimeData()->hasFormat(LayoutTreeModel::TYPE_MIME_TYPE) && this->document_.hasLayout())
+		event->acceptProposedAction();
+}
+
+void ui::ViewportWidget::dragMoveEvent(QDragMoveEvent* event) {
+	event->acceptProposedAction();
+}
+
+// A widget type dropped on the canvas becomes a child of the widget under the drop (or of its parent when that one takes no children), at the place of the drop.
+void ui::ViewportWidget::dropEvent(QDropEvent* event) {
+	const QMimeData* data = event->mimeData();
+	if (!data->hasFormat(LayoutTreeModel::TYPE_MIME_TYPE) || !this->document_.getLayoutTree())
+		return;
+
+	const QPointF content = this->camera_.viewToContent(event->position());
+	const std::optional<base::Uuid> hit = this->document_.getWidgetUnderMouse(static_cast<float>(content.x()), static_cast<float>(content.y()));
+	const std::optional<base::Uuid> parentId = hit ? this->document_.getContainerFor(*hit) : std::optional<base::Uuid>(this->document_.getLayoutTree()->uniqueId);
+	if (!parentId)
+		return;
+
+	event->acceptProposedAction();
+	if (!this->document_.createWidget(*parentId, data->data(LayoutTreeModel::TYPE_MIME_TYPE).toStdString()))
+		return;
+
+	// The new widget is selected, so its parent's bounds are the ones to measure the drop from.
+	const editor::Selection& selection = this->document_.getSelection();
+	if (!selection.getParentBounds())
+		return;
+
+	editor::PropertyValue position;
+	position.hasValue = true;
+	position.numbers = { 0.0, std::round(content.x() - selection.getParentBounds()->x), 0.0, std::round(content.y() - selection.getParentBounds()->y) };
+	(void)this->document_.getSelection().setPropertyValue("position", position);
 }
 
 void ui::ViewportWidget::keyPressEvent(QKeyEvent* event) {

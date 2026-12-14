@@ -6,6 +6,7 @@
 #include <QtWidgets/QStyledItemDelegate>
 
 #include <array>
+#include <string>
 
 namespace ui {
 	class IconCache;
@@ -23,9 +24,11 @@ namespace ui {
 
 		IconCache& icons_;
 
-		[[nodiscard]] static QColor glyphColor(const QString& type);
-		[[nodiscard]] static const char* glyphIconName(const QString& type);
 	public:
+		// The colour and the picture of a widget type, by its display name. The add menus use them too.
+		[[nodiscard]] static QColor glyphColor(const QString& type);
+		[[nodiscard]] static std::string glyphPath(const QString& type);
+
 		TreeRowDelegate(IconCache& icons, QObject* parent) : QStyledItemDelegate(parent), icons_(icons) {}
 
 		void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;

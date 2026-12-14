@@ -89,6 +89,12 @@ namespace editor {
 
 		[[nodiscard]] static const editor::LayoutTreeNode* findLayoutNode(const editor::LayoutTreeNode& node, const base::Uuid& uniqueId);
 
+		// Where a new widget goes when the user did not say: the selected widget if it takes children, otherwise its parent, otherwise the root. Empty without a layout.
+		[[nodiscard]] std::optional<base::Uuid> getDefaultParentId() const;
+
+		// The widget itself when it takes children, otherwise its parent; the root for a widget that is not in the tree. Empty without a layout.
+		[[nodiscard]] std::optional<base::Uuid> getContainerFor(const base::Uuid& uniqueId) const;
+
 		// Null when the widget type has no info. Valid until the tree changes.
 		[[nodiscard]] std::shared_ptr<const editor::PropertySchema> getWidgetInfo(const std::string& type);
 

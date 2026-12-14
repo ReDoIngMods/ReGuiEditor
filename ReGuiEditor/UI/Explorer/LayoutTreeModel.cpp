@@ -45,9 +45,21 @@ const editor::LayoutTreeNode* ui::LayoutTreeModel::getRoot() const {
 
 const editor::LayoutTreeNode* ui::LayoutTreeModel::nodeFor(const QModelIndex& index) const {
 	if (!index.isValid())
-		return this->getRoot();
+		return nullptr;
 
 	return static_cast<const editor::LayoutTreeNode*>(index.internalPointer());
+}
+
+const editor::LayoutTreeNode* ui::LayoutTreeModel::nodeOrRoot(const QModelIndex& index) const {
+	return index.isValid() ? this->nodeFor(index) : this->getRoot();
+}
+
+int ui::LayoutTreeModel::rowOf(const editor::LayoutTreeNode& node) const {
+	const auto parentFound = this->parents_.find(&node);
+	if (parentFound == this->parents_.end())
+		return 0;
+
+	return static_cast<int>(&node - parentFound->second->children.data());
 }
 
 void ui::LayoutTreeModel::reload() {
@@ -73,14 +85,7 @@ QModelIndex ui::LayoutTreeModel::indexForId(const base::Uuid& id) const {
 	if (found == this->nodesById_.end())
 		return {};
 
-	const editor::LayoutTreeNode* node = found->second;
-	const auto parentFound = this->parents_.find(node);
-	if (parentFound == this->parents_.end())
-		return {};
-
-	const editor::LayoutTreeNode* parent = parentFound->second;
-	const int row = static_cast<int>(node - parent->children.data());
-	return this->createIndex(row, 0, node);
+	return this->createIndex(this->rowOf(*found->second), 0, found->second);
 }
 
 base::Uuid ui::LayoutTreeModel::getRootId() const {
@@ -91,6 +96,12 @@ base::Uuid ui::LayoutTreeModel::getRootId() const {
 QModelIndex ui::LayoutTreeModel::index(int row, int column, const QModelIndex& parent) const {
 	if (row < 0 || column != 0)
 		return {};
+
+	// The root of the layout is the only top level row.
+	if (!parent.isValid()) {
+		const editor::LayoutTreeNode* root = this->getRoot();
+		return root && row == 0 ? this->createIndex(0, 0, root) : QModelIndex();
+	}
 
 	const editor::LayoutTreeNode* parentNode = this->nodeFor(parent);
 	if (!parentNode || static_cast<size_t>(row) >= parentNode->children.size())
@@ -109,18 +120,15 @@ QModelIndex ui::LayoutTreeModel::parent(const QModelIndex& child) const {
 		return {};
 
 	const editor::LayoutTreeNode* parent = parentFound->second;
-	const auto grandParentFound = this->parents_.find(parent);
-	if (grandParentFound == this->parents_.end())
-		return {};
-
-	const editor::LayoutTreeNode* grandParent = grandParentFound->second;
-	const int row = static_cast<int>(parent - grandParent->children.data());
-	return this->createIndex(row, 0, parent);
+	return this->createIndex(this->rowOf(*parent), 0, parent);
 }
 
 int ui::LayoutTreeModel::rowCount(const QModelIndex& parent) const {
 	if (parent.isValid() && parent.column() != 0)
 		return 0;
+
+	if (!parent.isValid())
+		return this->getRoot() ? 1 : 0;
 
 	const editor::LayoutTreeNode* node = this->nodeFor(parent);
 	return node ? static_cast<int>(node->children.size()) : 0;
@@ -153,19 +161,24 @@ Qt::ItemFlags ui::LayoutTreeModel::flags(const QModelIndex& index) const {
 	if (!index.isValid())
 		return Qt::ItemIsDropEnabled;
 
-	Qt::ItemFlags flags = Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsDragEnabled;
-	if (this->nodeFor(index)->allowsChildren)
+	// The root cannot be moved or deleted.
+	const editor::LayoutTreeNode* node = this->nodeFor(index);
+	Qt::ItemFlags flags = Qt::ItemIsEnabled | Qt::ItemIsSelectable;
+	if (node != this->getRoot())
+		flags |= Qt::ItemIsDragEnabled;
+
+	if (node->allowsChildren)
 		flags |= Qt::ItemIsDropEnabled;
 
 	return flags;
 }
 
 Qt::DropActions ui::LayoutTreeModel::supportedDropActions() const {
-	return Qt::MoveAction;
+	return Qt::MoveAction | Qt::CopyAction;
 }
 
 QStringList ui::LayoutTreeModel::mimeTypes() const {
-	return { MIME_TYPE };
+	return { MIME_TYPE, TYPE_MIME_TYPE };
 }
 
 QMimeData* ui::LayoutTreeModel::mimeData(const QModelIndexList& indexes) const {
@@ -196,7 +209,7 @@ std::optional<ui::LayoutTreeModel::DropTarget> ui::LayoutTreeModel::resolveDrop(
 		return std::nullopt;
 
 	const editor::LayoutTreeNode& source = *sourceFound->second;
-	const editor::LayoutTreeNode& parentNode = *this->nodeFor(parent);
+	const editor::LayoutTreeNode& parentNode = *this->nodeOrRoot(parent);
 	if (!parentNode.allowsChildren)
 		return std::nullopt;
 
@@ -216,10 +229,23 @@ std::optional<ui::LayoutTreeModel::DropTarget> ui::LayoutTreeModel::resolveDrop(
 }
 
 bool ui::LayoutTreeModel::canDropMimeData(const QMimeData* data, Qt::DropAction action, int row, int, const QModelIndex& parent) const {
+	if (data && data->hasFormat(TYPE_MIME_TYPE)) {
+		const editor::LayoutTreeNode* parentNode = this->nodeOrRoot(parent);
+		return parentNode && parentNode->allowsChildren;
+	}
+
 	return action == Qt::MoveAction && this->resolveDrop(data, row, parent).has_value();
 }
 
 bool ui::LayoutTreeModel::dropMimeData(const QMimeData* data, Qt::DropAction action, int row, int, const QModelIndex& parent) {
+	if (data && data->hasFormat(TYPE_MIME_TYPE)) {
+		const editor::LayoutTreeNode* parentNode = this->nodeOrRoot(parent);
+		if (parentNode && parentNode->allowsChildren)
+			static_cast<void>(this->document_.createWidget(parentNode->uniqueId, data->data(TYPE_MIME_TYPE).toStdString()));
+
+		return false;
+	}
+
 	if (action != Qt::MoveAction)
 		return false;
 

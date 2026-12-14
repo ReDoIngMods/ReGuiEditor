@@ -192,6 +192,8 @@
     <ClCompile Include="UI\Properties\NumbersEditor.cpp" />
     <ClCompile Include="UI\Properties\StringEditor.cpp" />
     <ClCompile Include="UI\Properties\EnumEditor.cpp" />
+    <ClCompile Include="UI\Explorer\AddWidgetPopup.cpp" />
+    <ClCompile Include="UI\Toolbox\ToolboxPanel.cpp" />
     <ClCompile Include="UI\Properties\ObjectEditor.cpp" />
     <ClCompile Include="UI\Widgets\BusyDialog.cpp" />
     <ClCompile Include="UI\Widgets\BusySpinner.cpp" />
@@ -432,6 +434,8 @@
     <ClInclude Include="UI\Properties\NumbersEditor.hpp" />
     <ClInclude Include="UI\Properties\StringEditor.hpp" />
     <ClInclude Include="UI\Properties\EnumEditor.hpp" />
+    <ClInclude Include="UI\Explorer\AddWidgetPopup.hpp" />
+    <ClInclude Include="UI\Toolbox\ToolboxPanel.hpp" />
     <ClInclude Include="UI\Properties\ObjectEditor.hpp" />
     <ClInclude Include="UI\Widgets\BusyDialog.hpp" />
     <ClInclude Include="UI\Widgets\BusySpinner.hpp" />

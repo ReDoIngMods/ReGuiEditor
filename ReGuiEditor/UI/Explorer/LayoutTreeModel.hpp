@@ -22,7 +22,7 @@ namespace ui {
 		}
 	};
 
-	// The root of the layout is not a row; its children are the top level rows.
+	// The root of the layout is the only top level row; it cannot be moved or deleted.
 	class LayoutTreeModel : public QAbstractItemModel {
 		Q_OBJECT
 
@@ -34,6 +34,8 @@ namespace ui {
 
 		[[nodiscard]] const editor::LayoutTreeNode* getRoot() const;
 		[[nodiscard]] const editor::LayoutTreeNode* nodeFor(const QModelIndex& index) const;
+		[[nodiscard]] const editor::LayoutTreeNode* nodeOrRoot(const QModelIndex& index) const;
+		[[nodiscard]] int rowOf(const editor::LayoutTreeNode& node) const;
 
 		// The new parent and the 1-based index among its children without the dragged widget.
 		struct DropTarget {
@@ -51,6 +53,9 @@ namespace ui {
 		static constexpr int TYPE_ROLE = Qt::UserRole + 1;
 		static constexpr int NAME_ROLE = Qt::UserRole + 2; // the real name, empty when unnamed
 		static constexpr const char* MIME_TYPE = "application/x-regui-widget";
+
+		// What the toolbox drags: the type name of a widget to create where it is dropped.
+		static constexpr const char* TYPE_MIME_TYPE = "application/x-regui-widget-type";
 
 		LayoutTreeModel(editor::Document& document, QObject* parent);
 

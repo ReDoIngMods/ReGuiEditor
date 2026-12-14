@@ -1,5 +1,6 @@
 #include "ExplorerPanel.hpp"
 
+#include "AddWidgetPopup.hpp"
 #include "LayoutFilterProxy.hpp"
 #include "LayoutTreeModel.hpp"
 #include "TreeRowDelegate.hpp"
@@ -7,6 +8,7 @@
 #include <Editor/Document/Document.hpp>
 
 #include <UI/Widgets/IconCache.hpp>
+#include <UI/Widgets/Scale.hpp>
 #include <UI/Widgets/Spacing.hpp>
 #include <UI/Workbench/Menus.hpp>
 
@@ -51,13 +53,6 @@ void ui::ExplorerPanel::buildUi() {
 	this->filterEdit_->setPlaceholderText("Filter workspace");
 	toolbar->addWidget(this->filterEdit_, 1);
 
-	this->createButton_ = new QToolButton(bar);
-	this->createButton_->setIcon(this->icons_.icon("$RGE_DATA/Icons/fluent/add.svg", 16, QColor(0xE3, 0xE5, 0xE8)));
-	this->createButton_->setIconSize(QSize(16, 16));
-	this->createButton_->setToolTip("Create a widget in the root");
-	this->createButton_->setPopupMode(QToolButton::InstantPopup);
-	this->createButton_->setMenu(new QMenu(this->createButton_));
-	toolbar->addWidget(this->createButton_);
 	layout->addWidget(bar);
 
 	this->model_ = new LayoutTreeModel(this->document_, this);
@@ -101,13 +96,6 @@ void ui::ExplorerPanel::buildUi() {
 }
 
 void ui::ExplorerPanel::connectSignals() {
-	QMenu* createMenu = this->createButton_->menu();
-	QObject::connect(createMenu, &QMenu::aboutToShow, this, [this, createMenu]() -> void {
-		createMenu->clear();
-		if (this->document_.getLayoutTree())
-			this->fillCreateMenu(*createMenu, this->model_->getRootId());
-	});
-
 	QObject::connect(this->filterEdit_, &QLineEdit::textChanged, this, [this](const QString& text) -> void {
 		this->onFilterChanged(text);
 	});
@@ -159,7 +147,6 @@ void ui::ExplorerPanel::onTreeChanged() {
 
 	this->syncSelectionFromDocument(false);
 	this->updatePage();
-	this->createButton_->setEnabled(this->document_.getLayoutTree().has_value());
 }
 
 void ui::ExplorerPanel::onFilterChanged(const QString& text) {
@@ -249,9 +236,6 @@ void ui::ExplorerPanel::updatePage() {
 	if (!tree) {
 		title = "No layout loaded";
 		hint = "Open one from File &gt; Open Layout.";
-	} else if (tree->children.empty()) {
-		title = "Layout is empty";
-		hint = "Right-click to create a widget.";
 	} else if (this->proxy_->rowCount() == 0) {
 		title = "No widget matches the filter.";
 	}
@@ -263,6 +247,21 @@ void ui::ExplorerPanel::updatePage() {
 
 	this->emptyLabel_->setText(hint.isEmpty() ? title : QString("<b>%1</b><br>%2").arg(title, hint));
 	this->stack_->setCurrentWidget(this->emptyLabel_);
+}
+
+void ui::ExplorerPanel::openAddWidgetPopup(const base::Uuid& parentId, const QPoint& globalPosition) {
+	AddWidgetPopup::open(this, this->icons_, this->document_.getCreatableWidgetTypes(parentId), globalPosition, [this, parentId](const std::string& type) -> void {
+		static_cast<void>(this->document_.createWidget(parentId, type));
+	});
+}
+
+void ui::ExplorerPanel::addWidget() {
+	const std::optional<base::Uuid> parentId = this->document_.getDefaultParentId();
+	if (!parentId)
+		return;
+
+	const QPoint center = this->window()->geometry().center();
+	this->openAddWidgetPopup(*parentId, QPoint(center.x() - px(144), center.y() - px(180)));
 }
 
 void ui::ExplorerPanel::fillCreateMenu(QMenu& menu, const base::Uuid& parentId) {
@@ -309,6 +308,9 @@ void ui::ExplorerPanel::showContextMenu(const QPoint& viewportPosition) {
 		return;
 
 	QMenu menu(this);
+	QObject::connect(menu.addAction("Add Widget..."), &QAction::triggered, this, [this, rowId, position = this->view_->viewport()->mapToGlobal(viewportPosition)]() -> void {
+		this->openAddWidgetPopup(*rowId, position);
+	});
 	this->fillCreateMenu(*menu.addMenu("Create"), *rowId);
 	menu.addSeparator();
 
@@ -330,6 +332,9 @@ void ui::ExplorerPanel::showRootContextMenu(const QPoint& globalPosition) {
 		return;
 
 	QMenu menu(this);
+	QObject::connect(menu.addAction("Add Widget..."), &QAction::triggered, this, [this, globalPosition]() -> void {
+		this->openAddWidgetPopup(this->model_->getRootId(), globalPosition);
+	});
 	this->fillCreateMenu(*menu.addMenu("Create"), this->model_->getRootId());
 
 	if (QAction* action = this->menus_.actionFor("edit.paste"))

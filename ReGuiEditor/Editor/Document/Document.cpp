@@ -227,6 +227,43 @@ const editor::LayoutTreeNode* editor::Document::findLayoutNode(const editor::Lay
 	return nullptr;
 }
 
+// The parent of `target` in the subtree of `node`, or null.
+[[nodiscard]] static const editor::LayoutTreeNode* findParentNode(const editor::LayoutTreeNode& node, const base::Uuid& target) {
+	for (const editor::LayoutTreeNode& child : node.children) {
+		if (child.uniqueId == target)
+			return &node;
+
+		if (const editor::LayoutTreeNode* found = findParentNode(child, target))
+			return found;
+	}
+
+	return nullptr;
+}
+
+std::optional<base::Uuid> editor::Document::getContainerFor(const base::Uuid& uniqueId) const {
+	if (!this->layoutTree_)
+		return std::nullopt;
+
+	const editor::LayoutTreeNode& root = *this->layoutTree_;
+	const editor::LayoutTreeNode* node = editor::Document::findLayoutNode(root, uniqueId);
+	if (!node)
+		return root.uniqueId;
+
+	if (node->allowsChildren)
+		return node->uniqueId;
+
+	const editor::LayoutTreeNode* parent = findParentNode(root, uniqueId);
+	return parent ? parent->uniqueId : root.uniqueId;
+}
+
+std::optional<base::Uuid> editor::Document::getDefaultParentId() const {
+	if (!this->layoutTree_)
+		return std::nullopt;
+
+	const std::optional<base::Uuid>& selected = this->selection_.getId();
+	return selected ? this->getContainerFor(*selected) : std::optional<base::Uuid>(this->layoutTree_->uniqueId);
+}
+
 std::optional<base::Uuid> editor::Document::getWidgetUnderMouse(float x, float y) {
 	scripting::LuaClassInstance* loader = this->getLoader();
 	if (!loader)
