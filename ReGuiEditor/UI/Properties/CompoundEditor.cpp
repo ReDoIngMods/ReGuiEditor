@@ -93,14 +93,19 @@ QString ui::CompoundEditor::format(const Spec& spec) const {
 	return spec.children.front().children.empty() ? "{" + parts.join(", ") + "}" : parts.join(", ");
 }
 
-std::vector<double> ui::CompoundEditor::parseNumbers(const QString& text) {
-	static const QRegularExpression NUMBER(R"([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)");
+std::vector<ui::CompoundEditor::Token> ui::CompoundEditor::parseTokens(const QString& text) {
+	// A number, and after it an s (scale) or o (offset) that says which part of a UDim it is.
+	static const QRegularExpression TOKEN(R"(([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*([sSoO](?![A-Za-z]))?)");
 
-	std::vector<double> numbers;
-	for (const QRegularExpressionMatch& match : NUMBER.globalMatch(text))
-		numbers.push_back(match.captured().toDouble());
+	std::vector<Token> tokens;
+	for (const QRegularExpressionMatch& match : TOKEN.globalMatch(text)) {
+		Token token;
+		token.value = match.captured(1).toDouble();
+		token.unit = match.captured(2).isEmpty() ? '\0' : match.captured(2).front().toLower().toLatin1();
+		tokens.push_back(token);
+	}
 
-	return numbers;
+	return tokens;
 }
 
 void ui::CompoundEditor::collectLeaves(const Spec& spec, std::vector<const Spec*>& leaves) {
@@ -213,23 +218,65 @@ void ui::CompoundEditor::build(const Spec& spec, QWidget* parent, QVBoxLayout* i
 }
 
 void ui::CompoundEditor::applyText(const Spec& spec, const QString& text) {
-	const std::vector<double> numbers = parseNumbers(text);
-	if (numbers.empty()) {
+	const std::vector<Token> tokens = parseTokens(text);
+	if (tokens.empty()) {
 		this->refresh();
 		return;
 	}
 
 	std::vector<const Spec*> leaves;
 	collectLeaves(spec, leaves);
+	const bool isUDim = std::ranges::any_of(leaves, [](const Spec* leaf) -> bool { return leaf->isOffset; });
 
-	for (size_t index = 0; index < leaves.size(); ++index) {
-		if (numbers.size() == 1) {
-			// One number: every part of a vector. For a UDim a fraction up to 1 is most likely a scale, anything else pixels.
-			const bool isUDim = std::ranges::any_of(leaves, [](const Spec* leaf) -> bool { return leaf->isOffset; });
-			const bool isScale = numbers.front() > 0.0 && numbers.front() <= 1.0;
-			this->value_.numbers[leaves[index]->first] = isUDim && leaves[index]->isOffset == isScale ? 0.0 : numbers.front();
-		} else if (index < numbers.size()) {
-			this->value_.numbers[leaves[index]->first] = numbers[index];
+	const auto set = [this](const Spec* leaf, double value) -> void { this->value_.numbers[leaf->first] = value; };
+
+	if (!isUDim) {
+		// Vectors: one number goes everywhere, several fill the parts in order.
+		for (size_t index = 0; index < leaves.size(); ++index) {
+			if (tokens.size() == 1)
+				set(leaves[index], tokens.front().value);
+			else if (index < tokens.size())
+				set(leaves[index], tokens[index].value);
+		}
+
+		this->commit();
+		return;
+	}
+
+	// UDims come as scale and offset one after the other.
+	// One number for a UDim, or one for each axis of a UDim2: 2s is a scale and 16o an offset; without a letter a fraction up to 1 is most likely a scale, anything else pixels.
+	const bool isPerAxis = leaves.size() == 4 && tokens.size() == 2;
+	if (tokens.size() == 1 || isPerAxis) {
+		for (size_t index = 0; index + 1 < leaves.size(); index += 2) {
+			const Token& token = isPerAxis ? tokens[index / 2] : tokens.front();
+			const bool isScale = token.unit == 's' || (token.unit == '\0' && token.value > 0.0 && token.value <= 1.0);
+			set(leaves[index], isScale ? token.value : 0.0);
+			set(leaves[index + 1], isScale ? 0.0 : token.value);
+		}
+
+		this->commit();
+		return;
+	}
+
+	size_t cursor = 0;
+	for (size_t index = 0; index + 1 < leaves.size() && cursor < tokens.size(); index += 2) {
+		const Token first = tokens[cursor++];
+		const Token* second = cursor < tokens.size() ? &tokens[cursor] : nullptr;
+
+		// A letter on either number says which is which; without letters the scale comes first.
+		const bool isFirstOffset = first.unit == 'o' || (first.unit == '\0' && second && second->unit == 's');
+		if (isFirstOffset) {
+			set(leaves[index + 1], first.value);
+			if (second && second->unit != 'o') {
+				set(leaves[index], second->value);
+				++cursor;
+			}
+		} else {
+			set(leaves[index], first.value);
+			if (second && second->unit != 's') {
+				set(leaves[index + 1], second->value);
+				++cursor;
+			}
 		}
 	}
 
