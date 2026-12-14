@@ -349,18 +349,17 @@ void ui::ViewportWidget::placeSelection(const QRectF& area, bool withSize) {
 	// The new widget was just selected; its bounds and its parent's come with the next read.
 	this->document_.refreshNow();
 
+	// The root interface has no bounds of its own: it is the whole canvas, so a widget in it counts from the top left corner.
 	const editor::Selection& selection = this->document_.getSelection();
-	if (!selection.getParentBounds()) {
-		LOG_WARNING(CATEGORY_UI, "The new widget could not be placed: its parent has no bounds.");
-		return;
-	}
+	const double parentX = selection.getParentBounds() ? selection.getParentBounds()->x : 0.0;
+	const double parentY = selection.getParentBounds() ? selection.getParentBounds()->y : 0.0;
 
 	// Canvas pixels to layout units, which is what the properties hold.
 	const double scale = this->getCanvasSize().height() / LAYOUT_VIEW_HEIGHT;
 
 	editor::PropertyValue position;
 	position.hasValue = true;
-	position.numbers = { 0.0, std::round((area.left() - selection.getParentBounds()->x) / scale), 0.0, std::round((area.top() - selection.getParentBounds()->y) / scale) };
+	position.numbers = { 0.0, std::round((area.left() - parentX) / scale), 0.0, std::round((area.top() - parentY) / scale) };
 	(void)this->document_.getSelection().setPropertyValue("position", position);
 
 	if (!withSize)
