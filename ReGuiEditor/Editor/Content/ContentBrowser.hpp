@@ -46,7 +46,7 @@ namespace editor {
 		// Text of the button that confirms; "Open" when empty.
 		std::string confirmText;
 
-		// What the file name field starts with, and the ending added to a name typed without one (e.g. ".relayout").
+		// What the file name field starts with, and the ending added to a name typed without one (e.g. ".regui").
 		std::string defaultFileName;
 		std::string defaultExtension;
 

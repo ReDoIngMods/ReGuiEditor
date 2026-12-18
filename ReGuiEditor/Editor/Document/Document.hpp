@@ -71,7 +71,7 @@ namespace editor {
 		// Re-reads tree, selection and history now.
 		void refreshNow();
 
-		// The Lua Loader reads a `.relayout`, and converts a JsonGui `.gui` or a GuiInterface `.layout`.
+		// The Lua Loader reads a `.regui`, and converts a JsonGui `.gui` or a GuiInterface `.layout`.
 		[[nodiscard]] bool loadLayout(const std::filesystem::path& layoutPath);
 
 		// Starts an empty layout: a ReGuiInterface with nothing in it, and no file. Saving asks where to put it.

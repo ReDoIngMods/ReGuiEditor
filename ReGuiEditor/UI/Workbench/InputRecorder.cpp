@@ -96,7 +96,7 @@ bool ui::InputRecorder::start(std::string& error) {
 		return false;
 	}
 
-	this->startLayout_ = (directory + "/session.start.relayout").toStdString();
+	this->startLayout_ = (directory + "/session.start.regui").toStdString();
 
 	std::string exportError;
 	if (this->document_.hasLayout() && !this->document_.exportLayout(this->startLayout_, "relayout", exportError)) {
@@ -128,7 +128,7 @@ bool ui::InputRecorder::stop(std::string& path, std::string& error) {
 	const std::string recordingPath = (directory + "/input-" + name + ".rgrec").toStdString();
 	std::string keptLayout;
 	if (!this->startLayout_.empty()) {
-		keptLayout = (directory + "/input-" + name + ".start.relayout").toStdString();
+		keptLayout = (directory + "/input-" + name + ".start.regui").toStdString();
 		QFile::remove(QString::fromStdString(keptLayout));
 		if (!QFile::copy(QString::fromStdString(this->startLayout_), QString::fromStdString(keptLayout))) {
 			error = "The layout the recording started from could not be kept.";

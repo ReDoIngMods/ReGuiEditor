@@ -412,7 +412,7 @@ void ui::MainWindow::openLayout() {
 	request.title = "Open Layout";
 	request.defaultPath = this->lastLayoutPath_.parent_path().string();
 	request.defaultContentPath = this->lastLayoutContentPath_;
-	request.extensions = { ".relayout", ".gui", ".layout" };
+	request.extensions = { ".regui", ".gui", ".layout" };
 
 	const std::optional<editor::FilePickerResult> result = FilePickerDialog::pick(this, this->deps_.browser, request, this->icons_, this->thumbnails_, this->fileIcons_);
 	if (!result)

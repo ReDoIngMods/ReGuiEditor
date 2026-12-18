@@ -30,7 +30,7 @@ const char* editor::LayoutFiles::getExtension(editor::LayoutFormat format) {
 	switch (format) {
 	case editor::LayoutFormat::JsonGui: return ".gui";
 	case editor::LayoutFormat::GuiInterface: return ".layout";
-	default: return ".relayout";
+	default: return ".regui";
 	}
 }
 
@@ -57,7 +57,7 @@ bool editor::LayoutFiles::open(const std::filesystem::path& path, std::string& e
 bool editor::LayoutFiles::save(const std::filesystem::path& target, std::string& error) {
 	const std::optional<editor::LayoutFormat> format = editor::LayoutFiles::getFormat(target);
 	if (!format) {
-		error = "Layouts are saved as .relayout, .gui or .layout files.";
+		error = "Layouts are saved as .regui, .gui or .layout files.";
 		return false;
 	}
 

@@ -58,7 +58,7 @@ reguieditor.document = {}
 ---@return { hasLayout: boolean, path: string, isDirty: boolean, canUndo: boolean, canRedo: boolean, canPaste: boolean, format: string } 
 function reguieditor.document.state() end
 
----Opens a layout: a .relayout, a JsonGui .gui or a GuiInterface .layout. Paths may start with $GAME_DATA, $SURVIVAL_DATA, $CHALLENGE_DATA or $CONTENT_<mod id>.
+---Opens a layout: a .regui, a JsonGui .gui or a GuiInterface .layout. Paths may start with $GAME_DATA, $SURVIVAL_DATA, $CHALLENGE_DATA or $CONTENT_<mod id>.
 ---Called with one table of named parameters, or with the parameters in order.
 ---@param path string The file to open.
 ---@param discard? boolean Throw away unsaved changes of the layout that is open. Without it an unsaved layout makes this fail.
@@ -68,7 +68,7 @@ function reguieditor.document.open(path, discard) end
 
 ---Saves the layout. A layout from the game's files, or one that has no known file ending, needs a path.
 ---Called with one table of named parameters, or with the parameters in order.
----@param path? string Where to save it (.relayout, .gui or .layout choose the format); the open file when left out.
+---@param path? string Where to save it (.regui, .gui or .layout choose the format); the open file when left out.
 ---@return { hasLayout: boolean, path: string, isDirty: boolean, canUndo: boolean, canRedo: boolean, canPaste: boolean, format: string } The state after saving.
 ---@overload fun(parameters: { path?: string }): { hasLayout: boolean, path: string, isDirty: boolean, canUndo: boolean, canRedo: boolean, canPaste: boolean, format: string }
 function reguieditor.document.save(path) end

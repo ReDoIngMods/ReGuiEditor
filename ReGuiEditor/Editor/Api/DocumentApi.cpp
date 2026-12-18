@@ -409,7 +409,7 @@ void editor::registerDocumentApi(scripting::ApiRegistry& api, const DocumentApiD
 	ApiHelpers::add(api, "document.state", "Which layout is open, and whether it has unsaved changes.", {}, stateType, "", true, false,
 		[&document](const JSONValue&) -> ApiResult { return ApiResult::ok(describeState(document)); });
 
-	ApiHelpers::add(api, "document.open", "Opens a layout: a .relayout, a JsonGui .gui or a GuiInterface .layout. Paths may start with $GAME_DATA, $SURVIVAL_DATA, $CHALLENGE_DATA or $CONTENT_<mod id>.",
+	ApiHelpers::add(api, "document.open", "Opens a layout: a .regui, a JsonGui .gui or a GuiInterface .layout. Paths may start with $GAME_DATA, $SURVIVAL_DATA, $CHALLENGE_DATA or $CONTENT_<mod id>.",
 		{ ApiHelpers::param("path", "string", "The file to open."), ApiHelpers::param("discard", "boolean", "Throw away unsaved changes of the layout that is open. Without it an unsaved layout makes this fail.", false) },
 		stateType, "The state after opening.", false, true,
 		[&document](const JSONValue& arguments) -> ApiResult {
@@ -425,7 +425,7 @@ void editor::registerDocumentApi(scripting::ApiRegistry& api, const DocumentApiD
 		});
 
 	ApiHelpers::add(api, "document.save", "Saves the layout. A layout from the game's files, or one that has no known file ending, needs a path.",
-		{ ApiHelpers::param("path", "string", "Where to save it (.relayout, .gui or .layout choose the format); the open file when left out.", false) },
+		{ ApiHelpers::param("path", "string", "Where to save it (.regui, .gui or .layout choose the format); the open file when left out.", false) },
 		stateType, "The state after saving.", false, true,
 		[&document](const JSONValue& arguments) -> ApiResult {
 			if (!document.hasLayout())
@@ -439,7 +439,7 @@ void editor::registerDocumentApi(scripting::ApiRegistry& api, const DocumentApiD
 				return ApiResult::fail("The game's own files are read-only. Pass a path inside a mod.");
 
 			if (!editor::LayoutFiles::getFormat(target))
-				return ApiResult::fail("The file needs the ending .relayout, .gui or .layout.");
+				return ApiResult::fail("The file needs the ending .regui, .gui or .layout.");
 
 			std::string error;
 			editor::LayoutFiles files(document);

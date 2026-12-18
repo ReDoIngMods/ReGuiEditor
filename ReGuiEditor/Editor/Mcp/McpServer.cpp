@@ -27,7 +27,7 @@ constexpr const char* INSTRUCTIONS =
 	"Widgets are named by their id, a text such as \"4f0b...\", which document_tree, widget_find and widget_create return. "
 	"Start with document_state, then document_open or document_tree. Property values: strings, numbers, booleans; UDim is { scale, offset }, "
 	"Vector2 { x, y }, Vector3 { x, y, z }, Color { r, g, b, a } with each part from 0 to 1, and UDim2 { x = UDim, y = UDim }; widget_describe_type lists the properties of a type. "
-	"A layout is a .relayout file (the editor's own format); JsonGui .gui and GuiInterface .layout files are converted when opened and can be exported with document_export. "
+	"A layout is a .regui file (the editor's own format); JsonGui .gui and GuiInterface .layout files are converted when opened and can be exported with document_export. "
 	"view_screenshot shows what the canvas looks like. lua_run runs Lua in the editor and log_read reads its log. "
 	"The user works in the editor at the same time, so prefer small changes, and note that selection_* and widget_create change what the user has selected.";
 
