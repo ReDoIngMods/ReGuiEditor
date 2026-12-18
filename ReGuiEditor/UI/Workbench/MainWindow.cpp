@@ -101,7 +101,7 @@ ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 	this->setCentralWidget(this->viewport_);
 
 	this->explorer_ = new ExplorerPanel(deps.document, this->menus_, this->icons_, this);
-	this->toolbox_ = new ToolboxPanel(deps.document, this->icons_, this);
+	this->toolbox_ = new ToolboxPanel(deps.document, this->icons_, deps.lua, this);
 	this->properties_ = new PropertiesPanel(deps.document, this->icons_, this);
 	this->output_ = new OutputPanel(deps.lua, this);
 	this->output_->attachToLogger();
@@ -142,6 +142,8 @@ ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 		this->viewport_->getViewportWidget()->setCreateTool(type.toStdString());
 	});
 	QObject::connect(this->viewport_->getViewportWidget(), &ViewportWidget::onCreateToolFinished, this->toolbox_, &ToolboxPanel::clearTool);
+
+	QObject::connect(this->toolbox_, &ToolboxPanel::onManageAddonsRequested, this, [this]() -> void { this->showSettings(SettingsPage::Addons); });
 
 	QObject::connect(this->toolbox_, &ToolboxPanel::onInsertRequested, this, [this](const QString& type) -> void {
 		if (const std::optional<base::Uuid> parentId = this->deps_.document.getDefaultParentId())
@@ -211,11 +213,14 @@ void ui::MainWindow::arrangeDocks() {
 	this->explorer_->raise();
 
 	const auto onGrid = [](double value) -> int { return static_cast<int>(value / SPACE_2) * SPACE_2; };
-	const int sideWidth = std::max(px(MIN_SIDE_DOCK_WIDTH), onGrid(this->width() * SIDE_DOCK_WIDTH_SHARE));
+	// The docks are sized for a 16:9 window of the same height, so an ultra-wide window gets the docks of its 16:9 equivalent and the canvas gets the extra width.
+	const double referenceWidth = std::min(static_cast<double>(this->width()), this->height() * 16.0 / 9.0);
+	const int sideWidth = std::max(px(MIN_SIDE_DOCK_WIDTH), onGrid(referenceWidth * SIDE_DOCK_WIDTH_SHARE));
 
+	// The toolbox is as wide as the dock column on the right, so both sides of the canvas match.
 	this->resizeDocks({ this->explorer_, this->properties_ }, { sideWidth, sideWidth }, Qt::Horizontal);
 	this->resizeDocks({ this->explorer_, this->properties_ }, { onGrid(this->height() * EXPLORER_HEIGHT_SHARE), onGrid(this->height() * PROPERTIES_HEIGHT_SHARE) }, Qt::Vertical);
-	this->resizeDocks({ this->toolbox_ }, { px(TOOLBOX_WIDTH) }, Qt::Horizontal);
+	this->resizeDocks({ this->toolbox_ }, { sideWidth }, Qt::Horizontal);
 	this->resizeDocks({ this->output_ }, { std::max(px(MIN_OUTPUT_HEIGHT), onGrid(this->height() * OUTPUT_HEIGHT_SHARE)) }, Qt::Vertical);
 }
 
@@ -280,7 +285,7 @@ void ui::MainWindow::registerCommands() {
 
 void ui::MainWindow::showSettings(SettingsPage page) {
 	if (!this->settings_) {
-		this->settings_ = new SettingsDialog(this, this->icons_, this->deps_.config, this->deps_.commands);
+		this->settings_ = new SettingsDialog(this, this->icons_, this->deps_.config, this->deps_.commands, this->deps_.lua);
 		QObject::connect(this->settings_, &SettingsDialog::onChanged, this, &MainWindow::applySettings);
 
 		// Opens over the middle of the window.

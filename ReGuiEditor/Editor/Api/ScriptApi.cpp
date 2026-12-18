@@ -123,6 +123,39 @@ void editor::registerScriptApi(scripting::ApiRegistry& api, const ScriptApiDeps&
 			return ApiResult::ok(JSONValue(std::move(result)));
 		});
 
+	ApiHelpers::add(api, "addon.list", "Lists the addons: the mods that have a reguieditor.config.json.", {},
+		"{ id: string, name: string, enabled: boolean, loaded: boolean, error: string }[]", "Whether it is turned on, whether it is running, and why it is not when it should be.", true, false,
+		[&lua](const JSONValue&) -> ApiResult {
+			JSONArray addons;
+			for (const scripting::LuaRuntime::AddonInfo& info : lua.getAddons()) {
+				JSONObject item;
+				item["id"] = JSONValue(info.id.toString());
+				item["name"] = JSONValue(info.name);
+				item["enabled"] = JSONValue(info.enabled);
+				item["loaded"] = JSONValue(info.loaded);
+				item["error"] = JSONValue(info.error);
+				addons.push_back(JSONValue(std::move(item)));
+			}
+
+			return ApiResult::ok(JSONValue(std::move(addons)));
+		});
+
+	ApiHelpers::add(api, "addon.set_enabled", "Turns an addon on or off, and remembers it. Turning one off is refused while the open layout has its widgets.",
+		{ ApiHelpers::param("id", "string", "The id of the addon, as listed by addon.list."),
+		  ApiHelpers::param("enabled", "boolean", "True to turn it on, false to turn it off.") },
+		"{ }", "", false, true,
+		[&lua](const JSONValue& arguments) -> ApiResult {
+			const std::optional<base::Uuid> id = ApiHelpers::readId(arguments["id"]);
+			if (!id)
+				return ApiResult::fail("The id is not an id.");
+
+			std::string error;
+			if (!lua.setAddonEnabled(*id, ApiHelpers::getBool(arguments, "enabled", true), error))
+				return ApiResult::fail(error);
+
+			return ApiResult::ok(JSONValue(JSONObject{}));
+		});
+
 	ApiHelpers::add(api, "log.read", "Reads the editor's log. Ask for what is newer than the `last` of an earlier read to follow it.",
 		{ ApiHelpers::param("after", "integer", "Only records with a higher sequence number than this.", false),
 		  ApiHelpers::param("limit", "integer", "At most this many records (the newest ones), up to 1000. 100 when left out.", false),

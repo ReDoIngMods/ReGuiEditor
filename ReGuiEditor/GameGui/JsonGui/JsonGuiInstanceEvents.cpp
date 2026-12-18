@@ -4,7 +4,7 @@
 #include "JsonGuiInstance.hpp"
 
 #include "JsonGuiParsing.hpp"
-#include <GameGui/Effects/EffectLibrary.hpp>
+#include <Effects/EffectSystem.hpp>
 #include "JsonGuiTypes.hpp"
 
 #include <Base/Json/JSONValue.hpp>

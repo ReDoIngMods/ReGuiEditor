@@ -109,12 +109,14 @@ void scripting::WrapReGuiEditor::declareNativeOperations(scripting::ApiRegistry&
 	add("fs.writeText", "Writes a text file. The game's own files are read-only.", { { "path", "string", "The path." }, { "text", "string", "The text to write." } }, "", "", fs_writeText);
 }
 
-int scripting::WrapReGuiEditor::api_call(lua_State* L) {
+int scripting::WrapReGuiEditor::invokeOperation(lua_State* L) {
 	const ApiRegistry& api = getEnvironment(L).api;
 
 	const ApiOperation* operation = api.find(lua_tostring(L, lua_upvalueindex(1)));
-	if (!operation)
-		return luaL_error(L, "The editor has no operation '%s'.", lua_tostring(L, lua_upvalueindex(1)));
+	if (!operation) {
+		lua_pushfstring(L, "The editor has no operation '%s'.", lua_tostring(L, lua_upvalueindex(1)));
+		return -1;
+	}
 
 	const int count = lua_gettop(L);
 	base::JSONObject arguments;
@@ -123,16 +125,27 @@ int scripting::WrapReGuiEditor::api_call(lua_State* L) {
 	if (count == 1 && lua_istable(L, 1) && !takesTableFirst) {
 		base::JSONValue named;
 		std::string error;
-		if (!WrapJson::toJson(L, 1, named, error))
-			return luaL_error(L, "%s", error.c_str());
+		if (!WrapJson::toJson(L, 1, named, error)) {
+			lua_pushstring(L, error.c_str());
+			return -1;
+		}
 
 		if (base::JSONObject* object = named.get<base::JSONObject>())
 			arguments = std::move(*object);
-		else if (const base::JSONArray* array = named.get<base::JSONArray>(); !array || !array->empty())
-			return luaL_error(L, "%s takes its parameters by name in a table, or in order.", operation->name.c_str());
+		else if (const base::JSONArray* array = named.get<base::JSONArray>(); !array || !array->empty()) {
+			lua_pushfstring(L, "%s takes its parameters by name in a table, or in order.", operation->name.c_str());
+			return -1;
+		}
 	} else {
-		if (static_cast<size_t>(count) > operation->params.size())
-			return luaL_error(L, "%s takes %d parameters, %d were given.", operation->name.c_str(), static_cast<int>(operation->params.size()), count);
+		if (operation->isNamedOnly() && count > 0) {
+			lua_pushfstring(L, "%s takes its parameters by name, in one table.", operation->name.c_str());
+			return -1;
+		}
+
+		if (static_cast<size_t>(count) > operation->params.size()) {
+			lua_pushfstring(L, "%s takes %d parameters, %d were given.", operation->name.c_str(), static_cast<int>(operation->params.size()), count);
+			return -1;
+		}
 
 		for (int index = 1; index <= count; ++index) {
 			if (lua_isnil(L, index))
@@ -140,16 +153,20 @@ int scripting::WrapReGuiEditor::api_call(lua_State* L) {
 
 			base::JSONValue value;
 			std::string error;
-			if (!WrapJson::toJson(L, index, value, error))
-				return luaL_error(L, "%s", error.c_str());
+			if (!WrapJson::toJson(L, index, value, error)) {
+				lua_pushstring(L, error.c_str());
+				return -1;
+			}
 
 			arguments[operation->params[static_cast<size_t>(index - 1)].name] = std::move(value);
 		}
 	}
 
 	const ApiResult result = api.invoke(*operation, base::JSONValue(std::move(arguments)));
-	if (!result.isOk())
-		return luaL_error(L, "%s", result.error.c_str());
+	if (!result.isOk()) {
+		lua_pushstring(L, result.error.c_str());
+		return -1;
+	}
 
 	if (result.value.isType(base::JSONType::None) || result.value.isType(base::JSONType::Null))
 		return 0;
@@ -172,6 +189,15 @@ int scripting::WrapReGuiEditor::api_call(lua_State* L) {
 	}
 
 	return 1;
+}
+
+// Lua raises an error by unwinding the stack, so no object that needs its destructor may be alive when it does: the work happens in `invokeOperation`, which only reports.
+int scripting::WrapReGuiEditor::api_call(lua_State* L) {
+	const int results = invokeOperation(L);
+	if (results < 0)
+		return lua_error(L);
+
+	return results;
 }
 
 int scripting::WrapReGuiEditor::reguieditor_index(lua_State* L) {

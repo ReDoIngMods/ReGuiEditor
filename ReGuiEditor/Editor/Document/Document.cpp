@@ -423,11 +423,11 @@ bool editor::Document::applyHistoryChange(const char* method) {
 }
 
 bool editor::Document::undo() {
-	return this->applyHistoryChange("undo");
+	return this->applyHistoryChange("undoChange");
 }
 
 bool editor::Document::redo() {
-	return this->applyHistoryChange("redo");
+	return this->applyHistoryChange("redoChange");
 }
 
 bool editor::Document::copy(const std::vector<base::Uuid>& uniqueIds) {

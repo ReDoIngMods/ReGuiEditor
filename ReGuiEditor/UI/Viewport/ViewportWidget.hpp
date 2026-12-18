@@ -80,6 +80,8 @@ namespace ui {
 
 		// The view is fitted to the canvas once it has its real size: when the editor opens and when a layout is opened.
 		bool needsFit_ = true;
+		// True while the view is fitted: a resize of the view, such as maximizing the window, fits it again. Any zoom or pan by the user ends it.
+		bool fitted_ = false;
 
 		bool showGrid_ = true;
 		bool snapToGrid_ = true;

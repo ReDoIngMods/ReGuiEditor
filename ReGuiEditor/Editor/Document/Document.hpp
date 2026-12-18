@@ -83,7 +83,7 @@ namespace editor {
 		// The file the layout was loaded from or last saved to; empty before the first load.
 		[[nodiscard]] const std::filesystem::path& getLayoutPath() const { return this->layoutPath_; }
 
-		// Writes the layout to `target` as `format` ("relayout", "jsongui" or "guiinterface"). The layout is then unchanged and belongs to `target`.
+		// Writes the layout to `target` as `format` ("regui", "jsongui" or "guiinterface"). The layout is then unchanged and belongs to `target`.
 		[[nodiscard]] bool saveLayout(const std::filesystem::path& target, const std::string& format, std::string& error);
 
 		// Writes the layout to `target` as `format`; the layout itself is not affected.

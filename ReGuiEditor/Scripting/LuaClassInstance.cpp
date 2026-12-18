@@ -42,7 +42,25 @@ bool scripting::LuaClassInstance::create() {
 	}
 
 	this->instanceRef_ = luaL_ref(L, LUA_REGISTRYINDEX);
+
+	if (this->type_ == LuaClassType::Addon && !this->hasMethod("init"))
+		return true;
+
 	return this->callMethod("init", 0, 0);
+}
+
+bool scripting::LuaClassInstance::hasMethod(const std::string& methodName) const {
+	if (!this->exists())
+		return false;
+
+	lua_State* L = this->vm_->getState();
+
+	lua_rawgeti(L, LUA_REGISTRYINDEX, this->instanceRef_);
+	lua_getfield(L, -1, methodName.c_str());
+
+	const bool isFunction = lua_isfunction(L, -1) != 0;
+	lua_pop(L, 2);
+	return isFunction;
 }
 
 bool scripting::LuaClassInstance::refresh() {
@@ -58,6 +76,9 @@ bool scripting::LuaClassInstance::refresh() {
 	lua_pushvalue(L, -2);
 	lua_setmetatable(L, -2);
 	lua_pop(L, 2);
+
+	if (this->type_ == LuaClassType::Addon && !this->hasMethod("refresh"))
+		return true;
 
 	return this->callMethod("refresh", 0, 0);
 }

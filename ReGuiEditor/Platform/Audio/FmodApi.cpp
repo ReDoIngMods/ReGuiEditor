@@ -64,6 +64,8 @@ bool platform::fmod::Api::load(const std::filesystem::path& releaseDirectory, un
 		bind(this->studioLibrary, "FMOD_Studio_System_Initialize", this->systemInitialize, error) &&
 		bind(this->studioLibrary, "FMOD_Studio_System_Update", this->systemUpdate, error) &&
 		bind(this->studioLibrary, "FMOD_Studio_System_Release", this->systemRelease, error) &&
+		bind(this->studioLibrary, "FMOD_Studio_System_SetParameterByName", this->systemSetParameterByName, error) &&
+		bind(this->studioLibrary, "FMOD_Studio_System_GetParameterByName", this->systemGetParameterByName, error) &&
 		bind(this->studioLibrary, "FMOD_Studio_System_LoadBankFile", this->systemLoadBankFile, error) &&
 		bind(this->studioLibrary, "FMOD_Studio_System_GetEvent", this->systemGetEvent, error) &&
 		bind(this->studioLibrary, "FMOD_Studio_EventDescription_CreateInstance", this->eventCreateInstance, error) &&

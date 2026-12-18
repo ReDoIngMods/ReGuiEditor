@@ -60,17 +60,6 @@ namespace scripting {
 		static int jsonWidget_isEffectDone(lua_State* L);
 		static int jsonWidget_getEffect(lua_State* L);
 		static int jsonWidget_setPreview(lua_State* L);
-
-		// Effect, the handle of an effect of an EffectBox
-		static int effect_start(lua_State* L);
-		static int effect_stop(lua_State* L);
-		static int effect_stopImmediate(lua_State* L);
-		static int effect_destroy(lua_State* L);
-		static int effect_isPlaying(lua_State* L);
-		static int effect_isDone(lua_State* L);
-		static int effect_exists(lua_State* L);
-		static int effect_setParameter(lua_State* L);
-		static int effect_setOffsetPosition(lua_State* L);
 	public:
 		// Reads the settings table at `index`, as `sm.jsonGui.createGui` and `sm.gui.createGuiFromLayout` take it. Unknown keys are ignored.
 		static void readSettings(lua_State* L, int index, gamegui::GuiSettings& settings);

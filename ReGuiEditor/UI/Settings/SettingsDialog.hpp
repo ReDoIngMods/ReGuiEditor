@@ -21,6 +21,10 @@ namespace editor {
 	class CommandRegistry;
 }
 
+namespace scripting {
+	class LuaRuntime;
+}
+
 namespace ui {
 	class IconCache;
 
@@ -29,6 +33,7 @@ namespace ui {
 		Appearance,
 		Viewport,
 		Console,
+		Addons,
 		Keybindings
 	};
 
@@ -38,6 +43,7 @@ namespace ui {
 
 		platform::Config& config_;
 		editor::CommandRegistry& commands_;
+		scripting::LuaRuntime& lua_;
 
 		QStackedWidget* pages_ = nullptr;
 
@@ -50,6 +56,7 @@ namespace ui {
 		[[nodiscard]] QWidget* buildAppearancePage();
 		[[nodiscard]] QWidget* buildViewportPage();
 		[[nodiscard]] QWidget* buildConsolePage();
+		[[nodiscard]] QWidget* buildAddonsPage();
 		[[nodiscard]] QWidget* buildKeybindingsPage();
 
 		[[nodiscard]] QWidget* buildPage(SettingsPage page);
@@ -74,7 +81,7 @@ namespace ui {
 		void setSelectedShortcuts(std::vector<std::string> shortcuts);
 		[[nodiscard]] std::string selectedCommandId() const;
 	public:
-		SettingsDialog(QWidget* parent, IconCache& icons, platform::Config& config, editor::CommandRegistry& commands);
+		SettingsDialog(QWidget* parent, IconCache& icons, platform::Config& config, editor::CommandRegistry& commands, scripting::LuaRuntime& lua);
 
 		void showPage(SettingsPage page);
 

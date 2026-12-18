@@ -608,7 +608,7 @@ void gamegui::LayoutGuiInstance::emitDropDownChanged(const std::string& handler,
 }
 
 void gamegui::LayoutGuiInstance::host(const std::string& key, MyGUI::Widget* widget, const std::string& effect, bool isLooping) {
-	HostedEffect hosted{ std::make_unique<EffectInstance>(this->context_.effects, widget, effect), isLooping };
+	HostedEffect hosted{ std::make_unique<effects::EffectInstance>(this->context_.effects, widget, effect), isLooping };
 
 	// An effect started again on the same widget replaces the first.
 	this->hostedEffects_.erase(key);
@@ -660,7 +660,7 @@ void gamegui::LayoutGuiInstance::onFrameStart(float deltaTime) {
 		grid->frame();
 
 	for (auto iterator = this->hostedEffects_.begin(); iterator != this->hostedEffects_.end();) {
-		EffectInstance& instance = *iterator->second.instance;
+		effects::EffectInstance& instance = *iterator->second.instance;
 		instance.update(deltaTime);
 
 		const bool isDone = !instance.isPlaying() && !(iterator->second.isLooping && instance.start());

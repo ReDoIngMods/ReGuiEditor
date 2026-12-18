@@ -4,10 +4,14 @@
 #include <Base/Log/Logger.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <exception>
 #include <format>
+#include <map>
+#include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
 std::string scripting::ApiOperation::getNamespace() const {
 	const size_t dot = this->name.find('.');
@@ -149,6 +153,106 @@ scripting::ApiResult scripting::ApiRegistry::invoke(const ApiOperation& operatio
 	return text;
 }
 
+[[nodiscard]] static std::string capitalise(std::string text) {
+	if (!text.empty())
+		text.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(text.front())));
+
+	return text;
+}
+
+[[nodiscard]] static std::string trim(const std::string& text) {
+	const size_t first = text.find_first_not_of(' ');
+	if (first == std::string::npos)
+		return std::string();
+
+	return text.substr(first, text.find_last_not_of(' ') - first + 1);
+}
+
+// Splits at the commas that are not inside braces, brackets or angle brackets.
+[[nodiscard]] static std::vector<std::string> splitTopLevel(const std::string& text) {
+	std::vector<std::string> parts;
+	int depth = 0;
+	size_t start = 0;
+	for (size_t index = 0; index < text.size(); ++index) {
+		const char character = text[index];
+		if (character == '{' || character == '[' || character == '<' || character == '(')
+			++depth;
+		else if (character == '}' || character == ']' || character == '>' || character == ')')
+			--depth;
+		else if (character == ',' && depth == 0) {
+			parts.push_back(trim(text.substr(start, index - start)));
+			start = index + 1;
+		}
+	}
+
+	parts.push_back(trim(text.substr(start)));
+	return parts;
+}
+
+// The `---@class` blocks that the inline `{ field: type }` types of the operations turn into.
+struct MetaClasses {
+	std::map<std::string, std::string> nameByObject;
+	std::set<std::string> names;
+	std::string blocks;
+};
+
+// Replaces every `{ field: type, ... }` in a type by the name of a class with those fields. Only a whole type shares its class with another operation: `view.set` returns what `view.get` does.
+[[nodiscard]] static std::string hoistObjects(const std::string& type, const std::string& name, MetaClasses& classes, bool isShared) {
+	std::string result;
+	size_t index = 0;
+	while (index < type.size()) {
+		if (type[index] != '{') {
+			result += type[index++];
+			continue;
+		}
+
+		int depth = 0;
+		size_t end = index;
+		for (; end < type.size(); ++end) {
+			if (type[end] == '{')
+				++depth;
+			else if (type[end] == '}' && --depth == 0)
+				break;
+		}
+
+		const std::string object = type.substr(index, end - index + 1);
+		index = end + 1;
+
+		const auto known = classes.nameByObject.find(object);
+		if (isShared && known != classes.nameByObject.end()) {
+			result += known->second;
+			continue;
+		}
+
+		std::string className = name;
+		for (int number = 2; classes.names.contains(className); ++number)
+			className = std::format("{}{}", name, number);
+
+		classes.names.insert(className);
+		if (isShared)
+			classes.nameByObject[object] = className;
+
+		std::string fields;
+		for (const std::string& field : splitTopLevel(object.substr(1, object.size() - 2))) {
+			const size_t colon = field.find(':');
+			if (colon == std::string::npos)
+				continue;
+
+			const std::string fieldName = trim(field.substr(0, colon));
+			std::string bare = fieldName;
+			if (!bare.empty() && bare.back() == '?')
+				bare.pop_back();
+
+			fields += std::format("---@field {} {}\n", fieldName, hoistObjects(trim(field.substr(colon + 1)), className + capitalise(bare), classes, false));
+		}
+
+		classes.blocks += std::format("---@class {}\n{}\n", className, fields);
+		result += className;
+	}
+
+	return result;
+}
+
 std::string scripting::ApiRegistry::generateLuaMeta(const std::string& version) const {
 	std::string meta;
 	meta += "---@meta\n";
@@ -163,6 +267,7 @@ std::string scripting::ApiRegistry::generateLuaMeta(const std::string& version) 
 	meta += "reguieditor = {}\n\n";
 	meta += "---@alias WidgetId string The unique id of a widget, as text.\n\n";
 
+	MetaClasses classes;
 	for (const std::string& space : this->getNamespaces()) {
 		meta += std::format("---@class reguieditor.{}\n", space);
 		meta += std::format("reguieditor.{} = {{}}\n\n", space);
@@ -171,34 +276,44 @@ std::string scripting::ApiRegistry::generateLuaMeta(const std::string& version) 
 			if (operation.getNamespace() != space)
 				continue;
 
+			const std::string className = std::format("reguieditor.{}.{}", space, capitalise(operation.getFunction()));
+			const std::string returns = operation.returns.empty() ? std::string() : hoistObjects(operation.returns, className + "Result", classes, true);
+
+			const bool hasParameterTable = !operation.isNative() && !operation.params.empty();
+			if (hasParameterTable) {
+				classes.blocks += std::format("---@class {}Parameters\n", className);
+				for (const ApiParam& param : operation.params)
+					classes.blocks += std::format("---@field {}{} {} {}\n", param.name, param.isRequired ? "" : "?", toLuaType(param), singleLine(param.description));
+
+				classes.blocks += "\n";
+			}
+
+			meta += classes.blocks;
+			classes.blocks.clear();
+
 			if (!operation.description.empty())
 				meta += "---" + singleLine(operation.description) + "\n";
 
-			if (operation.isNative()) {
-				for (const ApiParam& param : operation.params)
-					meta += std::format("---@param {}{} {} {}\n", param.name, param.isRequired ? "" : "?", toLuaType(param), singleLine(param.description));
+			std::string parameters;
+			if (operation.isNamedOnly()) {
+				meta += "---Takes one table of named parameters.\n";
+				meta += std::format("---@param parameters {}Parameters\n", className);
+				parameters = "parameters";
 			} else {
-				if (!operation.params.empty())
+				if (hasParameterTable)
 					meta += "---Called with one table of named parameters, or with the parameters in order.\n";
 
-				for (const ApiParam& param : operation.params)
-					meta += std::format("---@param {}{} {} {}\n", param.name, param.isRequired ? "" : "?", toLuaType(param), singleLine(param.description));
+				for (const ApiParam& param : operation.params) {
+					meta += std::format("---@param {}{} {}{}\n", param.name, param.isRequired ? "" : "?", toLuaType(param), param.description.empty() ? "" : " # " + singleLine(param.description));
+					parameters += (parameters.empty() ? "" : ", ") + param.name;
+				}
 			}
 
-			if (!operation.returns.empty())
-				meta += std::format("---@return {} {}\n", operation.returns, singleLine(operation.returnsDescription));
+			if (!returns.empty())
+				meta += std::format("---@return {}{}\n", returns, operation.returnsDescription.empty() ? "" : " # " + singleLine(operation.returnsDescription));
 
-			std::string parameters;
-			std::string table;
-			for (const ApiParam& param : operation.params) {
-				parameters += (parameters.empty() ? "" : ", ") + param.name;
-				table += (table.empty() ? "" : ", ") + param.name + (param.isRequired ? "" : "?") + ": " + toLuaType(param);
-			}
-
-			if (!operation.isNative() && !operation.params.empty()) {
-				const std::string returns = operation.returns.empty() ? std::string() : ": " + operation.returns;
-				meta += std::format("---@overload fun(parameters: {{ {} }}){}\n", table, returns);
-			}
+			if (hasParameterTable && !operation.isNamedOnly())
+				meta += std::format("---@overload fun(parameters: {}Parameters){}\n", className, returns.empty() ? std::string() : ": " + returns);
 
 			meta += std::format("function reguieditor.{}.{}({}) end\n\n", space, operation.getFunction(), parameters);
 		}

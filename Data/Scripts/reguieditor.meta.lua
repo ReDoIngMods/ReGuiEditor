@@ -12,9 +12,9 @@
 ---@field commands reguieditor.commands
 ---@field content reguieditor.content
 ---@field lua reguieditor.lua
+---@field addon reguieditor.addon
 ---@field log reguieditor.log
 ---@field meta reguieditor.meta
----@field audio reguieditor.audio
 ---@field app reguieditor.app
 ---@field recorder reguieditor.recorder
 ---@field recent reguieditor.recent
@@ -28,339 +28,545 @@ reguieditor = {}
 ---@class reguieditor.xml
 reguieditor.xml = {}
 
+---@class reguieditor.xml.ParseResult
+---@field name string
+---@field content string
+---@field attributes table<string, string>
+---@field children table[]
+
 ---Reads XML text into a tree of elements.
----@param xml string The XML text.
----@return { name: string, content: string, attributes: table<string, string>, children: table[] } The root element.
+---@param xml string # The XML text.
+---@return reguieditor.xml.ParseResult # The root element.
 function reguieditor.xml.parse(xml) end
 
 ---@class reguieditor.fs
 reguieditor.fs = {}
 
 ---Whether a file or folder exists. Content paths such as $CONTENT_DATA work.
----@param path string The path.
----@return boolean 
+---@param path string # The path.
+---@return boolean
 function reguieditor.fs.exists(path) end
 
 ---Reads a text file. Errors when it cannot be read.
----@param path string The path.
----@return string The text of the file.
+---@param path string # The path.
+---@return string # The text of the file.
 function reguieditor.fs.readText(path) end
 
 ---Writes a text file. The game's own files are read-only.
----@param path string The path.
----@param text string The text to write.
+---@param path string # The path.
+---@param text string # The text to write.
 function reguieditor.fs.writeText(path, text) end
 
 ---@class reguieditor.document
 reguieditor.document = {}
 
+---@class reguieditor.document.StateResult
+---@field hasLayout boolean
+---@field path string
+---@field isDirty boolean
+---@field canUndo boolean
+---@field canRedo boolean
+---@field canPaste boolean
+---@field format string
+
 ---Which layout is open, and whether it has unsaved changes.
----@return { hasLayout: boolean, path: string, isDirty: boolean, canUndo: boolean, canRedo: boolean, canPaste: boolean, format: string } 
+---@return reguieditor.document.StateResult
 function reguieditor.document.state() end
+
+---@class reguieditor.document.OpenParameters
+---@field path string The file to open.
+---@field discard? boolean Throw away unsaved changes of the layout that is open. Without it an unsaved layout makes this fail.
 
 ---Opens a layout: a .regui, a JsonGui .gui or a GuiInterface .layout. Paths may start with $GAME_DATA, $SURVIVAL_DATA, $CHALLENGE_DATA or $CONTENT_<mod id>.
 ---Called with one table of named parameters, or with the parameters in order.
----@param path string The file to open.
----@param discard? boolean Throw away unsaved changes of the layout that is open. Without it an unsaved layout makes this fail.
----@return { hasLayout: boolean, path: string, isDirty: boolean, canUndo: boolean, canRedo: boolean, canPaste: boolean, format: string } The state after opening.
----@overload fun(parameters: { path: string, discard?: boolean }): { hasLayout: boolean, path: string, isDirty: boolean, canUndo: boolean, canRedo: boolean, canPaste: boolean, format: string }
+---@param path string # The file to open.
+---@param discard? boolean # Throw away unsaved changes of the layout that is open. Without it an unsaved layout makes this fail.
+---@return reguieditor.document.StateResult # The state after opening.
+---@overload fun(parameters: reguieditor.document.OpenParameters): reguieditor.document.StateResult
 function reguieditor.document.open(path, discard) end
+
+---@class reguieditor.document.SaveParameters
+---@field path? string Where to save it (.regui, .gui or .layout choose the format); the open file when left out.
 
 ---Saves the layout. A layout from the game's files, or one that has no known file ending, needs a path.
 ---Called with one table of named parameters, or with the parameters in order.
----@param path? string Where to save it (.regui, .gui or .layout choose the format); the open file when left out.
----@return { hasLayout: boolean, path: string, isDirty: boolean, canUndo: boolean, canRedo: boolean, canPaste: boolean, format: string } The state after saving.
----@overload fun(parameters: { path?: string }): { hasLayout: boolean, path: string, isDirty: boolean, canUndo: boolean, canRedo: boolean, canPaste: boolean, format: string }
+---@param path? string # Where to save it (.regui, .gui or .layout choose the format); the open file when left out.
+---@return reguieditor.document.StateResult # The state after saving.
+---@overload fun(parameters: reguieditor.document.SaveParameters): reguieditor.document.StateResult
 function reguieditor.document.save(path) end
+
+---@class reguieditor.document.ExportParameters
+---@field path string Where to write it.
+---@field format "jsongui"|"guiinterface" The format.
 
 ---Writes the layout in another format without changing which file the layout belongs to.
 ---Called with one table of named parameters, or with the parameters in order.
----@param path string Where to write it.
----@param format "jsongui"|"guiinterface" The format.
----@overload fun(parameters: { path: string, format: "jsongui"|"guiinterface" })
+---@param path string # Where to write it.
+---@param format "jsongui"|"guiinterface" # The format.
+---@overload fun(parameters: reguieditor.document.ExportParameters)
 function reguieditor.document.export(path, format) end
+
+---@class reguieditor.document.TreeParameters
+---@field depth? integer How many levels below the root to list; all of them when left out.
 
 ---The widgets of the layout as a tree: id, type, name and the path of names from the root.
 ---Called with one table of named parameters, or with the parameters in order.
----@param depth? integer How many levels below the root to list; all of them when left out.
----@return table The root node; every node has id, type, name, path and children (or childCount where the depth stopped).
----@overload fun(parameters: { depth?: integer }): table
+---@param depth? integer # How many levels below the root to list; all of them when left out.
+---@return table # The root node; every node has id, type, name, path and children (or childCount where the depth stopped).
+---@overload fun(parameters: reguieditor.document.TreeParameters): table
 function reguieditor.document.tree(depth) end
 
 ---Undoes the last change.
----@return boolean Whether there was something to undo.
+---@return boolean # Whether there was something to undo.
 function reguieditor.document.undo() end
 
 ---Redoes the last undone change.
----@return boolean Whether there was something to redo.
+---@return boolean # Whether there was something to redo.
 function reguieditor.document.redo() end
+
+---@class reguieditor.document.Widget_typesResult
+---@field type string
+---@field displayName string
+---@field category string
+---@field isComponent boolean
+
+---@class reguieditor.document.Widget_typesParameters
+---@field parent? string The id of the widget that gets the new one.
 
 ---The widget types a widget can be created as. With a parent, only the types that widget accepts as a child (a UI component of a kind it already has is left out; a UI component takes no children).
 ---Called with one table of named parameters, or with the parameters in order.
----@param parent? string The id of the widget that gets the new one.
----@return { type: string, displayName: string, category: string }[] 
----@overload fun(parameters: { parent?: string }): { type: string, displayName: string, category: string }[]
+---@param parent? string # The id of the widget that gets the new one.
+---@return reguieditor.document.Widget_typesResult[]
+---@overload fun(parameters: reguieditor.document.Widget_typesParameters): reguieditor.document.Widget_typesResult[]
 function reguieditor.document.widget_types(parent) end
 
 ---@class reguieditor.widget
 reguieditor.widget = {}
 
+---@class reguieditor.widget.Describe_typeParameters
+---@field type string The widget type, e.g. "Button".
+
 ---The properties a widget type has: their groups, names, types and descriptions. Property values are given as text, numbers or booleans; UDim is { scale, offset }, Vector2 { x, y }, Vector3 { x, y, z }, Color { r, g, b, a } with each part from 0 to 1, and UDim2 { x = UDim, y = UDim }.
 ---Called with one table of named parameters, or with the parameters in order.
----@param type string The widget type, e.g. "Button".
----@return table { groups: { name, displayName, properties: { name, displayName, type, description }[] }[] }
----@overload fun(parameters: { type: string }): table
+---@param type string # The widget type, e.g. "Button".
+---@return table # { groups: { name, displayName, properties: { name, displayName, type, description }[] }[] }
+---@overload fun(parameters: reguieditor.widget.Describe_typeParameters): table
 function reguieditor.widget.describe_type(type) end
+
+---@class reguieditor.widget.GetParameters
+---@field id string The widget id.
 
 ---A widget's type, name, every property value, custom properties and its bounds.
 ---Called with one table of named parameters, or with the parameters in order.
----@param id string The widget id.
----@return table { id, type, name, properties: table<string, any>, supportsCustomProperties, customProperties: table<string, { type: String|Float|Boolean|Object, value }> (an Object's value is its JSON), bounds: { x, y, width, height } }
----@overload fun(parameters: { id: string }): table
+---@param id string # The widget id.
+---@return table # { id, type, name, properties: table<string, any>, supportsCustomProperties, customProperties: table<string, { type: String|Float|Boolean|Object, value }> (an Object's value is its JSON), bounds: { x, y, width, height } }
+---@overload fun(parameters: reguieditor.widget.GetParameters): table
 function reguieditor.widget.get(id) end
+
+---@class reguieditor.widget.FindResult
+---@field id string
+---@field type string
+---@field name string
+---@field path string
+
+---@class reguieditor.widget.FindParameters
+---@field name? string The widget's name.
+---@field type? string The widget's type.
 
 ---Finds widgets by name and/or type.
 ---Called with one table of named parameters, or with the parameters in order.
----@param name? string The widget's name.
----@param type? string The widget's type.
----@return { id: string, type: string, name: string, path: string }[] 
----@overload fun(parameters: { name?: string, type?: string }): { id: string, type: string, name: string, path: string }[]
+---@param name? string # The widget's name.
+---@param type? string # The widget's type.
+---@return reguieditor.widget.FindResult[]
+---@overload fun(parameters: reguieditor.widget.FindParameters): reguieditor.widget.FindResult[]
 function reguieditor.widget.find(name, type) end
+
+---@class reguieditor.widget.AtParameters
+---@field x number X on the canvas, in layout units.
+---@field y number Y on the canvas, in layout units.
 
 ---The widget at a point of the canvas, as the viewport picks it.
 ---Called with one table of named parameters, or with the parameters in order.
----@param x number X on the canvas, in layout units.
----@param y number Y on the canvas, in layout units.
----@return string? The widget id, or nil when there is none.
----@overload fun(parameters: { x: number, y: number }): string?
+---@param x number # X on the canvas, in layout units.
+---@param y number # Y on the canvas, in layout units.
+---@return string? # The widget id, or nil when there is none.
+---@overload fun(parameters: reguieditor.widget.AtParameters): string?
 function reguieditor.widget.at(x, y) end
+
+---@class reguieditor.widget.CreateParameters
+---@field type string The widget type, see document.widget_types.
+---@field parent? string The parent's id; the root when left out.
+---@field properties? table Properties to set on the new widget, by name.
 
 ---Creates a widget and selects it. Everything it does is one undo step.
 ---Called with one table of named parameters, or with the parameters in order.
----@param type string The widget type, see document.widget_types.
----@param parent? string The parent's id; the root when left out.
----@param properties? table Properties to set on the new widget, by name.
----@return string The new widget's id.
----@overload fun(parameters: { type: string, parent?: string, properties?: table }): string
+---@param type string # The widget type, see document.widget_types.
+---@param parent? string # The parent's id; the root when left out.
+---@param properties? table # Properties to set on the new widget, by name.
+---@return string # The new widget's id.
+---@overload fun(parameters: reguieditor.widget.CreateParameters): string
 function reguieditor.widget.create(type, parent, properties) end
+
+---@class reguieditor.widget.DeleteParameters
+---@field ids any[] The widget ids. A widget must not be listed together with one inside it.
 
 ---Deletes widgets, with everything below them, as one undo step.
 ---Called with one table of named parameters, or with the parameters in order.
----@param ids any[] The widget ids. A widget must not be listed together with one inside it.
----@overload fun(parameters: { ids: any[] })
+---@param ids any[] # The widget ids. A widget must not be listed together with one inside it.
+---@overload fun(parameters: reguieditor.widget.DeleteParameters)
 function reguieditor.widget.delete(ids) end
+
+---@class reguieditor.widget.MoveParameters
+---@field id string The widget to move.
+---@field parent string The new parent's id.
+---@field index? integer The position among the parent's children, from 0; the end when left out.
 
 ---Moves a widget under another parent.
 ---Called with one table of named parameters, or with the parameters in order.
----@param id string The widget to move.
----@param parent string The new parent's id.
----@param index? integer The position among the parent's children, from 0; the end when left out.
----@overload fun(parameters: { id: string, parent: string, index?: integer })
+---@param id string # The widget to move.
+---@param parent string # The new parent's id.
+---@param index? integer # The position among the parent's children, from 0; the end when left out.
+---@overload fun(parameters: reguieditor.widget.MoveParameters)
 function reguieditor.widget.move(id, parent, index) end
+
+---@class reguieditor.widget.Set_propertiesParameters
+---@field id string The widget id.
+---@field properties table The values by property name.
 
 ---Sets properties of a widget, by name, as one undo step. Values: strings, numbers, booleans; UDim { scale, offset }, Vector2 { x, y }, Vector3 { x, y, z }, Color { r, g, b, a } (each part from 0 to 1), UDim2 { x = UDim, y = UDim }. See widget.describe_type.
 ---Called with one table of named parameters, or with the parameters in order.
----@param id string The widget id.
----@param properties table The values by property name.
----@return table The widget as widget.get gives it.
----@overload fun(parameters: { id: string, properties: table }): table
+---@param id string # The widget id.
+---@param properties table # The values by property name.
+---@return table # The widget as widget.get gives it.
+---@overload fun(parameters: reguieditor.widget.Set_propertiesParameters): table
 function reguieditor.widget.set_properties(id, properties) end
 
+---@class reguieditor.widget.Set_custom_propertyParameters
+---@field id string The widget id.
+---@field name string The key.
+---@field type "String"|"Float"|"Boolean"|"Object" How the value is stored. An Object is a JSON object or array, like ContainerData.
+---@field value any The value.
+
 ---Adds or changes a value that no property of the widget's type covers (it is saved in a JsonGui file as it is).
----Called with one table of named parameters, or with the parameters in order.
----@param id string The widget id.
----@param name string The key.
----@param type "String"|"Float"|"Boolean"|"Object" How the value is stored. An Object is a JSON object or array, like ContainerData.
----@param value any The value.
----@overload fun(parameters: { id: string, name: string, type: "String"|"Float"|"Boolean"|"Object", value: any })
-function reguieditor.widget.set_custom_property(id, name, type, value) end
+---Takes one table of named parameters.
+---@param parameters reguieditor.widget.Set_custom_propertyParameters
+function reguieditor.widget.set_custom_property(parameters) end
+
+---@class reguieditor.widget.Remove_custom_propertyParameters
+---@field id string The widget id.
+---@field name string The key.
 
 ---Removes a custom property.
 ---Called with one table of named parameters, or with the parameters in order.
----@param id string The widget id.
----@param name string The key.
----@overload fun(parameters: { id: string, name: string })
+---@param id string # The widget id.
+---@param name string # The key.
+---@overload fun(parameters: reguieditor.widget.Remove_custom_propertyParameters)
 function reguieditor.widget.remove_custom_property(id, name) end
+
+---@class reguieditor.widget.CopyParameters
+---@field ids any[] The widget ids.
 
 ---Copies widgets to the editor's clipboard.
 ---Called with one table of named parameters, or with the parameters in order.
----@param ids any[] The widget ids.
----@overload fun(parameters: { ids: any[] })
+---@param ids any[] # The widget ids.
+---@overload fun(parameters: reguieditor.widget.CopyParameters)
 function reguieditor.widget.copy(ids) end
+
+---@class reguieditor.widget.CutParameters
+---@field ids any[] The widget ids.
 
 ---Copies widgets to the clipboard and deletes them.
 ---Called with one table of named parameters, or with the parameters in order.
----@param ids any[] The widget ids.
----@overload fun(parameters: { ids: any[] })
+---@param ids any[] # The widget ids.
+---@overload fun(parameters: reguieditor.widget.CutParameters)
 function reguieditor.widget.cut(ids) end
+
+---@class reguieditor.widget.PasteParameters
+---@field parent? string The parent's id; the root when left out.
 
 ---Pastes the clipboard under a parent and selects the copies.
 ---Called with one table of named parameters, or with the parameters in order.
----@param parent? string The parent's id; the root when left out.
----@return string[] The ids of the pasted widgets.
----@overload fun(parameters: { parent?: string }): string[]
+---@param parent? string # The parent's id; the root when left out.
+---@return string[] # The ids of the pasted widgets.
+---@overload fun(parameters: reguieditor.widget.PasteParameters): string[]
 function reguieditor.widget.paste(parent) end
 
 ---@class reguieditor.selection
 reguieditor.selection = {}
 
+---@class reguieditor.selection.GetResult
+---@field ids string[]
+---@field count integer
+
 ---The widgets the user has selected, the one that was picked last first.
----@return { ids: string[], count: integer } 
+---@return reguieditor.selection.GetResult
 function reguieditor.selection.get() end
+
+---@class reguieditor.selection.SetParameters
+---@field ids any[] The widget ids.
 
 ---Selects widgets. An empty list clears the selection.
 ---Called with one table of named parameters, or with the parameters in order.
----@param ids any[] The widget ids.
----@return { ids: string[], count: integer } 
----@overload fun(parameters: { ids: any[] }): { ids: string[], count: integer }
+---@param ids any[] # The widget ids.
+---@return reguieditor.selection.GetResult
+---@overload fun(parameters: reguieditor.selection.SetParameters): reguieditor.selection.GetResult
 function reguieditor.selection.set(ids) end
+
+---@class reguieditor.selection.AtParameters
+---@field x number X on the canvas, in layout units.
+---@field y number Y on the canvas, in layout units.
 
 ---Selects the widget at a point of the canvas, like a click in the viewport.
 ---Called with one table of named parameters, or with the parameters in order.
----@param x number X on the canvas, in layout units.
----@param y number Y on the canvas, in layout units.
----@return { ids: string[], count: integer } 
----@overload fun(parameters: { x: number, y: number }): { ids: string[], count: integer }
+---@param x number # X on the canvas, in layout units.
+---@param y number # Y on the canvas, in layout units.
+---@return reguieditor.selection.GetResult
+---@overload fun(parameters: reguieditor.selection.AtParameters): reguieditor.selection.GetResult
 function reguieditor.selection.at(x, y) end
 
 ---@class reguieditor.commands
 reguieditor.commands = {}
 
+---@class reguieditor.commands.ListResult
+---@field id string
+---@field text string
+---@field shortcuts string[]
+---@field enabled boolean
+---@field checked boolean?
+---@field runnable boolean
+
 ---Every command of the editor's menus and toolbars: id, text, shortcuts, and whether it is enabled and checked.
----@return { id: string, text: string, shortcuts: string[], enabled: boolean, checked: boolean?, runnable: boolean }[] A command that opens a dialog is not runnable here.
+---@return reguieditor.commands.ListResult[] # A command that opens a dialog is not runnable here.
 function reguieditor.commands.list() end
+
+---@class reguieditor.commands.ExecuteParameters
+---@field id string The command id, e.g. "view.fit".
 
 ---Runs a command as if it was picked in a menu. A checkable command toggles. See commands.list.
 ---Called with one table of named parameters, or with the parameters in order.
----@param id string The command id, e.g. "view.fit".
----@return boolean The checked state afterwards for a checkable command; true otherwise.
----@overload fun(parameters: { id: string }): boolean
+---@param id string # The command id, e.g. "view.fit".
+---@return boolean # The checked state afterwards for a checkable command; true otherwise.
+---@overload fun(parameters: reguieditor.commands.ExecuteParameters): boolean
 function reguieditor.commands.execute(id) end
 
 ---@class reguieditor.content
 reguieditor.content = {}
 
+---@class reguieditor.content.RootsResult
+---@field name string
+---@field contentPath string
+---@field kind string
+---@field type string?
+
 ---The places layouts and scripts live in: the game's data folders and the local and workshop mods. A path inside one starts with its content path.
----@return { name: string, contentPath: string, kind: string, type: string? }[] 
+---@return reguieditor.content.RootsResult[]
 function reguieditor.content.roots() end
+
+---@class reguieditor.content.ListResult
+---@field name string
+---@field isDirectory boolean
+---@field size integer
+
+---@class reguieditor.content.ListParameters
+---@field path string A folder such as $CONTENT_<mod id>/Gui or $GAME_DATA/Gui.
 
 ---Lists a folder.
 ---Called with one table of named parameters, or with the parameters in order.
----@param path string A folder such as $CONTENT_<mod id>/Gui or $GAME_DATA/Gui.
----@return { name: string, isDirectory: boolean, size: integer }[] 
----@overload fun(parameters: { path: string }): { name: string, isDirectory: boolean, size: integer }[]
+---@param path string # A folder such as $CONTENT_<mod id>/Gui or $GAME_DATA/Gui.
+---@return reguieditor.content.ListResult[]
+---@overload fun(parameters: reguieditor.content.ListParameters): reguieditor.content.ListResult[]
 function reguieditor.content.list(path) end
+
+---@class reguieditor.content.ReadParameters
+---@field path string The file.
 
 ---Reads a text file of at most 1 MB.
 ---Called with one table of named parameters, or with the parameters in order.
----@param path string The file.
----@return string The text.
----@overload fun(parameters: { path: string }): string
+---@param path string # The file.
+---@return string # The text.
+---@overload fun(parameters: reguieditor.content.ReadParameters): string
 function reguieditor.content.read(path) end
+
+---@class reguieditor.content.WriteParameters
+---@field path string The file.
+---@field text string The new content.
 
 ---Writes a text file, replacing it. The game's own files are read-only.
 ---Called with one table of named parameters, or with the parameters in order.
----@param path string The file.
----@param text string The new content.
----@overload fun(parameters: { path: string, text: string })
+---@param path string # The file.
+---@param text string # The new content.
+---@overload fun(parameters: reguieditor.content.WriteParameters)
 function reguieditor.content.write(path, text) end
 
 ---@class reguieditor.lua
 reguieditor.lua = {}
 
+---@class reguieditor.lua.RunResult
+---@field results any[]
+---@field output string[]
+
+---@class reguieditor.lua.RunParameters
+---@field code string The Lua source.
+
 ---Runs Lua in the editor's scripting VM, the one the console uses and the sm.regui mod lives in. `print` and the log lines the code causes come back in `output`. The code is tried as an expression first, so `1 + 1` gives 2.
 ---Called with one table of named parameters, or with the parameters in order.
----@param code string The Lua source.
----@return { results: any[], output: string[] } The values the code gave, and what it logged.
----@overload fun(parameters: { code: string }): { results: any[], output: string[] }
+---@param code string # The Lua source.
+---@return reguieditor.lua.RunResult # The values the code gave, and what it logged.
+---@overload fun(parameters: reguieditor.lua.RunParameters): reguieditor.lua.RunResult
 function reguieditor.lua.run(code) end
+
+---@class reguieditor.lua.Run_fileResult
+---@field output string[]
+
+---@class reguieditor.lua.Run_fileParameters
+---@field path string The file, e.g. $CONTENT_<mod id>/Scripts/test.lua.
 
 ---Runs a Lua file in the editor's scripting VM.
 ---Called with one table of named parameters, or with the parameters in order.
----@param path string The file, e.g. $CONTENT_<mod id>/Scripts/test.lua.
----@return { output: string[] } What the script logged.
----@overload fun(parameters: { path: string }): { output: string[] }
+---@param path string # The file, e.g. $CONTENT_<mod id>/Scripts/test.lua.
+---@return reguieditor.lua.Run_fileResult # What the script logged.
+---@overload fun(parameters: reguieditor.lua.Run_fileParameters): reguieditor.lua.Run_fileResult
 function reguieditor.lua.run_file(path) end
+
+---@class reguieditor.addon
+reguieditor.addon = {}
+
+---@class reguieditor.addon.ListResult
+---@field id string
+---@field name string
+---@field enabled boolean
+---@field loaded boolean
+---@field error string
+
+---Lists the addons: the mods that have a reguieditor.config.json.
+---@return reguieditor.addon.ListResult[] # Whether it is turned on, whether it is running, and why it is not when it should be.
+function reguieditor.addon.list() end
+
+---@class reguieditor.addon.Set_enabledResult
+
+---@class reguieditor.addon.Set_enabledParameters
+---@field id string The id of the addon, as listed by addon.list.
+---@field enabled boolean True to turn it on, false to turn it off.
+
+---Turns an addon on or off, and remembers it. Turning one off is refused while the open layout has its widgets.
+---Called with one table of named parameters, or with the parameters in order.
+---@param id string # The id of the addon, as listed by addon.list.
+---@param enabled boolean # True to turn it on, false to turn it off.
+---@return reguieditor.addon.Set_enabledResult
+---@overload fun(parameters: reguieditor.addon.Set_enabledParameters): reguieditor.addon.Set_enabledResult
+function reguieditor.addon.set_enabled(id, enabled) end
 
 ---@class reguieditor.log
 reguieditor.log = {}
 
+---@class reguieditor.log.ReadResultEntries
+---@field sequence integer
+---@field severity string
+---@field category string
+---@field time string
+---@field message string
+
+---@class reguieditor.log.ReadResult
+---@field last integer
+---@field entries reguieditor.log.ReadResultEntries[]
+
+---@class reguieditor.log.ReadParameters
+---@field after? integer Only records with a higher sequence number than this.
+---@field limit? integer At most this many records (the newest ones), up to 1000. 100 when left out.
+---@field severity? "info"|"warning"|"error" Only records of at least this severity.
+---@field category? string Only records of this category, e.g. "Lua", "Gui" or "Layout".
+
 ---Reads the editor's log. Ask for what is newer than the `last` of an earlier read to follow it.
----Called with one table of named parameters, or with the parameters in order.
----@param after? integer Only records with a higher sequence number than this.
----@param limit? integer At most this many records (the newest ones), up to 1000. 100 when left out.
----@param severity? "info"|"warning"|"error" Only records of at least this severity.
----@param category? string Only records of this category, e.g. "Lua", "Gui" or "Layout".
----@return { last: integer, entries: { sequence: integer, severity: string, category: string, time: string, message: string }[] } 
----@overload fun(parameters: { after?: integer, limit?: integer, severity?: "info"|"warning"|"error", category?: string }): { last: integer, entries: { sequence: integer, severity: string, category: string, time: string, message: string }[] }
-function reguieditor.log.read(after, limit, severity, category) end
+---Takes one table of named parameters.
+---@param parameters reguieditor.log.ReadParameters
+---@return reguieditor.log.ReadResult
+function reguieditor.log.read(parameters) end
 
 ---@class reguieditor.meta
 reguieditor.meta = {}
 
 ---The Lua language server's `---@meta` file that describes everything under `reguieditor`, made from the operations the editor has right now.
----@return string The text of the file.
+---@return string # The text of the file.
 function reguieditor.meta.get() end
+
+---@class reguieditor.meta.GenerateResult
+---@field path string
+---@field operations integer
+
+---@class reguieditor.meta.GenerateParameters
+---@field path? string Where to write it; $RGE_DATA/Scripts/reguieditor.meta.lua when left out.
 
 ---Writes the meta file that describes `reguieditor` for the Lua language server (add its folder to `Lua.workspace.library`).
 ---Called with one table of named parameters, or with the parameters in order.
----@param path? string Where to write it; $RGE_DATA/Scripts/reguieditor.meta.lua when left out.
----@return { path: string, operations: integer } 
----@overload fun(parameters: { path?: string }): { path: string, operations: integer }
+---@param path? string # Where to write it; $RGE_DATA/Scripts/reguieditor.meta.lua when left out.
+---@return reguieditor.meta.GenerateResult
+---@overload fun(parameters: reguieditor.meta.GenerateParameters): reguieditor.meta.GenerateResult
 function reguieditor.meta.generate(path) end
-
----@class reguieditor.audio
-reguieditor.audio = {}
-
----What the sound engine is doing: whether FMOD loaded, the banks, and how many sounds played so far.
----@return table { available, ready, enabled, active, banksLoaded, playing, totalPlayed, lastError }
-function reguieditor.audio.state() end
-
----Plays an FMOD event now, even when no Test Mode is open. Sound must be on in the settings.
----Called with one table of named parameters, or with the parameters in order.
----@param event string The event, like event:/ui/click.
----@param parameters? table Event parameters by name, as numbers.
----@return integer The handle of the sound; 0 when nothing was played.
----@overload fun(parameters: { event: string, parameters?: table }): integer
-function reguieditor.audio.play(event, parameters) end
-
----Stops every sound.
-function reguieditor.audio.stop_all() end
 
 ---@class reguieditor.app
 reguieditor.app = {}
 
+---@class reguieditor.app.InfoResultWindow
+---@field width integer
+---@field height integer
+---@field isActive boolean
+
+---@class reguieditor.app.InfoResult
+---@field version string
+---@field title string
+---@field window reguieditor.app.InfoResultWindow
+---@field panels table<string, boolean>
+
 ---The editor's version, its window and which panels are showing.
----@return { version: string, title: string, window: { width: integer, height: integer, isActive: boolean }, panels: table<string, boolean> } 
+---@return reguieditor.app.InfoResult
 function reguieditor.app.info() end
+
+---@class reguieditor.app.ToastParameters
+---@field title string The heading.
+---@field message? string The text.
+---@field type? "info"|"warning"|"error" The kind.
 
 ---Shows a notification in the corner of the editor.
 ---Called with one table of named parameters, or with the parameters in order.
----@param title string The heading.
----@param message? string The text.
----@param type? "info"|"warning"|"error" The kind.
----@overload fun(parameters: { title: string, message?: string, type?: "info"|"warning"|"error" })
+---@param title string # The heading.
+---@param message? string # The text.
+---@param type? "info"|"warning"|"error" # The kind.
+---@overload fun(parameters: reguieditor.app.ToastParameters)
 function reguieditor.app.toast(title, message, type) end
 
 ---@class reguieditor.recorder
 reguieditor.recorder = {}
 
+---@class reguieditor.recorder.StateResult
+---@field recording boolean
+---@field replaying boolean
+---@field events integer
+---@field position integer
+---@field last? string
+
 ---Whether the editor is recording or replaying mouse and keyboard input.
----@return { recording: boolean, replaying: boolean, events: integer, position: integer, last?: string } 
+---@return reguieditor.recorder.StateResult
 function reguieditor.recorder.state() end
 
 ---Starts a new input session: the layout as it is now is kept and what was recorded before is dropped. The editor also starts one whenever a layout is opened.
 function reguieditor.recorder.start() end
 
+---@class reguieditor.recorder.StopResult
+---@field path string
+
 ---Saves the input recorded since the session started as a .rgrec file (the same as F9); a picture of the window as it ended is saved next to it as a PNG.
----@return { path: string } 
+---@return reguieditor.recorder.StopResult
 function reguieditor.recorder.stop() end
+
+---@class reguieditor.recorder.ReplayParameters
+---@field path? string The .rgrec file; the last recording when left out.
+---@field speed? number 1 plays in real time, 2 twice as fast.
 
 ---Plays a recording back into the editor: the layout it started from is opened and the input is sent to the windows. It runs on its own; poll recorder.state until `replaying` is false.
 ---Called with one table of named parameters, or with the parameters in order.
----@param path? string The .rgrec file; the last recording when left out.
----@param speed? number 1 plays in real time, 2 twice as fast.
----@overload fun(parameters: { path?: string, speed?: number })
+---@param path? string # The .rgrec file; the last recording when left out.
+---@param speed? number # 1 plays in real time, 2 twice as fast.
+---@overload fun(parameters: reguieditor.recorder.ReplayParameters)
 function reguieditor.recorder.replay(path, speed) end
 
 ---Stops a replay that is running.
@@ -370,7 +576,7 @@ function reguieditor.recorder.cancel() end
 reguieditor.recent = {}
 
 ---The layouts opened or saved lately, newest first.
----@return string[] 
+---@return string[]
 function reguieditor.recent.list() end
 
 ---Empties the list of recent layouts.
@@ -379,98 +585,151 @@ function reguieditor.recent.clear() end
 ---@class reguieditor.view
 reguieditor.view = {}
 
+---@class reguieditor.view.GetResultCanvas
+---@field width integer
+---@field height integer
+
+---@class reguieditor.view.GetResultResolution
+---@field width integer
+---@field height integer
+
+---@class reguieditor.view.GetResult
+---@field zoomPercent integer
+---@field canvas reguieditor.view.GetResultCanvas
+---@field resolution reguieditor.view.GetResultResolution
+---@field showGrid boolean
+---@field snapToGrid boolean
+---@field showSnapGrid boolean
+---@field matchResolution boolean
+---@field livePreview boolean
+---@field testMode boolean
+---@field snapGridSize integer
+
 ---The viewport: zoom, canvas size, MyGUI resolution and the toggles.
----@return { zoomPercent: integer, canvas: { width: integer, height: integer }, resolution: { width: integer, height: integer }, showGrid: boolean, snapToGrid: boolean, showSnapGrid: boolean, matchResolution: boolean, livePreview: boolean, testMode: boolean, snapGridSize: integer } 
+---@return reguieditor.view.GetResult
 function reguieditor.view.get() end
 
+---@class reguieditor.view.SetParameters
+---@field canvasWidth? integer The canvas width in pixels, 64 to 8192; needs canvasHeight.
+---@field canvasHeight? integer The canvas height in pixels, 64 to 8192; needs canvasWidth.
+---@field resolutionWidth? integer The MyGUI resolution (the skin and font set); needs resolutionHeight. See view.get for the current one.
+---@field resolutionHeight? integer The MyGUI resolution's height.
+---@field matchResolution? boolean Pick the MyGUI resolution that fits the canvas on its own.
+---@field showGrid? boolean The checkerboard behind the canvas.
+---@field snapToGrid? boolean Snap dragged widgets to the grid.
+---@field showSnapGrid? boolean Draw the snap grid while snapping.
+---@field livePreview? boolean Run scripts' GUIs continuously in the viewport.
+---@field testMode? boolean Open or close the Test Mode window, where the GUI works like in the game.
+---@field zoom? "in"|"out"|"reset"|"fit" Zoom the view.
+---@field resetPan? boolean Move the view back to the middle.
+
 ---Changes the viewport. Everything is optional; give what should change. Canvas and resolution changes reload the GUI and can take a moment.
----Called with one table of named parameters, or with the parameters in order.
----@param canvasWidth? integer The canvas width in pixels, 64 to 8192; needs canvasHeight.
----@param canvasHeight? integer The canvas height in pixels, 64 to 8192; needs canvasWidth.
----@param resolutionWidth? integer The MyGUI resolution (the skin and font set); needs resolutionHeight. See view.get for the current one.
----@param resolutionHeight? integer The MyGUI resolution's height.
----@param matchResolution? boolean Pick the MyGUI resolution that fits the canvas on its own.
----@param showGrid? boolean The checkerboard behind the canvas.
----@param snapToGrid? boolean Snap dragged widgets to the grid.
----@param showSnapGrid? boolean Draw the snap grid while snapping.
----@param livePreview? boolean Run scripts' GUIs continuously in the viewport.
----@param testMode? boolean Open or close the Test Mode window, where the GUI works like in the game.
----@param zoom? "in"|"out"|"reset"|"fit" Zoom the view.
----@param resetPan? boolean Move the view back to the middle.
----@return { zoomPercent: integer, canvas: { width: integer, height: integer }, resolution: { width: integer, height: integer }, showGrid: boolean, snapToGrid: boolean, showSnapGrid: boolean, matchResolution: boolean, livePreview: boolean, testMode: boolean, snapGridSize: integer } The viewport afterwards.
----@overload fun(parameters: { canvasWidth?: integer, canvasHeight?: integer, resolutionWidth?: integer, resolutionHeight?: integer, matchResolution?: boolean, showGrid?: boolean, snapToGrid?: boolean, showSnapGrid?: boolean, livePreview?: boolean, testMode?: boolean, zoom?: "in"|"out"|"reset"|"fit", resetPan?: boolean }): { zoomPercent: integer, canvas: { width: integer, height: integer }, resolution: { width: integer, height: integer }, showGrid: boolean, snapToGrid: boolean, showSnapGrid: boolean, matchResolution: boolean, livePreview: boolean, testMode: boolean, snapGridSize: integer }
-function reguieditor.view.set(canvasWidth, canvasHeight, resolutionWidth, resolutionHeight, matchResolution, showGrid, snapToGrid, showSnapGrid, livePreview, testMode, zoom, resetPan) end
+---Takes one table of named parameters.
+---@param parameters reguieditor.view.SetParameters
+---@return reguieditor.view.GetResult # The viewport afterwards.
+function reguieditor.view.set(parameters) end
+
+---@class reguieditor.view.ScreenshotResult
+---@field width integer
+---@field height integer
+
+---@class reguieditor.view.ScreenshotParameters
+---@field target? "canvas"|"window"|"all" What to capture; the canvas when left out. `all` is every window of the editor that is open (settings, toasts, dialogs) on one picture.
+---@field maxWidth? integer Scale the picture down to this width; 1280 when left out, 0 keeps the full size.
+---@field path? string Also save the PNG here.
 
 ---A picture of the editor. `canvas` is the game GUI as it is drawn, at the size of the canvas, without the editor around it; `window` is the whole editor window.
 ---Called with one table of named parameters, or with the parameters in order.
----@param target? "canvas"|"window"|"all" What to capture; the canvas when left out. `all` is every window of the editor that is open (settings, toasts, dialogs) on one picture.
----@param maxWidth? integer Scale the picture down to this width; 1280 when left out, 0 keeps the full size.
----@param path? string Also save the PNG here.
----@return { width: integer, height: integer } The size of the picture; the picture itself comes along.
----@overload fun(parameters: { target?: "canvas"|"window"|"all", maxWidth?: integer, path?: string }): { width: integer, height: integer }
+---@param target? "canvas"|"window"|"all" # What to capture; the canvas when left out. `all` is every window of the editor that is open (settings, toasts, dialogs) on one picture.
+---@param maxWidth? integer # Scale the picture down to this width; 1280 when left out, 0 keeps the full size.
+---@param path? string # Also save the PNG here.
+---@return reguieditor.view.ScreenshotResult # The size of the picture; the picture itself comes along.
+---@overload fun(parameters: reguieditor.view.ScreenshotParameters): reguieditor.view.ScreenshotResult
 function reguieditor.view.screenshot(target, maxWidth, path) end
 
 ---@class reguieditor.input
 reguieditor.input = {}
 
+---@class reguieditor.input.MoveParameters
+---@field x integer X in canvas pixels, from the left.
+---@field y integer Y in canvas pixels, from the top.
+
 ---Moves the mouse over the GUI, for hover effects.
 ---Called with one table of named parameters, or with the parameters in order.
----@param x integer X in canvas pixels, from the left.
----@param y integer Y in canvas pixels, from the top.
----@overload fun(parameters: { x: integer, y: integer })
+---@param x integer # X in canvas pixels, from the left.
+---@param y integer # Y in canvas pixels, from the top.
+---@overload fun(parameters: reguieditor.input.MoveParameters)
 function reguieditor.input.move(x, y) end
 
+---@class reguieditor.input.ClickParameters
+---@field x integer X in canvas pixels, from the left.
+---@field y integer Y in canvas pixels, from the top.
+---@field button? "left"|"right"|"middle" The mouse button; left when left out.
+---@field shift? boolean Hold Shift (shift-click on a container slot moves its items).
+---@field control? boolean Hold Control.
+
 ---Presses and releases a mouse button on the GUI, like a click in Test Mode.
----Called with one table of named parameters, or with the parameters in order.
----@param x integer X in canvas pixels, from the left.
----@param y integer Y in canvas pixels, from the top.
----@param button? "left"|"right"|"middle" The mouse button; left when left out.
----@param shift? boolean Hold Shift (shift-click on a container slot moves its items).
----@param control? boolean Hold Control.
----@overload fun(parameters: { x: integer, y: integer, button?: "left"|"right"|"middle", shift?: boolean, control?: boolean })
-function reguieditor.input.click(x, y, button, shift, control) end
+---Takes one table of named parameters.
+---@param parameters reguieditor.input.ClickParameters
+function reguieditor.input.click(parameters) end
+
+---@class reguieditor.input.DragParameters
+---@field x integer X in canvas pixels, from the left.
+---@field y integer Y in canvas pixels, from the top.
+---@field toX integer Where to release, X in canvas pixels.
+---@field toY integer Where to release, Y in canvas pixels.
+---@field button? "left"|"right"|"middle" The mouse button; left when left out.
 
 ---Presses a mouse button at one point, moves to another and releases: drags a slider or an item.
----Called with one table of named parameters, or with the parameters in order.
----@param x integer X in canvas pixels, from the left.
----@param y integer Y in canvas pixels, from the top.
----@param toX integer Where to release, X in canvas pixels.
----@param toY integer Where to release, Y in canvas pixels.
----@param button? "left"|"right"|"middle" The mouse button; left when left out.
----@overload fun(parameters: { x: integer, y: integer, toX: integer, toY: integer, button?: "left"|"right"|"middle" })
-function reguieditor.input.drag(x, y, toX, toY, button) end
+---Takes one table of named parameters.
+---@param parameters reguieditor.input.DragParameters
+function reguieditor.input.drag(parameters) end
+
+---@class reguieditor.input.WheelParameters
+---@field x integer X in canvas pixels, from the left.
+---@field y integer Y in canvas pixels, from the top.
+---@field delta integer Notches times 120; positive scrolls up.
 
 ---Turns the mouse wheel over the GUI.
 ---Called with one table of named parameters, or with the parameters in order.
----@param x integer X in canvas pixels, from the left.
----@param y integer Y in canvas pixels, from the top.
----@param delta integer Notches times 120; positive scrolls up.
----@overload fun(parameters: { x: integer, y: integer, delta: integer })
+---@param x integer # X in canvas pixels, from the left.
+---@param y integer # Y in canvas pixels, from the top.
+---@param delta integer # Notches times 120; positive scrolls up.
+---@overload fun(parameters: reguieditor.input.WheelParameters)
 function reguieditor.input.wheel(x, y, delta) end
+
+---@class reguieditor.input.TypeParameters
+---@field text string The text.
 
 ---Types text into the GUI's focused edit box.
 ---Called with one table of named parameters, or with the parameters in order.
----@param text string The text.
----@overload fun(parameters: { text: string })
+---@param text string # The text.
+---@overload fun(parameters: reguieditor.input.TypeParameters)
 function reguieditor.input.type(text) end
+
+---@class reguieditor.input.KeyParameters
+---@field key "escape"|"backspace"|"tab"|"enter"|"home"|"up"|"left"|"right"|"end"|"down"|"delete" The key.
 
 ---Presses and releases a key in the GUI.
 ---Called with one table of named parameters, or with the parameters in order.
----@param key "escape"|"backspace"|"tab"|"enter"|"home"|"up"|"left"|"right"|"end"|"down"|"delete" The key.
----@overload fun(parameters: { key: "escape"|"backspace"|"tab"|"enter"|"home"|"up"|"left"|"right"|"end"|"down"|"delete" })
+---@param key "escape"|"backspace"|"tab"|"enter"|"home"|"up"|"left"|"right"|"end"|"down"|"delete" # The key.
+---@overload fun(parameters: reguieditor.input.KeyParameters)
 function reguieditor.input.key(key) end
 
 ---@class reguieditor.settings
 reguieditor.settings = {}
 
 ---The editor's settings, as they are in the settings window (the window layout and recent files are left out).
----@return table 
+---@return table
 function reguieditor.settings.get() end
+
+---@class reguieditor.settings.SetParameters
+---@field values table The settings to change, by name.
 
 ---Changes settings, by the names settings.get shows. Keybindings and the window layout cannot be changed this way.
 ---Called with one table of named parameters, or with the parameters in order.
----@param values table The settings to change, by name.
----@return table The settings afterwards.
----@overload fun(parameters: { values: table }): table
+---@param values table # The settings to change, by name.
+---@return table # The settings afterwards.
+---@overload fun(parameters: reguieditor.settings.SetParameters): table
 function reguieditor.settings.set(values) end
 

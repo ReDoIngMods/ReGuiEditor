@@ -17,7 +17,9 @@
 
 #include <Base/Json/JSONValue.hpp>
 
+#include <Platform/Config/Config.hpp>
 #include <Platform/FileSystem/FileSystem.hpp>
+#include <Platform/Steam/UgcCatalog.hpp>
 #include <GameGui/GameGui.hpp>
 
 #include <LuaJIT/lauxlib.h>
@@ -26,7 +28,9 @@
 
 #include <algorithm>
 #include <array>
+#include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -138,10 +142,123 @@ bool scripting::LuaRuntime::initialize() {
 	}
 
 	this->loader_ = loader;
+	this->findAddons();
+	return true;
+}
+
+// Every mod with a reguieditor.config.json is an addon. The ones the user left on get their own VM, now that sm.regui is loaded. A broken addon is logged and left out.
+void scripting::LuaRuntime::findAddons() {
+	for (const std::shared_ptr<platform::UgcMod>& mod : this->deps_.ugc.getMods()) {
+		const base::Uuid& modLocalId = mod->getLocalId();
+		if (modLocalId == MOD_LOCAL_ID || this->getVM(modLocalId))
+			continue;
+
+		const std::optional<std::filesystem::path> configPath = this->deps_.fileSystem.resolve(scripting::LuaUtils::resolveContentData(MOD_CONFIG_PATH, modLocalId));
+		std::error_code error;
+		if (!configPath || !std::filesystem::exists(*configPath, error))
+			continue;
+
+		Addon& addon = this->addons_.emplace_back();
+		addon.id = modLocalId;
+		addon.name = mod->getName();
+
+		if (!this->isAddonDisabled(modLocalId))
+			this->loadAddon(addon);
+	}
+}
+
+bool scripting::LuaRuntime::isAddonDisabled(const base::Uuid& id) const {
+	const std::vector<std::string>& disabled = this->deps_.config.get().disabledAddons;
+	return std::ranges::find(disabled, id.toString()) != disabled.end();
+}
+
+void scripting::LuaRuntime::loadAddon(Addon& addon) {
+	addon.error.clear();
+	addon.instance = this->loadMod(addon.id);
+	if (!addon.instance) {
+		addon.error = "It failed to load. The output has the reason.";
+		return;
+	}
+
+	LOG_INFO(CATEGORY_LUA, "Loaded the addon {} ({}).", addon.name, addon.id.toString());
+}
+
+bool scripting::LuaRuntime::unloadAddon(Addon& addon, std::string& error) {
+	if (!addon.instance)
+		return true;
+
+	const std::string id = addon.id.toString();
+
+	if (this->loader_) {
+		std::string reason;
+		(void)this->loader_->call("getAddonBlocker", [&](lua_State* L, int index) -> void {
+			if (lua_isstring(L, index))
+				reason = lua_tostring(L, index);
+		}, id);
+
+		if (!reason.empty()) {
+			error = reason;
+			return false;
+		}
+	}
+
+	if (addon.instance->hasMethod("shutdown"))
+		(void)addon.instance->callVoid("shutdown");
+
+	if (this->loader_)
+		(void)this->loader_->callVoid("unloadAddon", id);
+
+	addon.instance = nullptr;
+	std::erase_if(this->luaVirtualMachines_, [&](const std::unique_ptr<LuaVm>& vm) -> bool { return vm->getModLocalId() == addon.id; });
+
+	LOG_INFO(CATEGORY_LUA, "Turned off the addon {} ({}).", addon.name, id);
+	return true;
+}
+
+std::vector<scripting::LuaRuntime::AddonInfo> scripting::LuaRuntime::getAddons() const {
+	std::vector<AddonInfo> infos;
+	for (const Addon& addon : this->addons_)
+		infos.push_back(AddonInfo{ addon.id, addon.name, !this->isAddonDisabled(addon.id), addon.instance != nullptr, addon.error });
+
+	return infos;
+}
+
+bool scripting::LuaRuntime::setAddonEnabled(const base::Uuid& id, bool enabled, std::string& error) {
+	const auto found = std::ranges::find(this->addons_, id, &Addon::id);
+	if (found == this->addons_.end()) {
+		error = "There is no addon with that id.";
+		return false;
+	}
+
+	Addon& addon = *found;
+	std::vector<std::string>& disabled = this->deps_.config.edit().disabledAddons;
+	const std::string text = id.toString();
+
+	if (enabled) {
+		std::erase(disabled, text);
+		if (!addon.instance)
+			this->loadAddon(addon);
+	} else {
+		if (!this->unloadAddon(addon, error))
+			return false;
+
+		if (std::ranges::find(disabled, text) == disabled.end())
+			disabled.push_back(text);
+	}
+
+	(void)this->deps_.config.save();
+	this->onAddonsChanged.emit();
+
+	if (enabled && !addon.instance) {
+		error = addon.error;
+		return false;
+	}
+
 	return true;
 }
 
 void scripting::LuaRuntime::shutdown() {
+	this->addons_.clear();
 	this->loader_ = nullptr;
 	this->luaVirtualMachines_.clear();
 
@@ -165,6 +282,15 @@ scripting::LuaVm* scripting::LuaRuntime::createVM(const base::Uuid& modLocalId) 
 
 	this->luaVirtualMachines_.push_back(std::move(luaVM));
 	return this->luaVirtualMachines_.back().get();
+}
+
+std::vector<base::Uuid> scripting::LuaRuntime::getActiveModUuids() const {
+	std::vector<base::Uuid> uuids;
+	uuids.reserve(this->luaVirtualMachines_.size());
+	for (const std::unique_ptr<LuaVm>& luaVm : this->luaVirtualMachines_)
+		uuids.push_back(luaVm->getModLocalId());
+
+	return uuids;
 }
 
 scripting::LuaVm* scripting::LuaRuntime::getVM(const base::Uuid& modLocalId) const {
@@ -206,6 +332,14 @@ scripting::LuaClassInstance* scripting::LuaRuntime::loadMod(const base::Uuid& mo
 	if (!luaVM)
 		return nullptr;
 
+	// An addon's types, widget classes and descriptions are in the widget database of the mod, so the addon's script has nothing to load.
+	if (type == LuaClassType::Addon && !luaVM->doString("sm.regui.loadWidgetDatabase()", "=widgetdb", false)) {
+		LOG_ERROR(CATEGORY_LUA, "Failed to load the widget database of mod {}.", mod);
+
+		this->luaVirtualMachines_.pop_back();
+		return nullptr;
+	}
+
 	LuaClassInstance* classInstance = luaVM->loadClass(type, *scriptFile, *className);
 	if (!classInstance) {
 		LOG_ERROR(CATEGORY_LUA, "Failed to load class {} of mod {}.", *className, mod);
@@ -220,6 +354,11 @@ scripting::LuaClassInstance* scripting::LuaRuntime::loadMod(const base::Uuid& mo
 void scripting::LuaRuntime::tick() {
 	if (this->loader_ && this->loader_->exists())
 		(void)this->loader_->callMethod("tick", 0, 0);
+
+	for (const Addon& addon : this->addons_) {
+		if (addon.instance && addon.instance->hasMethod("tick"))
+			(void)addon.instance->callMethod("tick", 0, 0);
+	}
 }
 
 void scripting::LuaRuntime::fixedUpdate(float deltaTime) {
@@ -230,6 +369,14 @@ void scripting::LuaRuntime::fixedUpdate(float deltaTime) {
 
 	lua_pushnumber(this->state_, deltaTime);
 	(void)this->loader_->callMethod("update", 1, 0);
+
+	for (const Addon& addon : this->addons_) {
+		if (!addon.instance || !addon.instance->hasMethod("update"))
+			continue;
+
+		lua_pushnumber(this->state_, deltaTime);
+		(void)addon.instance->callMethod("update", 1, 0);
+	}
 }
 
 bool scripting::LuaRuntime::runString(const std::string& code) {

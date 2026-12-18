@@ -9,6 +9,9 @@
 namespace scripting {
 	constexpr const char* EDITOR_VERSION = "0.2.0";
 
+	// An operation with more parameters than this takes them by name only: nobody remembers the order of twelve.
+	constexpr size_t MAX_POSITIONAL_PARAMS = 3;
+
 	// What the editor offers to scripts (`reguieditor.<namespace>.<function>`) and to the MCP server (a tool for each operation) is defined once, here.
 	struct ApiParam {
 		std::string name;
@@ -62,6 +65,7 @@ namespace scripting {
 		[[nodiscard]] std::string getNamespace() const;
 		[[nodiscard]] std::string getFunction() const;
 		[[nodiscard]] bool isNative() const { return this->nativeFunction != nullptr; }
+		[[nodiscard]] bool isNamedOnly() const { return !this->isNative() && this->params.size() > MAX_POSITIONAL_PARAMS; }
 	};
 
 	class ApiRegistry final {

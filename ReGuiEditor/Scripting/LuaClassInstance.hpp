@@ -32,6 +32,8 @@ namespace scripting {
 		void destroy();
 
 		[[nodiscard]] bool exists() const { return this->instanceRef_ != LUA_NOREF; }
+		// Whether the instance has a function of that name. A Loader must have all the methods the editor calls; an Addon only the ones it wants to use.
+		[[nodiscard]] bool hasMethod(const std::string& methodName) const;
 		[[nodiscard]] LuaVm& getVM() const { return *this->vm_; }
 		[[nodiscard]] lua_State* getState() const;
 		[[nodiscard]] LuaClassType getType() const { return this->type_; }

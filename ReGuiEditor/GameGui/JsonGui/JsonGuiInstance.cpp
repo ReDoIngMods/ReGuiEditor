@@ -4,7 +4,7 @@
 #include "JsonGuiInstance.hpp"
 
 #include <GameGui/Containers/ContainerRegistry.hpp>
-#include <GameGui/Effects/EffectLibrary.hpp>
+#include <Effects/EffectSystem.hpp>
 #include <Platform/FileSystem/FileSystem.hpp>
 
 #include "JsonGuiLayout.hpp"

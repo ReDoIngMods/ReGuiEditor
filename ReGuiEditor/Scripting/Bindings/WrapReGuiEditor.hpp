@@ -24,7 +24,8 @@ namespace scripting {
 
 		// reguieditor.<namespace>: a table of the registry's operations in that namespace.
 		static int reguieditor_index(lua_State* L);
-		// Calls the operation named by the upvalue, with a table of named parameters or with the parameters in order.
+		// Calls the operation named by the upvalue, with a table of named parameters or with the parameters in order. Returns the number of results, or -1 with the error message on the stack.
+		static int invokeOperation(lua_State* L);
 		static int api_call(lua_State* L);
 	public:
 		static void wrap(lua_State* L);

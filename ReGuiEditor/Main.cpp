@@ -14,7 +14,6 @@
 #include <UI/Workbench/Theme.hpp>
 
 #include <Editor/Commands/CommandRegistry.hpp>
-#include <Editor/Api/AudioApi.hpp>
 #include <Editor/Api/DocumentApi.hpp>
 #include <Editor/Api/ScriptApi.hpp>
 #include <Editor/Commands/EditCommands.hpp>
@@ -137,7 +136,7 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR commandLine, 
 	splash.beginStep("Starting scripting");
 	// What scripts and the MCP server can do with the editor; filled in as the parts of the editor come up.
 	scripting::ApiRegistry api;
-	const auto lua = std::make_unique<scripting::LuaRuntime>(scripting::LuaRuntime::Deps{ *fileSystem, *gameGui, *hotReload, api });
+	const auto lua = std::make_unique<scripting::LuaRuntime>(scripting::LuaRuntime::Deps{ *fileSystem, *gameGui, *hotReload, api, *ugc, *config });
 	if (!lua->initialize()) return fail("Scripting");
 
 	const auto document = std::make_unique<editor::Document>(*lua);
@@ -149,7 +148,6 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR commandLine, 
 
 	editor::registerDocumentApi(api, editor::DocumentApiDeps{ *document, commands, *browser, *fileSystem });
 	editor::registerScriptApi(api, editor::ScriptApiDeps{ *lua, *fileSystem });
-	editor::registerAudioApi(api, *audio);
 
 	// The effects and sound banks of the mod the layout is in.
 	document->onLoaded.connect([&]() -> void {

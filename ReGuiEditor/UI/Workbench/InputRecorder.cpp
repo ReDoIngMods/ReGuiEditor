@@ -99,7 +99,7 @@ bool ui::InputRecorder::start(std::string& error) {
 	this->startLayout_ = (directory + "/session.start.regui").toStdString();
 
 	std::string exportError;
-	if (this->document_.hasLayout() && !this->document_.exportLayout(this->startLayout_, "relayout", exportError)) {
+	if (this->document_.hasLayout() && !this->document_.exportLayout(this->startLayout_, "regui", exportError)) {
 		error = "The layout could not be kept: " + exportError;
 		return false;
 	}

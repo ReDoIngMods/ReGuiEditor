@@ -12,7 +12,7 @@ namespace platform {
 	class FileSystem;
 }
 
-namespace gamegui {
+namespace effects {
 	// A value that changes over the life of a particle: the points are (time from 0 to 1, value).
 	struct Curve {
 		std::vector<std::pair<float, std::array<float, 4>>> points;
@@ -114,7 +114,7 @@ namespace gamegui {
 	};
 
 	// The effects of the GUI that the game keeps in its effect sets and the particle systems they use. The pictures and the sounds are read: shapes and customization renderables are left out.
-	class EffectLibrary final {
+	class EffectSystem final {
 		platform::FileSystem& fileSystem_;
 		platform::AudioEngine& audio_;
 		std::function<void(const std::string&)> markAdditive_;
@@ -131,15 +131,18 @@ namespace gamegui {
 		void loadEffectSet(const std::string& path);
 		void loadParticleIndex();
 	public:
-		EffectLibrary(platform::FileSystem& fileSystem, platform::AudioEngine& audio, std::function<void(const std::string&)> markAdditive) : fileSystem_(fileSystem), audio_(audio), markAdditive_(std::move(markAdditive)) {}
+		EffectSystem(platform::FileSystem& fileSystem, platform::AudioEngine& audio, std::function<void(const std::string&)> markAdditive) : fileSystem_(fileSystem), audio_(audio), markAdditive_(std::move(markAdditive)) {}
 
 		[[nodiscard]] platform::AudioEngine& getAudio() const { return this->audio_; }
 
 		// Adds the effect sets a mod lists in Effects/Database/effectsets.effectdb. An effect the library already has keeps its definition; each mod is read once.
 		void loadModEffects(const std::string& contentPath);
 
-		// Plays the sounds of an effect and nothing else. False if there is no such effect or no sound started.
-		bool playSound(const std::string& name);
+		// The names of the effects that have a sound, sorted: what `sm.audio.play` can play.
+		[[nodiscard]] std::vector<std::string> getSoundNames();
+
+		// Plays the sounds of an effect and nothing else. False if there is no such effect or no sound started. The audio engine only plays while a Test Mode is open unless `force`.
+		bool playSound(const std::string& name, bool force = false);
 
 		// Draws the texture with the shader that keeps a band of its alpha, which the particles of an emitter with a cutoff need.
 		void useCutoffShader(const std::string& texture);

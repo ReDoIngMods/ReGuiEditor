@@ -5,6 +5,8 @@
 
 #include <Platform/Config/Config.hpp>
 
+#include <Scripting/LuaRuntime.hpp>
+
 #include <UI/Widgets/Spacing.hpp>
 #include <UI/Widgets/Scale.hpp>
 
@@ -38,7 +40,7 @@
 constexpr int DIALOG_WIDTH = 880;
 constexpr int DIALOG_HEIGHT = 560;
 constexpr int NAV_WIDTH = 176;
-constexpr int PAGE_COUNT = 5;
+constexpr int PAGE_COUNT = 6;
 constexpr int NAV_ROW_HEIGHT = 32;
 
 constexpr int MIN_FONT_SIZE = 10;
@@ -131,10 +133,11 @@ static void addHeading(QVBoxLayout* page, const QString& text) {
 	return page;
 }
 
-ui::SettingsDialog::SettingsDialog(QWidget* parent, ui::IconCache& icons, platform::Config& config, editor::CommandRegistry& commands) :
+ui::SettingsDialog::SettingsDialog(QWidget* parent, ui::IconCache& icons, platform::Config& config, editor::CommandRegistry& commands, scripting::LuaRuntime& lua) :
 	ui::FramelessDialog(parent, icons, false),
 	config_(config),
-	commands_(commands) {
+	commands_(commands),
+	lua_(lua) {
 
 	this->setObjectName("SettingsDialog");
 	this->body()->setObjectName("SettingsBody");
@@ -145,7 +148,7 @@ ui::SettingsDialog::SettingsDialog(QWidget* parent, ui::IconCache& icons, platfo
 	QListWidget* nav = new QListWidget(this->body());
 	nav->setObjectName("SettingsNav");
 	nav->setFocusPolicy(Qt::NoFocus);
-	nav->addItems({ "General", "Appearance", "Viewport", "Console", "Keybindings" });
+	nav->addItems({ "General", "Appearance", "Viewport", "Console", "Addons", "Keybindings" });
 
 	this->pages_ = new QStackedWidget(this->body());
 	this->pages_->setObjectName("SettingsPages");
@@ -389,6 +392,7 @@ QWidget* ui::SettingsDialog::buildPage(SettingsPage page) {
 	case SettingsPage::Appearance: return this->buildAppearancePage();
 	case SettingsPage::Viewport: return this->buildViewportPage();
 	case SettingsPage::Console: return this->buildConsolePage();
+	case SettingsPage::Addons: return this->buildAddonsPage();
 	case SettingsPage::Keybindings: return this->buildKeybindingsPage();
 	}
 
@@ -442,6 +446,13 @@ void ui::SettingsDialog::resetPage(SettingsPage page) {
 		config.consoleShowTimestamps = defaults.consoleShowTimestamps;
 		config.consoleAutoScroll = defaults.consoleAutoScroll;
 		break;
+	case SettingsPage::Addons:
+		for (const scripting::LuaRuntime::AddonInfo& addon : this->lua_.getAddons()) {
+			std::string error;
+			if (!addon.enabled && !this->lua_.setAddonEnabled(addon.id, true, error))
+				QMessageBox::warning(this, "Addons", QString::fromStdString(addon.name + ": " + error));
+		}
+		break;
 	case SettingsPage::Keybindings:
 		config.keybindings.clear();
 		this->commands_.loadOverrides({});
@@ -462,11 +473,46 @@ void ui::SettingsDialog::resetAll() {
 	platform::Configuration& config = this->config_.edit();
 	defaults.windowGeometry = config.windowGeometry;
 	defaults.windowState = config.windowState;
+	// Which addons are on is not a setting to reset here: the addons themselves are loaded or not.
+	defaults.disabledAddons = config.disabledAddons;
 	config = std::move(defaults);
 
 	this->commands_.loadOverrides({});
 	this->save();
 	this->rebuildPages();
+}
+
+QWidget* ui::SettingsDialog::buildAddonsPage() {
+	QVBoxLayout* layout = nullptr;
+	QWidget* page = beginPage(layout, "Addons");
+
+	const std::vector<scripting::LuaRuntime::AddonInfo> addons = this->lua_.getAddons();
+	if (addons.empty()) {
+		QLabel* none = new QLabel("No addons found. An addon is a mod with a reguieditor.config.json.", page);
+		none->setObjectName("SettingDescription");
+		none->setWordWrap(true);
+		layout->addWidget(none);
+	}
+
+	for (const scripting::LuaRuntime::AddonInfo& addon : addons) {
+		QString status = addon.loaded ? "Running." : addon.enabled ? "Failed to load. " + QString::fromStdString(addon.error) : "Off.";
+		status += " " + QString::fromStdString(addon.id.toString());
+
+		QCheckBox* box = new QCheckBox(page);
+		box->setChecked(addon.enabled);
+		addRow(layout, QString::fromStdString(addon.name), status, box);
+
+		QObject::connect(box, &QCheckBox::toggled, this, [this, id = addon.id](bool checked) -> void {
+			std::string error;
+			if (!this->lua_.setAddonEnabled(id, checked, error))
+				QMessageBox::warning(this, "Addons", QString::fromStdString(error));
+
+			// The page shows what is true now, also when the change was refused.
+			QTimer::singleShot(0, this, [this]() -> void { this->rebuildPages(); });
+		});
+	}
+
+	return this->finishPage(layout, page, SettingsPage::Addons);
 }
 
 QWidget* ui::SettingsDialog::buildKeybindingsPage() {

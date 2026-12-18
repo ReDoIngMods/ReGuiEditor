@@ -10,7 +10,7 @@
 #include "Content/ResolutionManager.hpp"
 #include "Fonts/FontManager.hpp"
 #include "Containers/ContainerRegistry.hpp"
-#include "Effects/EffectLibrary.hpp"
+#include <Effects/EffectSystem.hpp>
 #include "Preview/PreviewRenderer.hpp"
 #include "Preview/ShapeLibrary.hpp"
 #include "JsonGui/JsonGuiInstance.hpp"
@@ -138,7 +138,7 @@ namespace gamegui {
 		ContainerRegistry containers_;
 		ShapeLibrary shapes_{ deps_.fileSystem };
 		PreviewRenderer previews_{ deps_.renderer.getResourceManager(), deps_.fileSystem };
-		EffectLibrary effects_{ deps_.fileSystem, deps_.audio, [this](const std::string& texture) -> void { if (this->renderManager_) this->renderManager_->markAdditive(texture); } };
+		effects::EffectSystem effects_{ deps_.fileSystem, deps_.audio, [this](const std::string& texture) -> void { if (this->renderManager_) this->renderManager_->markAdditive(texture); } };
 		int mouseWheel_ = 0;
 		bool isShiftDown_ = false;
 		bool isControlDown_ = false;
@@ -182,6 +182,7 @@ namespace gamegui {
 		[[nodiscard]] uint32_t getResolutionHeight() const { return this->resolutionManager_ ? this->resolutionManager_->getResolutionHeight() : 0; }
 
 		[[nodiscard]] platform::AudioEngine& getAudio() { return this->deps_.audio; }
+		[[nodiscard]] effects::EffectSystem& getEffects() { return this->effects_; }
 
 		// Draws the GUI the way render() does, and tells whether the picture is another one than the last time.
 

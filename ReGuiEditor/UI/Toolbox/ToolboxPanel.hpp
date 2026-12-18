@@ -13,6 +13,10 @@ namespace editor {
 	class Document;
 }
 
+namespace scripting {
+	class LuaRuntime;
+}
+
 namespace ui {
 	class IconCache;
 
@@ -30,6 +34,7 @@ namespace ui {
 
 		editor::Document& document_;
 		IconCache& icons_;
+		scripting::LuaRuntime& lua_;
 
 		QLineEdit* search_ = nullptr;
 		ToolboxList* list_ = nullptr;
@@ -39,7 +44,7 @@ namespace ui {
 		void reload();
 		void fill();
 	public:
-		ToolboxPanel(editor::Document& document, IconCache& icons, QWidget* parent);
+		ToolboxPanel(editor::Document& document, IconCache& icons, scripting::LuaRuntime& lua, QWidget* parent);
 
 		// Lets go of the chosen widget type, as when it was used.
 		void clearTool();
@@ -50,5 +55,8 @@ namespace ui {
 
 		// A type that is not drawn on the canvas (a UI component) was clicked: it is to be added to the selected widget right away.
 		void onInsertRequested(const QString& type);
+
+		// The "Addons" button was pressed.
+		void onManageAddonsRequested();
 	};
 }

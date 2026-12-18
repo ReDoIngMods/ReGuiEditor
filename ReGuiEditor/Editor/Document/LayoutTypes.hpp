@@ -82,7 +82,9 @@ namespace editor {
 	struct WidgetTypeInfo {
 		std::string type;
 		std::string displayName;
-		std::string category = "Widgets"; // "Widgets" or "UI Components"
+		std::string category = "Widgets"; // "Widgets" or "UI Components" unless the class sets its own.
+		bool isComponent = false;         // A component goes into the selected widget instead of being drawn on the canvas.
+		std::string mod;                  // The id of the mod that defined the type: sm.regui or an addon.
 	};
 
 	// How far the edges of a widget move, in layout units.

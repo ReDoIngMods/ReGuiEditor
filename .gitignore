@@ -413,3 +413,6 @@ Intermediate/
 # Per-project build output
 /ReGuiEditor/Debug/
 /ReGuiEditor/Release/
+
+# Local language server settings (user paths)
+/.omp/

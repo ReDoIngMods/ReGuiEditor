@@ -487,7 +487,7 @@ void editor::registerDocumentApi(scripting::ApiRegistry& api, const DocumentApiD
 		[&document](const JSONValue&) -> ApiResult { return ApiResult::ok(JSONValue(document.redo())); });
 
 	ApiHelpers::add(api, "document.widget_types", "The widget types a widget can be created as. With a parent, only the types that widget accepts as a child (a UI component of a kind it already has is left out; a UI component takes no children).",
-		{ ApiHelpers::param("parent", "string", "The id of the widget that gets the new one.", false) }, "{ type: string, displayName: string, category: string }[]", "", true, false,
+		{ ApiHelpers::param("parent", "string", "The id of the widget that gets the new one.", false) }, "{ type: string, displayName: string, category: string, isComponent: boolean }[]", "", true, false,
 		[&document](const JSONValue& arguments) -> ApiResult {
 			std::optional<base::Uuid> parentId;
 			if (!arguments["parent"].isType(base::JSONType::Null)) {
@@ -505,6 +505,7 @@ void editor::registerDocumentApi(scripting::ApiRegistry& api, const DocumentApiD
 				entry["type"] = JSONValue(info.type);
 				entry["displayName"] = JSONValue(info.displayName);
 				entry["category"] = JSONValue(info.category);
+				entry["isComponent"] = JSONValue(info.isComponent);
 				types.push_back(JSONValue(std::move(entry)));
 			}
 

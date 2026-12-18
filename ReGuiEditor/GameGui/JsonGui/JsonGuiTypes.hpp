@@ -8,13 +8,16 @@
 #include <utility>
 #include <vector>
 
+namespace effects {
+	class EffectSystem;
+}
+
 namespace platform {
 	class FileSystem;
 }
 
 namespace gamegui {
 	class ContainerRegistry;
-	class EffectLibrary;
 	class ShapeLibrary;
 	class PreviewRenderer;
 }
@@ -113,7 +116,7 @@ namespace gamegui {
 		platform::FileSystem& fileSystem;
 		GuiEventQueue& events;
 		ContainerRegistry& containers;
-		EffectLibrary& effects;
+		effects::EffectSystem& effects;
 		ShapeLibrary& shapes;
 		PreviewRenderer& previews;
 

@@ -1,5 +1,5 @@
 #pragma once
-#include "EffectLibrary.hpp"
+#include "EffectSystem.hpp"
 
 #include <MyGui/MyGUI_ImageBox.h>
 #include <MyGui/MyGUI_Widget.h>
@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace gamegui {
+namespace effects {
 	// One effect of an EffectBox, played with sprites: every particle of the effect is an image on the box.
 	// What of the game's particle systems is kept: when emitters start, how many particles they make, how long these live, and how their size, colour and picture change over that time.
 	// What is not: movement, shapes, rotation, cutoff and lighting.
@@ -42,7 +42,7 @@ namespace gamegui {
 			bool turns = false;
 		};
 
-		EffectLibrary& library_;
+		EffectSystem& library_;
 		MyGUI::Widget* widget_;
 		std::string effectName_;
 
@@ -66,7 +66,7 @@ namespace gamegui {
 		void clearSprites();
 		void stopAudio(bool immediate);
 	public:
-		EffectInstance(EffectLibrary& library, MyGUI::Widget* widget, std::string effectName) : library_(library), widget_(widget), effectName_(std::move(effectName)) {}
+		EffectInstance(EffectSystem& library, MyGUI::Widget* widget, std::string effectName) : library_(library), widget_(widget), effectName_(std::move(effectName)) {}
 		~EffectInstance() {
 			this->clearSprites();
 			this->stopAudio(true);

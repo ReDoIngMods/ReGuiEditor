@@ -12,7 +12,7 @@ const std::vector<platform::ProtectedFile>& platform::ProtectedFiles::getAll() {
 	static const std::vector<ProtectedFile> files = {
 		{
 			"$RGE_DATA/Scripts/EnvVars.lua",
-			"f92bf92769d69f1f3e2d81ed06f5dcdddb8f3085403b22e7038804011310ca9d",
+			"70b19253bf5ddcceaa12fcbd2ef57f7846fffb08f2ffb9774cd61890ff23f78b",
 			"Scripts run inside this sandbox, and the file itself has unrestricted access to FFI and os.execute. "
 			"A modified copy could let scripts run any code on your computer. It should never be edited."
 		}

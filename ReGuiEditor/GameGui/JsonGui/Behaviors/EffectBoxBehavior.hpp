@@ -1,7 +1,7 @@
 #pragma once
 #include "../NodeBehavior.hpp"
 
-#include <GameGui/Effects/EffectInstance.hpp>
+#include <Effects/EffectInstance.hpp>
 
 #include <MyGui/MyGUI_Widget.h>
 
@@ -17,7 +17,7 @@ namespace gamegui {
 			std::string name;
 			std::string effectName;
 			std::string appliedState; // The `PlayState` last taken from the node
-			std::unique_ptr<EffectInstance> instance;
+			std::unique_ptr<effects::EffectInstance> instance;
 			bool isAutoPlaying = false;
 			bool hasPlayedOnce = false;
 		};
@@ -37,7 +37,7 @@ namespace gamegui {
 		[[nodiscard]] bool isDone(const std::string& name) const;
 
 		// The first entry of the name, or nullptr.
-		[[nodiscard]] EffectInstance* find(const std::string& name) const;
+		[[nodiscard]] effects::EffectInstance* find(const std::string& name) const;
 
 		void update(const base::JSONValue& node, bool force) override;
 		void frame(float deltaTime) override;

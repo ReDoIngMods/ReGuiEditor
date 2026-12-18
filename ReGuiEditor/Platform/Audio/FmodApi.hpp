@@ -26,6 +26,8 @@ namespace platform::fmod {
 		Result (*systemInitialize)(StudioSystem*, int maxChannels, unsigned studioFlags, unsigned flags, void* extraDriverData) = nullptr;
 		Result (*systemUpdate)(StudioSystem*) = nullptr;
 		Result (*systemRelease)(StudioSystem*) = nullptr;
+		Result (*systemSetParameterByName)(StudioSystem*, const char* name, float value, int ignoreSeekSpeed) = nullptr;
+		Result (*systemGetParameterByName)(StudioSystem*, const char* name, float* value, float* finalValue) = nullptr;
 		Result (*systemLoadBankFile)(StudioSystem*, const char* fileName, unsigned flags, StudioBank**) = nullptr;
 		Result (*systemGetEvent)(StudioSystem*, const char* path, EventDescription**) = nullptr;
 		Result (*eventCreateInstance)(EventDescription*, EventInstance**) = nullptr;

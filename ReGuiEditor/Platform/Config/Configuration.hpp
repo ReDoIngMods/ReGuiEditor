@@ -42,6 +42,9 @@ namespace platform {
 		std::string windowGeometry;
 		std::string windowState;
 
+		// The ids of the addons the user turned off. An addon that is not listed is on.
+		std::vector<std::string> disabledAddons;
+
 		// The layouts opened or saved lately, newest first.
 		std::vector<std::string> recentLayouts;
 
@@ -69,6 +72,7 @@ namespace platform {
 			archive.optional("consoleAutoScroll", this->consoleAutoScroll);
 			archive.optional("windowGeometry", this->windowGeometry);
 			archive.optional("windowState", this->windowState);
+			archive.optional("disabledAddons", this->disabledAddons);
 			archive.optional("recentLayouts", this->recentLayouts);
 			archive.optional("keybindings", this->keybindings);
 		}

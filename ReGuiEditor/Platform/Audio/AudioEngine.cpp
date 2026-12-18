@@ -17,11 +17,6 @@ platform::AudioEngine::~AudioEngine() {
 }
 
 void platform::AudioEngine::fail(const std::string& error) {
-	{
-		const std::lock_guard<std::mutex> lock(this->mutex_);
-		this->lastError_ = error;
-	}
-
 	LOG_WARNING(CATEGORY_AUDIO, "Sound is off: {}", error);
 }
 
@@ -56,8 +51,6 @@ void platform::AudioEngine::run() {
 		this->fail(error);
 		return;
 	}
-
-	this->isAvailable_ = true;
 
 	fmod::Result result = this->api_.systemCreate(&this->system_, headerVersion);
 	if (result != 0) {
@@ -119,7 +112,6 @@ void platform::AudioEngine::stop() {
 
 	this->api_.unload();
 	this->isReady_ = false;
-	this->isAvailable_ = false;
 }
 
 void platform::AudioEngine::begin(const Scheduled& item) {
@@ -144,7 +136,6 @@ void platform::AudioEngine::begin(const Scheduled& item) {
 		return;
 	}
 
-	++this->totalPlayed_;
 	this->voices_.push_back(Voice{ item.handle, instance });
 }
 
@@ -157,6 +148,12 @@ void platform::AudioEngine::release(Voice& voice, bool immediate) {
 void platform::AudioEngine::update() {
 	if (!this->isReady_)
 		return;
+
+	if (!this->hasAppliedGlobalParameters_) {
+		this->hasAppliedGlobalParameters_ = true;
+		for (const auto& [name, value] : this->globalParameters_)
+			static_cast<void>(this->api_.systemSetParameterByName(this->system_, name.c_str(), value, 0));
+	}
 
 	const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
 	for (size_t index = 0; index < this->scheduled_.size();) {
@@ -283,17 +280,23 @@ void platform::AudioEngine::setActive(bool active) {
 		this->stopAll();
 }
 
-platform::AudioState platform::AudioEngine::getState() {
-	AudioState state;
-	state.available = this->isAvailable_;
-	state.ready = this->isReady_;
-	state.enabled = this->isEnabled_;
-	state.active = this->isActive_;
-	state.banksLoaded = this->banksLoaded_;
-	state.playing = this->voices_.size() + this->scheduled_.size();
-	state.totalPlayed = this->totalPlayed_;
+void platform::AudioEngine::setGlobalParameter(const std::string& name, float value) {
+	this->globalParameters_[name] = value;
 
-	const std::lock_guard<std::mutex> lock(this->mutex_);
-	state.lastError = this->lastError_;
-	return state;
+	if (!this->isReady_) {
+		this->hasAppliedGlobalParameters_ = false;
+		return;
+	}
+
+	if (this->api_.systemSetParameterByName(this->system_, name.c_str(), value, 0) != 0)
+		LOG_WARNING(CATEGORY_AUDIO, "FMOD has no global parameter {}.", name);
+}
+
+float platform::AudioEngine::getGlobalParameter(const std::string& name) const {
+	float value = 0.0f;
+	if (this->isReady_ && this->api_.systemGetParameterByName(this->system_, name.c_str(), &value, nullptr) == 0)
+		return value;
+
+	const auto found = this->globalParameters_.find(name);
+	return found == this->globalParameters_.end() ? 0.0f : found->second;
 }

@@ -17,17 +17,6 @@
 namespace platform {
 	class FileSystem;
 
-	struct AudioState {
-		bool available = false; // The FMOD DLLs of the game were loaded
-		bool ready = false;     // The master bank is loaded
-		bool enabled = false;
-		bool active = false;
-		size_t banksLoaded = 0;
-		size_t playing = 0;
-		uint64_t totalPlayed = 0;
-		std::string lastError;
-	};
-
 	// Plays the game's sounds through the game's own FMOD. Loading happens on a worker thread; everything else is called from the editor's thread.
 	class AudioEngine final {
 		struct Voice {
@@ -51,15 +40,12 @@ namespace platform {
 		bool isStopping_ = false;
 		std::vector<std::filesystem::path> bankJobs_;
 		std::unordered_set<std::string> requestedDirectories_;
-		std::string lastError_;
 
-		std::atomic<bool> isAvailable_ = false;
 		std::atomic<bool> isReady_ = false;
 		std::atomic<bool> isEnabled_ = false;
 		std::atomic<bool> isActive_ = false;
 		std::atomic<float> volume_ = 0.6f;
 		std::atomic<size_t> banksLoaded_ = 0;
-		std::atomic<uint64_t> totalPlayed_ = 0;
 
 		fmod::Api api_;
 		fmod::StudioSystem* system_ = nullptr;
@@ -68,6 +54,8 @@ namespace platform {
 		std::vector<Voice> voices_;
 		std::vector<Scheduled> scheduled_;
 		std::unordered_set<std::string> warnedEvents_;
+		std::unordered_map<std::string, float> globalParameters_; // What scripts set; FMOD gets them once it is ready
+		bool hasAppliedGlobalParameters_ = true;
 
 		void run();
 		void fail(const std::string& error);
@@ -102,6 +90,10 @@ namespace platform {
 		// Loads every bank in the folder, once per folder. The folder of a mod: Data/Audio/Banks.
 		void loadBanks(const std::filesystem::path& directory);
 
+		// The parameters that all of FMOD shares, like the ones of the game's mixer. Set before FMOD is ready, they are applied when it is.
+		void setGlobalParameter(const std::string& name, float value);
+		[[nodiscard]] float getGlobalParameter(const std::string& name) const;
+
 		void setEnabled(bool enabled);
 		void setVolume(float volume);
 		void setActive(bool active);
@@ -109,6 +101,5 @@ namespace platform {
 		[[nodiscard]] bool isEnabled() const { return this->isEnabled_; }
 		[[nodiscard]] bool isActive() const { return this->isActive_; }
 		[[nodiscard]] bool isReady() const { return this->isReady_; }
-		[[nodiscard]] AudioState getState();
 	};
 }

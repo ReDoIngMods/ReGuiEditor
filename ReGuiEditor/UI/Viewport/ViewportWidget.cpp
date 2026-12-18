@@ -157,27 +157,32 @@ void ui::ViewportWidget::cameraChanged() {
 }
 
 void ui::ViewportWidget::zoomIn() {
+	this->fitted_ = false;
 	this->camera_.zoomBy(ZOOM_MENU_STEP);
 	this->cameraChanged();
 }
 
 void ui::ViewportWidget::zoomOut() {
+	this->fitted_ = false;
 	this->camera_.zoomBy(1.0f / ZOOM_MENU_STEP);
 	this->cameraChanged();
 }
 
 void ui::ViewportWidget::resetZoom() {
+	this->fitted_ = false;
 	this->camera_.resetZoom();
 	this->cameraChanged();
 }
 
 void ui::ViewportWidget::resetPan() {
+	this->fitted_ = false;
 	this->camera_.resetPan();
 	this->cameraChanged();
 }
 
 void ui::ViewportWidget::fit() {
 	this->camera_.fit(this->getCanvasSize(), QSizeF(this->size()));
+	this->fitted_ = true;
 	this->cameraChanged();
 }
 
@@ -273,6 +278,9 @@ void ui::ViewportWidget::paintEvent(QPaintEvent*) {
 void ui::ViewportWidget::resizeEvent(QResizeEvent* event) {
 	QWidget::resizeEvent(event);
 
+	if (this->fitted_ && !this->needsFit_)
+		this->fit();
+
 	// Redraw right away, without waiting for vsync, so the content follows the window edge while it is dragged.
 	this->renderNow(false);
 	this->requestRedraw(false);
@@ -311,6 +319,7 @@ void ui::ViewportWidget::wheelEvent(QWheelEvent* event) {
 		return;
 	}
 
+	this->fitted_ = false;
 	this->camera_.zoomAt(1.0f + notches * ZOOM_WHEEL_SENSITIVITY, event->position());
 	this->cameraChanged();
 	event->accept();
@@ -461,6 +470,7 @@ void ui::ViewportWidget::mouseMoveEvent(QMouseEvent* event) {
 	case Interaction::Pan: {
 		const QPointF delta = position - this->lastPosition_;
 		if (!delta.isNull()) {
+			this->fitted_ = false;
 			this->camera_.panBy(delta);
 			this->cameraChanged();
 		}

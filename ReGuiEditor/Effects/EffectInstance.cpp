@@ -15,7 +15,7 @@
 #include <cmath>
 #include <numbers>
 
-bool gamegui::EffectInstance::start() {
+bool effects::EffectInstance::start() {
 	this->clearSprites();
 	this->systems_.clear();
 	this->emitters_.clear();
@@ -54,7 +54,7 @@ bool gamegui::EffectInstance::start() {
 	return this->isEmitting_ || !this->audioHandles_.empty();
 }
 
-void gamegui::EffectInstance::stop(bool immediate) {
+void effects::EffectInstance::stop(bool immediate) {
 	this->isEmitting_ = false;
 	this->stopAudio(immediate);
 
@@ -62,14 +62,14 @@ void gamegui::EffectInstance::stop(bool immediate) {
 		this->clearSprites();
 }
 
-void gamegui::EffectInstance::stopAudio(bool immediate) {
+void effects::EffectInstance::stopAudio(bool immediate) {
 	for (const uint64_t handle : this->audioHandles_)
 		this->library_.getAudio().stop(handle, immediate);
 
 	this->audioHandles_.clear();
 }
 
-void gamegui::EffectInstance::clearSprites() {
+void effects::EffectInstance::clearSprites() {
 	for (const Sprite& sprite : this->sprites_) {
 		if (sprite.image)
 			MyGUI::Gui::getInstance().destroyWidget(sprite.image);
@@ -79,7 +79,7 @@ void gamegui::EffectInstance::clearSprites() {
 }
 
 // Like the game's, an effect is playing while an emitter has still to emit or a particle is alive.
-bool gamegui::EffectInstance::isPlaying() const {
+bool effects::EffectInstance::isPlaying() const {
 	if (!this->sprites_.empty())
 		return true;
 
@@ -96,18 +96,18 @@ bool gamegui::EffectInstance::isPlaying() const {
 	});
 }
 
-float gamegui::EffectInstance::pickAround(const Range& range) {
+float effects::EffectInstance::pickAround(const Range& range) {
 	return range.base + this->pickBetween(-range.variance, range.variance);
 }
 
-float gamegui::EffectInstance::pickBetween(float first, float second) {
+float effects::EffectInstance::pickBetween(float first, float second) {
 	if (first >= second)
 		return first;
 
 	return std::uniform_real_distribution<float>(first, second)(this->random_);
 }
 
-void gamegui::EffectInstance::spawn(const EmitterState& state) {
+void effects::EffectInstance::spawn(const EmitterState& state) {
 	const ParticleEmitter& emitter = *state.emitter;
 
 	const auto pickInSphere = [this]() -> std::array<float, 3> {
@@ -250,7 +250,7 @@ void gamegui::EffectInstance::spawn(const EmitterState& state) {
 	this->sprites_.push_back(sprite);
 }
 
-void gamegui::EffectInstance::emit(EmitterState& state, float deltaTime) {
+void effects::EffectInstance::emit(EmitterState& state, float deltaTime) {
 	const ParticleEmitter& emitter = *state.emitter;
 	if (state.age < emitter.delay)
 		return;
@@ -299,7 +299,7 @@ void gamegui::EffectInstance::emit(EmitterState& state, float deltaTime) {
 }
 
 // The colour and the alpha of a particle with a cutoff are made as the shader of the cutoff reads them: see gui_particle_cutoff.hlsl.
-void gamegui::EffectInstance::colorWithCutoff(Sprite& sprite, const std::array<float, 4>& color, float life) const {
+void effects::EffectInstance::colorWithCutoff(Sprite& sprite, const std::array<float, 4>& color, float life) const {
 	const ParticleEmitter& emitter = *sprite.emitter;
 	const auto toByte = [](float value) -> uint32_t { return static_cast<uint32_t>(std::clamp(value, 0.0f, 1.0f) * 255.0f + 0.5f); };
 
@@ -323,7 +323,7 @@ void gamegui::EffectInstance::colorWithCutoff(Sprite& sprite, const std::array<f
 }
 
 // What a sprite looks like at its age.
-void gamegui::EffectInstance::place(Sprite& sprite) const {
+void effects::EffectInstance::place(Sprite& sprite) const {
 	const ParticleEmitter& emitter = *sprite.emitter;
 	const float life = std::clamp(sprite.age / sprite.timeToLive, 0.0f, 1.0f);
 
@@ -379,7 +379,7 @@ void gamegui::EffectInstance::place(Sprite& sprite) const {
 	}
 }
 
-void gamegui::EffectInstance::update(float deltaTime) {
+void effects::EffectInstance::update(float deltaTime) {
 	if (this->emitters_.empty() && this->sprites_.empty())
 		return;
 

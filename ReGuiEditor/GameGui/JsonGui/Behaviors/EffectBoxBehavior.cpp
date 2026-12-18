@@ -66,7 +66,7 @@ void gamegui::EffectBoxBehavior::update(const base::JSONValue& node, bool force)
 		const std::string effectName = gamegui::JsonGui::getString(item, "EffectName");
 
 		if (!entry.instance || entry.effectName != effectName) {
-			entry.instance = std::make_unique<EffectInstance>(this->gui_.getEffects(), this->widget_, effectName);
+			entry.instance = std::make_unique<effects::EffectInstance>(this->gui_.getEffects(), this->widget_, effectName);
 			entry.appliedState.clear();
 		}
 
@@ -137,7 +137,7 @@ bool gamegui::EffectBoxBehavior::isDone(const std::string& name) const {
 	return hasEntry;
 }
 
-gamegui::EffectInstance* gamegui::EffectBoxBehavior::find(const std::string& name) const {
+effects::EffectInstance* gamegui::EffectBoxBehavior::find(const std::string& name) const {
 	const auto found = std::find_if(this->entries_.begin(), this->entries_.end(), [&name](const Entry& entry) -> bool { return entry.name == name; });
 	return found == this->entries_.end() ? nullptr : found->instance.get();
 }

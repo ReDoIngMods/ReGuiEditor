@@ -112,9 +112,13 @@ std::vector<editor::WidgetTypeInfo> editor::LayoutCodec::readWidgetTypes(lua_Sta
 		info.type = readString(L, elementIndex, "type");
 		info.displayName = readDisplayName(L, elementIndex, info.type);
 
+		info.mod = readString(L, elementIndex, "mod");
+
 		const std::string category = readString(L, elementIndex, "category");
 		if (!category.empty())
 			info.category = category;
+
+		info.isComponent = readBoolean(L, elementIndex, "isComponent");
 
 		return true;
 	});

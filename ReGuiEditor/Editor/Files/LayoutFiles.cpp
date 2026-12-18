@@ -38,7 +38,7 @@ const char* editor::LayoutFiles::getName(editor::LayoutFormat format) {
 	switch (format) {
 	case editor::LayoutFormat::JsonGui: return "jsongui";
 	case editor::LayoutFormat::GuiInterface: return "guiinterface";
-	default: return "relayout";
+	default: return "regui";
 	}
 }
 

@@ -1,4 +1,4 @@
-#include "EffectLibrary.hpp"
+#include "EffectSystem.hpp"
 
 #include <Base/Json/JSONValue.hpp>
 #include <Base/Log/LogCategory.hpp>
@@ -54,7 +54,7 @@ static void readVector(const base::JSONValue& value, std::array<float, 3>& outpu
 }
 
 // A single number is the base of the range, two numbers are the base and how far it strays.
-[[nodiscard]] static gamegui::Range readRange(const base::JSONValue& value, gamegui::Range fallback) {
+[[nodiscard]] static effects::Range readRange(const base::JSONValue& value, effects::Range fallback) {
 	if (value.isType(base::JSONType::Array) && value.as<base::JSONArray>().size() == 2)
 		return { readFloat(value.as<base::JSONArray>()[0], fallback.base), readFloat(value.as<base::JSONArray>()[1], fallback.variance) };
 
@@ -75,7 +75,7 @@ static void readVector(const base::JSONValue& value, std::array<float, 3>& outpu
 	return found == values.end() ? none : found->second;
 }
 
-std::array<float, 4> gamegui::Curve::evaluate(float time) const {
+std::array<float, 4> effects::Curve::evaluate(float time) const {
 	if (this->points.empty())
 		return { 1.0f, 1.0f, 1.0f, 1.0f };
 
@@ -102,8 +102,8 @@ std::array<float, 4> gamegui::Curve::evaluate(float time) const {
 }
 
 // A control point is (time, number) or (time, [r, g, b, a]).
-[[nodiscard]] static gamegui::Curve readCurve(const base::JSONValue& points) {
-	gamegui::Curve curve;
+[[nodiscard]] static effects::Curve readCurve(const base::JSONValue& points) {
+	effects::Curve curve;
 	if (!points.isType(base::JSONType::Array))
 		return curve;
 
@@ -128,7 +128,7 @@ std::array<float, 4> gamegui::Curve::evaluate(float time) const {
 	return curve;
 }
 
-void gamegui::EffectLibrary::loadEffectSet(const std::string& path) {
+void effects::EffectSystem::loadEffectSet(const std::string& path) {
 	base::JSONValue document;
 	if (!this->fileSystem_.readJsonFile(path, document) || !document.isType(base::JSONType::Object))
 		return;
@@ -190,14 +190,14 @@ void gamegui::EffectLibrary::loadEffectSet(const std::string& path) {
 	}
 }
 
-void gamegui::EffectLibrary::loadEffects() {
+void effects::EffectSystem::loadEffects() {
 	this->hasLoadedEffects_ = true;
 
 	for (const char* path : EFFECT_SET_FILES)
 		this->loadEffectSet(path);
 }
 
-void gamegui::EffectLibrary::loadModEffects(const std::string& contentPath) {
+void effects::EffectSystem::loadModEffects(const std::string& contentPath) {
 	if (!this->hasLoadedEffects_)
 		this->loadEffects();
 
@@ -226,19 +226,33 @@ void gamegui::EffectLibrary::loadModEffects(const std::string& contentPath) {
 	}
 }
 
-bool gamegui::EffectLibrary::playSound(const std::string& name) {
+std::vector<std::string> effects::EffectSystem::getSoundNames() {
+	if (!this->hasLoadedEffects_)
+		this->loadEffects();
+
+	std::vector<std::string> names;
+	for (const auto& [name, definition] : this->effects_) {
+		if (!definition.audio.empty())
+			names.push_back(name);
+	}
+
+	std::ranges::sort(names);
+	return names;
+}
+
+bool effects::EffectSystem::playSound(const std::string& name, bool force) {
 	const EffectDefinition* definition = this->findEffect(name);
 	if (!definition)
 		return false;
 
 	bool hasStarted = false;
 	for (const AudioPart& part : definition->audio)
-		hasStarted = this->audio_.play(part.eventPath, part.parameters, part.delay) != 0 || hasStarted;
+		hasStarted = this->audio_.play(part.eventPath, part.parameters, part.delay, force) != 0 || hasStarted;
 
 	return hasStarted;
 }
 
-void gamegui::EffectLibrary::loadParticleIndex() {
+void effects::EffectSystem::loadParticleIndex() {
 	this->hasLoadedParticleIndex_ = true;
 
 	base::JSONValue document;
@@ -258,7 +272,7 @@ void gamegui::EffectLibrary::loadParticleIndex() {
 	}
 }
 
-void gamegui::EffectLibrary::useCutoffShader(const std::string& texture) {
+void effects::EffectSystem::useCutoffShader(const std::string& texture) {
 	MyGUI::RenderManager& renderManager = MyGUI::RenderManager::getInstance();
 
 	if (!this->hasRegisteredCutoffShader_) {
@@ -270,7 +284,7 @@ void gamegui::EffectLibrary::useCutoffShader(const std::string& texture) {
 		loaded->setShader(CUTOFF_SHADER);
 }
 
-const gamegui::EffectDefinition* gamegui::EffectLibrary::findEffect(const std::string& name) {
+const effects::EffectDefinition* effects::EffectSystem::findEffect(const std::string& name) {
 	if (!this->hasLoadedEffects_)
 		this->loadEffects();
 
@@ -278,7 +292,7 @@ const gamegui::EffectDefinition* gamegui::EffectLibrary::findEffect(const std::s
 	return found == this->effects_.end() ? nullptr : &found->second;
 }
 
-std::shared_ptr<gamegui::ParticleSystem> gamegui::EffectLibrary::findParticleSystem(const std::string& name) {
+std::shared_ptr<effects::ParticleSystem> effects::EffectSystem::findParticleSystem(const std::string& name) {
 	if (const auto cached = this->particles_.find(name); cached != this->particles_.end())
 		return cached->second;
 

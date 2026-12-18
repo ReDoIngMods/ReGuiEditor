@@ -3,7 +3,7 @@
 #include "LayoutGrid.hpp"
 #include "LayoutSlider.hpp"
 
-#include <GameGui/Effects/EffectInstance.hpp>
+#include <Effects/EffectInstance.hpp>
 #include <GameGui/JsonGui/JsonGuiTypes.hpp>
 
 #include <Base/Json/JSONValue.hpp>
@@ -35,7 +35,7 @@ namespace gamegui {
 
 		// An effect that plays on a widget of the layout until it is done, or for good when it loops.
 		struct HostedEffect {
-			std::unique_ptr<EffectInstance> instance;
+			std::unique_ptr<effects::EffectInstance> instance;
 			bool isLooping = false;
 		};
 

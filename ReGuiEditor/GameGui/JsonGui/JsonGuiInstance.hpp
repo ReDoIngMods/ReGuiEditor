@@ -148,7 +148,7 @@ namespace gamegui {
 		[[nodiscard]] const GuiSettings& getSettings() const { return this->settings_; }
 		[[nodiscard]] ContainerRegistry& getContainers() const { return this->context_.containers; }
 		[[nodiscard]] platform::FileSystem& getFileSystem() const { return this->context_.fileSystem; }
-		[[nodiscard]] EffectLibrary& getEffects() const { return this->context_.effects; }
+		[[nodiscard]] effects::EffectSystem& getEffects() const { return this->context_.effects; }
 		[[nodiscard]] ShapeLibrary& getShapes() const { return this->context_.shapes; }
 		[[nodiscard]] PreviewRenderer& getPreviews() const { return this->context_.previews; }
 
