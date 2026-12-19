@@ -77,6 +77,9 @@ namespace editor {
 		// Starts an empty layout: a ReGuiInterface with nothing in it, and no file. Saving asks where to put it.
 		[[nodiscard]] bool newLayout();
 
+		// Starts a layout with what a template file holds, and no file of its own: saving asks where to put it.
+		[[nodiscard]] bool newFromTemplate(const std::filesystem::path& templatePath);
+
 		[[nodiscard]] bool hasLayout() const { return this->layoutTree_.has_value(); }
 		[[nodiscard]] bool isDirty() const { return this->isDirty_; }
 

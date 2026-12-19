@@ -45,12 +45,17 @@ QDockWidget[floating="true"] { border: 1px solid #3A3D44; }
 #StartVersion { color: #8B8F96; }
 #StartLinks { color: #8B8F96; }
 #StartPrimary { background: $ACCENT_FILL; color: white; border: 0; }
+#StartTab { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; font-size: 16px; font-weight: 600; color: #8B8F96; padding: 0 0 4px 0; }
+#StartTab:hover { color: #E3E5E8; background: transparent; }
+#StartTab:checked { color: #E3E5E8; border-bottom: 2px solid $ACCENT; }
 #StartHeading { font-size: 16px; font-weight: 600; padding-bottom: 4px; }
 #StartRecent { background: transparent; border: 0; outline: 0; }
 #StartRecent::item { border-radius: 2px; }
 #StartRecent::item:hover { background: #2B2D31; }
 #StartRecent::item:selected { background: $ACCENT_FILL; }
+#StartThumbnail { background: #1B1C1F; border-radius: 2px; }
 #StartRecentPath { color: #8B8F96; }
+#StartRecentPath[picked="true"] { color: #FFF1DC; }
 #StartEmpty { color: #8B8F96; }
 #SettingHeading { font-size: 16px; font-weight: 600; padding-bottom: 12px; }
 #SettingRow { border-bottom: 1px solid #2F3136; }

@@ -32,6 +32,7 @@
 #include <Editor/Content/ContentBrowser.hpp>
 #include <Editor/Document/Document.hpp>
 #include <Editor/Files/LayoutFiles.hpp>
+#include <Editor/Files/LayoutPreviews.hpp>
 
 #include <GameGui/GameGui.hpp>
 
@@ -41,6 +42,7 @@
 
 #include <Scripting/LuaRuntime.hpp>
 
+#include <QtCore/QBuffer>
 #include <QtCore/QByteArray>
 #include <QtCore/QString>
 #include <QtGui/QAction>
@@ -48,6 +50,7 @@
 #include <QtGui/QCursor>
 #include <QtGui/QFontMetrics>
 #include <QtGui/QGuiApplication>
+#include <QtGui/QImage>
 #include <QtGui/QPalette>
 #include <QtGui/QScreen>
 #include <QtWidgets/QApplication>
@@ -173,8 +176,17 @@ ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 
 	deps.document.onLoaded.connect([this]() -> void {
 		this->updateTitle();
-		if (!this->deps_.document.getLayoutPath().empty())
-			this->recentFiles_.add(this->deps_.document.getLayoutPath());
+		if (this->deps_.document.getLayoutPath().empty())
+			return;
+
+		const std::filesystem::path path = this->deps_.document.getLayoutPath();
+		this->recentFiles_.add(path);
+
+		// The picture is taken once the layout is drawn, if it is still the one that is open and nothing was changed.
+		QTimer::singleShot(PREVIEW_DELAY_MILLISECONDS, this, [this, path]() -> void {
+			if (this->deps_.document.getLayoutPath() == path && !this->deps_.document.isDirty())
+				this->capturePreview(path);
+		});
 	});
 	deps.document.onHistoryChanged.connect([this]() -> void {
 		this->updateTitle();
@@ -301,15 +313,16 @@ void ui::MainWindow::showSettings(SettingsPage page) {
 
 void ui::MainWindow::showStartScreen() {
 	if (!this->startScreen_) {
-		this->startScreen_ = new StartScreenDialog(this, this->icons_, this->deps_.fileSystem, this->deps_.config, this->recentFiles_);
+		this->startScreen_ = new StartScreenDialog(this, this->icons_, this->thumbnails_, this->deps_.fileSystem, this->deps_.config, this->recentFiles_);
 		QObject::connect(this->startScreen_, &StartScreenDialog::onNewRequested, this, &MainWindow::newLayout);
 		QObject::connect(this->startScreen_, &StartScreenDialog::onOpenRequested, this, &MainWindow::openLayout);
+		QObject::connect(this->startScreen_, &StartScreenDialog::onTemplateRequested, this, [this](const QString& path) -> void { this->newFromTemplate(std::filesystem::path(path.toStdWString())); });
 		QObject::connect(this->startScreen_, &StartScreenDialog::onRecentRequested, this, [this](const QString& path) -> void { this->openLayoutFile(std::filesystem::path(path.toStdWString())); });
 		QObject::connect(this->startScreen_, &StartScreenDialog::onSettingsRequested, this, [this]() -> void { this->showSettings(SettingsPage::General); });
 	}
 
-	// The recent layouts may have changed since the last time. The dialog opens over the middle of the window, wherever it is now.
-	this->startScreen_->refresh();
+	// The recent layouts and the templates may have changed since the last time.
+	this->startScreen_->refresh(this->collectTemplates());
 
 	// An editor that is in the background (it was started by a script, or a program is working it) shows the screen without taking the focus.
 	this->startScreen_->setAttribute(Qt::WA_ShowWithoutActivating, !QApplication::activeWindow() || base::Automation::isActive());
@@ -329,6 +342,44 @@ void ui::MainWindow::newLayout() {
 		LOG_ERROR(CATEGORY_UI, "Failed to create a new layout.");
 		this->toasts_.show(Toasts::Type::Error, "Failed to create a new layout", "The loader could not make an empty layout.");
 	}
+}
+
+std::vector<editor::LayoutTemplate> ui::MainWindow::collectTemplates() {
+	std::vector<editor::LayoutTemplates::AddonSource> addons;
+	for (const scripting::LuaRuntime::AddonInfo& addon : this->deps_.lua.getAddons()) {
+		if (addon.loaded)
+			addons.push_back({ addon.name, "$CONTENT_" + addon.id.toString() });
+	}
+
+	return editor::LayoutTemplates::collect(this->deps_.fileSystem, addons);
+}
+
+void ui::MainWindow::newFromTemplate(const std::filesystem::path& templatePath) {
+	if (!this->confirmDiscard())
+		return;
+
+	if (!this->deps_.document.newFromTemplate(templatePath)) {
+		LOG_ERROR(CATEGORY_UI, "Failed to start from the template {}.", templatePath);
+		this->toasts_.show(Toasts::Type::Error, "Failed to start from the template", "The template could not be loaded. The Output panel has the reason.");
+	}
+}
+
+void ui::MainWindow::capturePreview(const std::filesystem::path& layoutPath) {
+	std::vector<uint8_t> pixels;
+	uint32_t width = 0;
+	uint32_t height = 0;
+	if (!this->deps_.gameGui.captureCanvas(pixels, width, height) || width == 0 || height == 0)
+		return;
+
+	const QImage canvas(pixels.data(), static_cast<int>(width), static_cast<int>(height), static_cast<qsizetype>(width) * 4, QImage::Format_RGBA8888);
+	const QImage preview = canvas.scaledToWidth(editor::LayoutPreviews::WIDTH, Qt::SmoothTransformation);
+
+	QByteArray jpeg;
+	QBuffer buffer(&jpeg);
+	if (!buffer.open(QIODevice::WriteOnly) || !preview.save(&buffer, "JPG", PREVIEW_QUALITY))
+		return;
+
+	(void)this->deps_.fileSystem.writeFile(editor::LayoutPreviews::getCachePath(layoutPath), jpeg.constData(), static_cast<size_t>(jpeg.size()));
 }
 
 void ui::MainWindow::applySettings() {
@@ -587,6 +638,7 @@ bool ui::MainWindow::writeDocument(const std::filesystem::path& target) {
 
 	this->updateTitle();
 	this->recentFiles_.add(target);
+	this->capturePreview(target);
 	this->toasts_.show(Toasts::Type::Info, "Layout saved", QString::fromStdString(target.generic_string()));
 	return true;
 }

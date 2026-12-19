@@ -21,7 +21,7 @@ The ReGui Editor has a lot more features unlike the MyGui Layout Editor and the 
 - **JsonGui Support**: The editor supports both ReGui and JsonGui, allowing you to create layouts incase you don't want to use ReGui.
 - **Near 1:1 accurate rendering**: The editor uses MyGui to render the layouts and copies the same structure that the game uses, so what you see in the editor is what you see in the game.
 - **Scriptable editor**: Scripts can drive the whole editor through the `reguieditor` table (`reguieditor.document`, `.widget`, `.selection`, `.view`, `.input`, ...). Call `reguieditor.meta.generate()` to write a meta file for the Lua language server (`Data/Scripts/reguieditor.meta.lua`) with every function and its parameters.
-- **Start screen**: When the editor starts, a start screen offers New Layout, Open Layout, Settings and the layouts you had open lately, like Blender's. It is always under `Help > Start Screen`, and `File > Settings > General` or its own checkbox turns the start-up screen off. `File > New Layout` (`Ctrl+N`) starts an empty layout.
+- **Start screen**: When the editor starts, a start screen offers New Layout, New from Template, Open Layout, Settings and the layouts you had open lately, like Blender's. It is always under `Help > Start Screen`, and `File > Settings > General` or its own checkbox turns the start-up screen off. `File > New Layout` (`Ctrl+N`) starts an empty layout.
 - **MCP server**: The editor runs a [Model Context Protocol](https://modelcontextprotocol.io) server, so an AI assistant can work in it while you do something else: open and edit layouts, read properties, take screenshots, click through the GUI and run Lua. It is off until you turn it on under `File > Settings > General`; then it listens on `http://127.0.0.1:8765/mcp` (streamable HTTP, this computer only, port changeable). The editor shows a notification when an assistant connects or disconnects. `ui.windows`, `ui.widgets`, `ui.click`, `ui.key` and `ui.type` work the editor's own windows (menus, dialogs, panels) with events sent inside the program, so the real mouse and keyboard are not touched, and a window that opens because of them does not take the focus from what you are doing.
 
 ## Installation
@@ -121,6 +121,22 @@ A class can pick its own category with `setCategory` on the instance class, whic
 ### Descriptions and the meta
 
 Descriptions are doc comments above the definitions, and a generated JSON file is read by the game and by the editor. An addon makes its own file with `sm.regui.docs.generate(sources, output)`, where `sm.regui.widgetDatabase.getSourceFiles("$CONTENT_<id>")` returns the sources and the output path from its widget database; the file is read by itself from `ReGui/Language/English/Descriptions.json`. The editor can then make the meta for the Lua language server with the types of `sm.regui` and of every addon that is on.
+
+### Templates
+
+The start screen's **Templates** tab (`Help > Start Screen`) starts a new layout from a template: a layout to build on, such as a main menu, a dialog, a HUD or an inventory grid. The new layout has no file, so saving asks where to put it. The editor's own templates are in `Data/Templates`.
+
+An addon brings its own templates by putting `.regui` files in `ReGui/Templates` of its mod. A template is an ordinary layout with a name and a description in its metadata:
+
+```json
+{
+    "version": 3,
+    "metadata": { "name": "Notification Card", "description": "A card with a badge for messages, warnings and errors." },
+    "data": [ ... ]
+}
+```
+
+Make it in the editor, save it, and add the `name` and `description`. A picture next to it, `Name.jpg` for `Name.regui` (a 16:9 screenshot of the canvas, about 480 px wide), is what the start screen shows for the template; `view.screenshot` makes one. The layouts you open or save get such a picture on their own, kept in `Cache/Previews`. A template is listed while its addon is on, under the name of the addon. `templates.list` and `templates.create` do the same from scripts and the MCP server.
 
 ### Scripting
 

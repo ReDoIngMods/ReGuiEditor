@@ -210,6 +210,24 @@ bool editor::Document::newLayout() {
 	return true;
 }
 
+bool editor::Document::newFromTemplate(const std::filesystem::path& templatePath) {
+	scripting::LuaClassInstance* loader = this->getLoader();
+	if (!loader) {
+		LOG_ERROR(CATEGORY_LAYOUT, "No Lua Loader class is loaded.");
+		return false;
+	}
+
+	if (!loader->callBoolean("loadLayout", templatePath.generic_string()))
+		return false;
+
+	this->layoutPath_.clear();
+	this->retryTimer_ = 0.0f;
+
+	this->refreshNow();
+	this->onLoaded.emit();
+	return true;
+}
+
 bool editor::Document::writeLayout(const char* method, const std::filesystem::path& target, const std::string& format, std::string& error) {
 	scripting::LuaClassInstance* loader = this->getLoader();
 	if (!loader) {

@@ -3,6 +3,7 @@
 #include "Toasts.hpp"
 
 #include <Editor/Files/LayoutFiles.hpp>
+#include <Editor/Files/LayoutTemplates.hpp>
 #include <Editor/Files/RecentFiles.hpp>
 
 #include <UI/FilePicker/FileIcons.hpp>
@@ -100,6 +101,9 @@ namespace ui {
 		static constexpr int STATS_INTERVAL_MILLISECONDS = 500;
 		static constexpr int RECENT_MENU_TEXT_WIDTH = 480;
 		static constexpr int RECENT_ICON_SIZE = 16;
+		// The layout needs a moment on the screen before its picture is taken.
+		static constexpr int PREVIEW_DELAY_MILLISECONDS = 2500;
+		static constexpr int PREVIEW_QUALITY = 85; // JPEG: the canvas has a photo behind it, which a PNG keeps at ten times the size
 		// A layout saved by an earlier version of the docks is not restored: the toolbox and the corners changed the arrangement.
 		static constexpr int WINDOW_STATE_VERSION = 2;
 		static constexpr double LAUNCH_SCREEN_FRACTION = 0.90; // of the side that limits the window
@@ -149,6 +153,13 @@ namespace ui {
 		void showSettings(SettingsPage page);
 		void showStartScreen();
 		void newLayout();
+		void newFromTemplate(const std::filesystem::path& templatePath);
+
+		// Draws the canvas into the small picture the start screen shows for a layout file.
+		void capturePreview(const std::filesystem::path& layoutPath);
+
+		// The starter layouts of the editor and of the addons that are on.
+		[[nodiscard]] std::vector<editor::LayoutTemplate> collectTemplates();
 		void saveRecording();
 		void replayLastRecording();
 		void buildStatusBar();

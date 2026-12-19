@@ -523,6 +523,44 @@ void ui::MainWindow::registerApi(scripting::ApiRegistry& api) {
 
 	registerUiApi(api, *this);
 
+	ApiHelpers::add(api, "templates.list", "The layouts to start from: the editor's own, and the ones the addons that are on bring in `ReGui/Templates` of their mod.",
+		{}, "table[]", "Each with name, description, source and path.", true, false,
+		[this](const JSONValue&) -> ApiResult {
+			JSONArray templates;
+			for (const editor::LayoutTemplate& layoutTemplate : this->collectTemplates()) {
+				JSONObject entry;
+				entry["name"] = JSONValue(layoutTemplate.name);
+				entry["description"] = JSONValue(layoutTemplate.description);
+				entry["source"] = JSONValue(layoutTemplate.source);
+				entry["path"] = JSONValue(layoutTemplate.path.generic_string());
+				templates.push_back(JSONValue(std::move(entry)));
+			}
+
+			return ApiResult::ok(JSONValue(std::move(templates)));
+		});
+
+	ApiHelpers::add(api, "templates.create", "Starts a new layout from a template. The layout has no file; saving asks where to put it.",
+		{ ApiHelpers::param("path", "string", "The path of the template, from `templates.list`."),
+		  ApiHelpers::param("discard", "boolean", "Throw away unsaved changes of the layout that is open. Without it an unsaved layout makes this fail.", false) },
+		"", "", false, true,
+		[this](const JSONValue& arguments) -> ApiResult {
+			if (this->deps_.document.isDirty() && !ApiHelpers::getBool(arguments, "discard", false))
+				return ApiResult::fail("The open layout has unsaved changes. Save it first, or pass discard = true to throw them away.");
+
+			const std::string path = ApiHelpers::getString(arguments, "path");
+			bool isTemplate = false;
+			for (const editor::LayoutTemplate& layoutTemplate : this->collectTemplates())
+				isTemplate = isTemplate || layoutTemplate.path.generic_string() == path;
+
+			if (!isTemplate)
+				return ApiResult::fail("That is not a template. `templates.list` shows them.");
+
+			if (!this->deps_.document.newFromTemplate(path))
+				return ApiResult::fail("The template could not be loaded. The Output has the reason.");
+
+			return ApiResult::ok();
+		});
+
 	ApiHelpers::add(api, "settings.get", "The editor's settings, as they are in the settings window (the window layout and recent files are left out).", {}, "table", "", true, false,
 		[&config](const JSONValue&) -> ApiResult {
 			JSONValue values = config.get().serialize();

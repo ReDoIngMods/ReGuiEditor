@@ -69,6 +69,8 @@
     <ClCompile Include="GameGui\Containers\ContainerRegistry.cpp" />
     <ClCompile Include="GameGui\LayoutGui\LayoutDropDown.cpp" />
     <ClCompile Include="Editor\Files\LayoutFiles.cpp" />
+    <ClCompile Include="Editor\Files\LayoutPreviews.cpp" />
+    <ClCompile Include="Editor\Files\LayoutTemplates.cpp" />
     <ClCompile Include="Editor\Files\RecentFiles.cpp" />
     <ClCompile Include="UI\Widgets\ConfirmDialog.cpp" />
     <ClCompile Include="UI\Widgets\JsonEditDialog.cpp" />
@@ -292,6 +294,8 @@
     <ClInclude Include="GameGui\Containers\ContainerRegistry.hpp" />
     <ClInclude Include="GameGui\LayoutGui\LayoutDropDown.hpp" />
     <ClInclude Include="Editor\Files\LayoutFiles.hpp" />
+    <ClInclude Include="Editor\Files\LayoutPreviews.hpp" />
+    <ClInclude Include="Editor\Files\LayoutTemplates.hpp" />
     <ClInclude Include="Editor\Files\RecentFiles.hpp" />
     <ClInclude Include="UI\Widgets\ConfirmDialog.hpp" />
     <ClInclude Include="UI\Widgets\JsonEditDialog.hpp" />
