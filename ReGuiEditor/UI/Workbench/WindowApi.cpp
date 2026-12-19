@@ -1,6 +1,7 @@
 #include "MainWindow.hpp"
 
 #include "InputRecorder.hpp"
+#include "UiApi.hpp"
 
 #include <UI/Viewport/ViewportPanel.hpp>
 #include <UI/Viewport/ViewportWidget.hpp>
@@ -519,6 +520,8 @@ void ui::MainWindow::registerApi(scripting::ApiRegistry& api) {
 
 			return ApiResult::fail(std::format("There is no key '{}'.", name));
 		});
+
+	registerUiApi(api, *this);
 
 	ApiHelpers::add(api, "settings.get", "The editor's settings, as they are in the settings window (the window layout and recent files are left out).", {}, "table", "", true, false,
 		[&config](const JSONValue&) -> ApiResult {

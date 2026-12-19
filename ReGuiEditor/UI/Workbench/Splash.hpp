@@ -2,6 +2,7 @@
 #include <memory>
 #include <string_view>
 
+class QPixmap;
 class QWidget;
 
 namespace platform {
@@ -11,9 +12,11 @@ namespace platform {
 namespace ui {
 	class SplashWindow;
 
+	// The editor's logo, white, `logicalWidth` wide, sharp on the primary screen. A null pixmap when the file cannot be read.
+	[[nodiscard]] QPixmap loadLogo(platform::FileSystem& fileSystem, int logicalWidth);
+
 	// The start-up screen: the splash image, the editor name, the current step and a progress bar.
 	class Splash {
-		static constexpr const char* LOGO_PATH = "$RGE_DATA/Images/logo.svg";
 		static constexpr int LOGO_WIDTH = 340;
 
 		std::unique_ptr<SplashWindow> window_;

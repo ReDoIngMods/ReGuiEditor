@@ -17,13 +17,15 @@
 #include <cstdint>
 #include <vector>
 
-ui::Splash::Splash(platform::FileSystem& fileSystem, int stepCount) : stepCount_(std::max(1, stepCount)) {
+QPixmap ui::loadLogo(platform::FileSystem& fileSystem, int logicalWidth) {
+	constexpr const char* LOGO_PATH = "$RGE_DATA/Images/logo.svg";
+
 	const qreal ratio = QGuiApplication::primaryScreen() ? QGuiApplication::primaryScreen()->devicePixelRatio() : 1.0;
 
 	QPixmap logo;
 	std::vector<uint8_t> svg;
 	if (fileSystem.readFile(LOGO_PATH, svg)) {
-		uint32_t width = static_cast<uint32_t>(LOGO_WIDTH * ratio + 0.5);
+		uint32_t width = static_cast<uint32_t>(logicalWidth * ratio + 0.5);
 		uint32_t height = platform::SVG_KEEP_SIZE;
 
 		std::vector<uint8_t> pixels;
@@ -33,7 +35,11 @@ ui::Splash::Splash(platform::FileSystem& fileSystem, int stepCount) : stepCount_
 		}
 	}
 
-	this->window_ = std::make_unique<SplashWindow>(logo);
+	return logo;
+}
+
+ui::Splash::Splash(platform::FileSystem& fileSystem, int stepCount) : stepCount_(std::max(1, stepCount)) {
+	this->window_ = std::make_unique<SplashWindow>(loadLogo(fileSystem, LOGO_WIDTH));
 	this->window_->show();
 	QApplication::processEvents();
 }
@@ -51,7 +57,12 @@ void ui::Splash::setStatus(std::string_view text) {
 }
 
 void ui::Splash::finish(QWidget* window) {
+	// An editor that was started in the background (by a script) does not take the focus from what the user is doing; one the user started, does.
+	const bool hadFocus = this->window_->isActiveWindow();
+
 	this->window_->close();
-	window->raise();
-	window->activateWindow();
+	if (hadFocus) {
+		window->raise();
+		window->activateWindow();
+	}
 }

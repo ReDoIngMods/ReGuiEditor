@@ -1,5 +1,6 @@
 #include "McpServer.hpp"
 
+#include <Base/Automation/Automation.hpp>
 #include <Base/Log/LogCategory.hpp>
 #include <Base/Log/Logger.hpp>
 
@@ -295,6 +296,7 @@ void editor::McpServer::pump() {
 				continue;
 		}
 
+		base::Automation::mark();
 		if (pending->isSessionEnd) {
 			this->endSession(pending->sessionId);
 			pending->response.set_value(platform::HttpResponse{});

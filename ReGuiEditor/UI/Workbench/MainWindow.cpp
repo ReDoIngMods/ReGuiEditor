@@ -10,6 +10,7 @@
 #include <UI/Explorer/ExplorerPanel.hpp>
 #include <UI/FilePicker/FilePickerDialog.hpp>
 #include <UI/Properties/PropertiesPanel.hpp>
+#include <UI/StartScreen/StartScreenDialog.hpp>
 #include <UI/Toolbox/ToolboxPanel.hpp>
 #include <UI/Viewport/ViewportPanel.hpp>
 #include <UI/Viewport/ViewportWidget.hpp>
@@ -20,6 +21,7 @@
 #include <UI/Widgets/TitleBar.hpp>
 #include <UI/Widgets/WindowResizer.hpp>
 
+#include <Base/Automation/Automation.hpp>
 #include <Base/HotReload/HotReloadManager.hpp>
 #include <Base/Log/LogCategory.hpp>
 #include <Base/Log/Logger.hpp>
@@ -254,6 +256,7 @@ void ui::MainWindow::closeEvent(QCloseEvent* event) {
 void ui::MainWindow::registerCommands() {
 	editor::CommandRegistry& commands = this->deps_.commands;
 
+	commands.add({ "file.new", "New Layout", { "Ctrl+N" }, {}, {}, [this]() -> void { this->newLayout(); } });
 	commands.add({ "file.open", "Open Layout...", { "Ctrl+O" }, {}, {}, [this]() -> void { this->openLayout(); } });
 	editor::Document& document = this->deps_.document;
 	const auto hasLayout = [&document]() -> bool { return document.hasLayout(); };
@@ -280,6 +283,7 @@ void ui::MainWindow::registerCommands() {
 	commands.add({ "debug.recordInput", "Save Input Recording", { "F9" }, {}, {}, [this]() -> void { this->saveRecording(); } });
 	commands.add({ "debug.replayInput", "Replay Last Recording", { "F10" }, [this]() -> bool { return !this->recorder_->getLastPath().empty() && !this->recorder_->isRecording() && !this->recorder_->isReplaying(); }, {}, [this]() -> void { this->replayLastRecording(); } });
 
+	commands.add({ "help.startScreen", "Start Screen...", {}, {}, {}, [this]() -> void { this->showStartScreen(); } });
 	commands.add({ "help.shortcuts", "Keyboard Shortcuts", {}, {}, {}, [this]() -> void { this->showSettings(SettingsPage::Keybindings); } });
 }
 
@@ -293,6 +297,38 @@ void ui::MainWindow::showSettings(SettingsPage page) {
 	}
 
 	this->settings_->showPage(page);
+}
+
+void ui::MainWindow::showStartScreen() {
+	if (!this->startScreen_) {
+		this->startScreen_ = new StartScreenDialog(this, this->icons_, this->deps_.fileSystem, this->deps_.config, this->recentFiles_);
+		QObject::connect(this->startScreen_, &StartScreenDialog::onNewRequested, this, &MainWindow::newLayout);
+		QObject::connect(this->startScreen_, &StartScreenDialog::onOpenRequested, this, &MainWindow::openLayout);
+		QObject::connect(this->startScreen_, &StartScreenDialog::onRecentRequested, this, [this](const QString& path) -> void { this->openLayoutFile(std::filesystem::path(path.toStdWString())); });
+		QObject::connect(this->startScreen_, &StartScreenDialog::onSettingsRequested, this, [this]() -> void { this->showSettings(SettingsPage::General); });
+	}
+
+	// The recent layouts may have changed since the last time. The dialog opens over the middle of the window, wherever it is now.
+	this->startScreen_->refresh();
+
+	// An editor that is in the background (it was started by a script, or a program is working it) shows the screen without taking the focus.
+	this->startScreen_->setAttribute(Qt::WA_ShowWithoutActivating, !QApplication::activeWindow() || base::Automation::isActive());
+	this->startScreen_->open();
+}
+
+void ui::MainWindow::showStartScreenIfEnabled() {
+	if (this->deps_.config.get().showStartScreen)
+		this->showStartScreen();
+}
+
+void ui::MainWindow::newLayout() {
+	if (!this->confirmDiscard())
+		return;
+
+	if (!this->deps_.document.newLayout()) {
+		LOG_ERROR(CATEGORY_UI, "Failed to create a new layout.");
+		this->toasts_.show(Toasts::Type::Error, "Failed to create a new layout", "The loader could not make an empty layout.");
+	}
 }
 
 void ui::MainWindow::applySettings() {
@@ -347,7 +383,7 @@ void ui::MainWindow::buildMenus() {
 	};
 
 	QMenu* fileMenu = bar->addMenu("&File");
-	addCommands(fileMenu, { "file.open" });
+	addCommands(fileMenu, { "file.new", "file.open" });
 	this->recentMenu_ = fileMenu->addMenu("Open Recent");
 	QObject::connect(this->recentMenu_, &QMenu::aboutToShow, this, [this]() -> void { this->rebuildRecentMenu(); });
 	addCommands(fileMenu, { "", "file.save", "file.saveAs" });
@@ -369,7 +405,7 @@ void ui::MainWindow::buildMenus() {
 	addCommands(viewMenu, { "view.showGrid", "view.snapToGrid", "view.showSnapGrid", "", "view.matchResolution", "view.livePreview", "", "view.testMode", "", "view.resetLayout" });
 
 	QMenu* helpMenu = bar->addMenu("&Help");
-	addCommands(helpMenu, { "help.shortcuts", "", "debug.recordInput", "debug.replayInput" });
+	addCommands(helpMenu, { "help.startScreen", "help.shortcuts", "", "debug.recordInput", "debug.replayInput" });
 
 	for (QMenu* menu : { fileMenu, exportMenu, editMenu, viewMenu, panelsMenu, zoomMenu, helpMenu }) {
 		QObject::connect(menu, &QMenu::aboutToShow, this, [this]() -> void {

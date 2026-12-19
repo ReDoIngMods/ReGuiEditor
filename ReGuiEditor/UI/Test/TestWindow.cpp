@@ -2,6 +2,8 @@
 
 #include "TestViewport.hpp"
 
+#include <Base/Automation/Automation.hpp>
+
 #include <GameGui/GameGui.hpp>
 
 #include <UI/Widgets/TitleBar.hpp>
@@ -51,8 +53,12 @@ void ui::TestWindow::open() {
 	}
 
 	this->show();
-	this->raise();
-	this->activateWindow();
+
+	// A program that works the editor must not take the focus from the user.
+	if (!base::Automation::isActive()) {
+		this->raise();
+		this->activateWindow();
+	}
 }
 
 void ui::TestWindow::showEvent(QShowEvent* event) {

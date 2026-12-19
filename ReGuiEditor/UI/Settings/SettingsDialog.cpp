@@ -1,5 +1,7 @@
 #include "SettingsDialog.hpp"
 
+#include <Base/Automation/Automation.hpp>
+
 #include <Editor/Commands/Command.hpp>
 #include <Editor/Commands/CommandRegistry.hpp>
 
@@ -198,8 +200,12 @@ void ui::SettingsDialog::showPage(SettingsPage page) {
 	nav->setCurrentRow(static_cast<int>(page));
 
 	this->show();
-	this->raise();
-	this->activateWindow();
+
+	// A program that works the editor must not take the focus from the user.
+	if (!base::Automation::isActive()) {
+		this->raise();
+		this->activateWindow();
+	}
 }
 
 void ui::SettingsDialog::save() {
@@ -210,6 +216,8 @@ void ui::SettingsDialog::save() {
 QWidget* ui::SettingsDialog::buildGeneralPage() {
 	QVBoxLayout* layout = nullptr;
 	QWidget* page = beginPage(layout, "General");
+
+	this->addToggle(layout, page, "Start screen", "Show the start screen with the recent layouts when the editor starts. It is always under Help > Start Screen.", &platform::Configuration::showStartScreen);
 
 	this->addToggle(layout, page, "Hot reload notifications", "Show a notification when a style sheet, script, mod preview or the mod list reloads.", &platform::Configuration::showHotReloadToasts);
 
@@ -421,6 +429,7 @@ void ui::SettingsDialog::resetPage(SettingsPage page) {
 
 	switch (page) {
 	case SettingsPage::General:
+		config.showStartScreen = defaults.showStartScreen;
 		config.showHotReloadToasts = defaults.showHotReloadToasts;
 		config.mcpEnabled = defaults.mcpEnabled;
 		config.mcpPort = defaults.mcpPort;

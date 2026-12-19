@@ -169,6 +169,7 @@
     <ClCompile Include="UI\Widgets\DimmedDialog.cpp" />
     <ClCompile Include="UI\Widgets\DockTitleBar.cpp" />
     <ClCompile Include="UI\Settings\SettingsDialog.cpp" />
+    <ClCompile Include="UI\StartScreen\StartScreenDialog.cpp" />
     <ClCompile Include="UI\Widgets\FramelessDialog.cpp" />
     <ClCompile Include="UI\Widgets\Scale.cpp" />
     <ClCompile Include="UI\Widgets\IconCache.cpp" />
@@ -184,6 +185,7 @@
     <ClCompile Include="UI\Workbench\OutputPanel.cpp" />
     <ClCompile Include="UI\Workbench\ProcessStats.cpp" />
     <ClCompile Include="UI\Workbench\Splash.cpp" />
+    <ClCompile Include="UI\Workbench\UiApi.cpp" />
     <ClCompile Include="UI\Workbench\StyleSheets.cpp" />
     <ClCompile Include="UI\Workbench\Theme.cpp" />
     <ClCompile Include="UI\Workbench\Toasts.cpp" />
@@ -396,6 +398,7 @@
     <ClInclude Include="UI\Widgets\DimmedDialog.hpp" />
     <ClInclude Include="UI\Widgets\DockTitleBar.hpp" />
     <ClInclude Include="UI\Settings\SettingsDialog.hpp" />
+    <ClInclude Include="UI\StartScreen\StartScreenDialog.hpp" />
     <ClInclude Include="UI\Viewport\CanvasPresets.hpp" />
     <ClInclude Include="UI\Widgets\FramelessDialog.hpp" />
     <ClInclude Include="UI\Widgets\Scale.hpp" />
@@ -413,6 +416,8 @@
     <ClInclude Include="UI\Workbench\OutputPanel.hpp" />
     <ClInclude Include="UI\Workbench\ProcessStats.hpp" />
     <ClInclude Include="UI\Workbench\Splash.hpp" />
+    <ClInclude Include="UI\Workbench\UiApi.hpp" />
+    <ClInclude Include="Base\Automation\Automation.hpp" />
     <ClInclude Include="UI\Workbench\StyleSheets.hpp" />
     <ClInclude Include="UI\Workbench\Theme.hpp" />
     <ClInclude Include="UI\Workbench\Toasts.hpp" />
@@ -467,6 +472,7 @@
   <ItemGroup>
     <QtMoc Include="UI\Workbench\MainWindow.hpp" />
     <QtMoc Include="UI\Settings\SettingsDialog.hpp" />
+    <QtMoc Include="UI\StartScreen\StartScreenDialog.hpp" />
     <QtMoc Include="UI\Workbench\Toasts.hpp" />
     <QtMoc Include="UI\Workbench\OutputPanel.hpp" />
     <QtMoc Include="UI\Test\TestWindow.hpp" />

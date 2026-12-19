@@ -66,6 +66,7 @@ namespace ui {
 	class TitleBar;
 	class PropertiesPanel;
 	class SettingsDialog;
+	class StartScreenDialog;
 	class StyleSheets;
 	class ViewportPanel;
 
@@ -120,6 +121,7 @@ namespace ui {
 		OutputPanel* output_ = nullptr;
 		InputRecorder* recorder_ = nullptr;
 		SettingsDialog* settings_ = nullptr;
+		StartScreenDialog* startScreen_ = nullptr;
 		bool appliedStartupSettings_ = false;
 		int appliedFontSize_ = 0;
 		TitleBar* titleBar_ = nullptr;
@@ -145,6 +147,8 @@ namespace ui {
 		void buildMenus();
 		void applySettings();
 		void showSettings(SettingsPage page);
+		void showStartScreen();
+		void newLayout();
 		void saveRecording();
 		void replayLastRecording();
 		void buildStatusBar();
@@ -166,6 +170,9 @@ namespace ui {
 		void runScript();
 	public:
 		explicit MainWindow(const MainWindowDeps& deps);
+
+		// Opens the start screen, if the settings want it at start-up.
+		void showStartScreenIfEnabled();
 
 		void showToast(Toasts::Type type, const QString& title, const QString& message, int durationMilliseconds = 0) { this->toasts_.show(type, title, message, durationMilliseconds); }
 

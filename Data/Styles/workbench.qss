@@ -41,6 +41,17 @@ QDockWidget[floating="true"] { border: 1px solid #3A3D44; }
 #SettingsNav::item { height: 32px; padding: 0 16px; color: #B4B8BF; border: 0; }
 #SettingsNav::item:hover { background: #2B2D31; color: #E3E5E8; }
 #SettingsNav::item:selected { background: $ACCENT_FILL; color: white; }
+#StartSide { background: #202227; border-right: 1px solid #141517; }
+#StartVersion { color: #8B8F96; }
+#StartLinks { color: #8B8F96; }
+#StartPrimary { background: $ACCENT_FILL; color: white; border: 0; }
+#StartHeading { font-size: 16px; font-weight: 600; padding-bottom: 4px; }
+#StartRecent { background: transparent; border: 0; outline: 0; }
+#StartRecent::item { border-radius: 2px; }
+#StartRecent::item:hover { background: #2B2D31; }
+#StartRecent::item:selected { background: $ACCENT_FILL; }
+#StartRecentPath { color: #8B8F96; }
+#StartEmpty { color: #8B8F96; }
 #SettingHeading { font-size: 16px; font-weight: 600; padding-bottom: 12px; }
 #SettingRow { border-bottom: 1px solid #2F3136; }
 #SettingTitle { font-weight: 600; }

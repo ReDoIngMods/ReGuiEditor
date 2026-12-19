@@ -42,6 +42,9 @@ namespace platform {
 		std::string windowGeometry;
 		std::string windowState;
 
+		// Whether the start screen opens when the editor starts. It is always under Help > Start Screen.
+		bool showStartScreen = true;
+
 		// The ids of the addons the user turned off. An addon that is not listed is on.
 		std::vector<std::string> disabledAddons;
 
@@ -72,6 +75,7 @@ namespace platform {
 			archive.optional("consoleAutoScroll", this->consoleAutoScroll);
 			archive.optional("windowGeometry", this->windowGeometry);
 			archive.optional("windowState", this->windowState);
+			archive.optional("showStartScreen", this->showStartScreen);
 			archive.optional("disabledAddons", this->disabledAddons);
 			archive.optional("recentLayouts", this->recentLayouts);
 			archive.optional("keybindings", this->keybindings);

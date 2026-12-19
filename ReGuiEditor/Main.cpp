@@ -224,6 +224,7 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR commandLine, 
 	QObject::connect(&window, &ui::MainWindow::onFirstFramePresented, [&]() -> void {
 		splash.finish(&window);
 		gameGui->setStatusSink({});
+		window.showStartScreenIfEnabled();
 	});
 
 	window.show();

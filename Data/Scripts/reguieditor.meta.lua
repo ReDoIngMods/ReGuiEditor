@@ -20,6 +20,7 @@
 ---@field recent reguieditor.recent
 ---@field view reguieditor.view
 ---@field input reguieditor.input
+---@field ui reguieditor.ui
 ---@field settings reguieditor.settings
 reguieditor = {}
 
@@ -715,6 +716,61 @@ function reguieditor.input.type(text) end
 ---@param key "escape"|"backspace"|"tab"|"enter"|"home"|"up"|"left"|"right"|"end"|"down"|"delete" # The key.
 ---@overload fun(parameters: reguieditor.input.KeyParameters)
 function reguieditor.input.key(key) end
+
+---@class reguieditor.ui
+reguieditor.ui = {}
+
+---The windows of the editor that are on the screen: the main window, dialogs, menus. Unlike `input.*` these are the editor's own windows, not the game GUI.
+---@return table[] # Each with title, name, class, active, modal and rect.
+function reguieditor.ui.windows() end
+
+---@class reguieditor.ui.WidgetsParameters
+---@field window? string Part of the title (or the object name) of the window; the open menu, the dialog that is open or the main window when left out.
+
+---What can be clicked or typed into in a window: buttons, check boxes, edits, combo boxes, tabs, menus and the visible rows of lists and trees. Use the text or the name it shows with `ui.click`.
+---Called with one table of named parameters, or with the parameters in order.
+---@param window? string # Part of the title (or the object name) of the window; the open menu, the dialog that is open or the main window when left out.
+---@return table[] # Each with kind, name, text, label (the title of its row, for a control without a text of its own), enabled, checked (when it can be) and the rect on the screen.
+---@overload fun(parameters: reguieditor.ui.WidgetsParameters): table[]
+function reguieditor.ui.widgets(window) end
+
+---@class reguieditor.ui.ClickParameters
+---@field window? string Part of the title (or the object name) of the window; the open menu, the dialog that is open or the main window when left out.
+---@field text? string The text or the label of what to click. A part of it is enough when only one thing has it; with `exact` it has to be all of it.
+---@field name? string The object name of what to click.
+---@field kind? string Only things of this kind: button, checkbox, radio, toolbutton, edit, combo, spinbox, tab, menu, menuitem or item.
+---@field index? integer Which one, counted from 0, when several match; the first when left out.
+---@field exact? boolean The text has to match all of it, not a part. False when left out.
+---@field x? integer Instead of a target: X on the screen, in the units of `rect`.
+---@field y? integer Instead of a target: Y on the screen, in the units of `rect`.
+---@field button? "left"|"right"|"middle" The mouse button; left when left out.
+---@field double? boolean Click twice quickly, which opens a row of a list. False when left out.
+
+---Clicks something in one of the editor's windows by sending the mouse events inside the program. The real mouse is not moved. Name what to click by its text, its label or its object name (see `ui.widgets`), or give a point of the screen.
+---Takes one table of named parameters.
+---@param parameters reguieditor.ui.ClickParameters
+---@return table # What was clicked: its kind, text and the point.
+function reguieditor.ui.click(parameters) end
+
+---@class reguieditor.ui.KeyParameters
+---@field key "enter"|"escape"|"tab"|"backtab"|"backspace"|"delete"|"insert"|"space"|"up"|"down"|"left"|"right"|"home"|"end"|"pageup"|"pagedown"|"f1"|"f2"|"f3"|"f4"|"f5"|"f6"|"f7"|"f8"|"f9"|"f10"|"f11"|"f12" A key by name, or one letter or digit.
+---@field shift? boolean Hold Shift.
+---@field control? boolean Hold Control.
+---@field alt? boolean Hold Alt.
+
+---Presses and releases a key in the editor's own windows. It goes to the widget that has the focus, so a click or Tab picks where it goes. Shortcuts are not triggered this way; run the command with `commands.execute`.
+---Takes one table of named parameters.
+---@param parameters reguieditor.ui.KeyParameters
+function reguieditor.ui.key(parameters) end
+
+---@class reguieditor.ui.TypeParameters
+---@field text string The text.
+
+---Types text into the widget of the editor that has the focus, such as an edit box that `ui.click` clicked.
+---Called with one table of named parameters, or with the parameters in order.
+---@param text string # The text.
+---@overload fun(parameters: reguieditor.ui.TypeParameters)
+function reguieditor.ui.type(text) end
 
 ---@class reguieditor.settings
 reguieditor.settings = {}

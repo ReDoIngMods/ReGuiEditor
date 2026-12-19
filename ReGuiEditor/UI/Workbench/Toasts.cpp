@@ -106,8 +106,9 @@ void ui::Toasts::show(Type type, const QString& title, const QString& message, i
 
 	const TypeLook look = lookOf(type);
 
-	// A top-level window: the viewport is a native child window and would cover an ordinary child widget.
-	ToastWidget* toast = new ToastWidget(this->anchor_, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::WindowDoesNotAcceptFocus);
+	// A top-level window: the viewport is a native child window and would cover an ordinary child widget. It is owned by the editor's window, so it stays
+	// above that window but not above the other programs on the desktop.
+	ToastWidget* toast = new ToastWidget(this->anchor_, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus);
 	toast->setObjectName("Toast");
 	toast->setAttribute(Qt::WA_ShowWithoutActivating);
 	toast->setAttribute(Qt::WA_DeleteOnClose);

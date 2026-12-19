@@ -55,7 +55,7 @@ void ui::SplashWindow::paintEvent(QPaintEvent*) {
 	painter.drawRect(bounds.adjusted(0, 0, -1, -1));
 }
 
-ui::SplashWindow::SplashWindow(const QPixmap& logo) : QWidget(nullptr, Qt::SplashScreen | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::WindowDoesNotAcceptFocus), logo_(logo) {
+ui::SplashWindow::SplashWindow(const QPixmap& logo) : QWidget(nullptr, Qt::SplashScreen | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus), logo_(logo) {
 	this->setAttribute(Qt::WA_ShowWithoutActivating, true);
 	this->setAttribute(Qt::WA_TransparentForMouseEvents, true);
 	this->setFixedSize(WINDOW_SIZE);
