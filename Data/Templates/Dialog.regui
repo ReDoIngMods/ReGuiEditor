@@ -1,0 +1,161 @@
+{
+    "version": 3,
+    "metadata": {
+        "name": "Dialog",
+        "description": "A window with a message and OK and Cancel buttons."
+    },
+    "data": [
+        {
+            "children": [
+                {
+                    "name": "UIPadding3",
+                    "properties": {
+                        "paddingBottom": {
+                            "offset": 16.0,
+                            "scale": 0.0
+                        },
+                        "paddingLeft": {
+                            "offset": 16.0,
+                            "scale": 0.0
+                        },
+                        "paddingRight": {
+                            "offset": 16.0,
+                            "scale": 0.0
+                        },
+                        "paddingTop": {
+                            "offset": 40.0,
+                            "scale": 0.0
+                        }
+                    },
+                    "type": "UIPadding"
+                },
+                {
+                    "name": "UIListLayout3",
+                    "properties": {
+                        "padding": {
+                            "offset": 12.0,
+                            "scale": 0.0
+                        }
+                    },
+                    "type": "UIListLayout"
+                },
+                {
+                    "name": "Message",
+                    "properties": {
+                        "size": {
+                            "x": {
+                                "offset": 0.0,
+                                "scale": 1.0
+                            },
+                            "y": {
+                                "offset": 72.0,
+                                "scale": 0.0
+                            }
+                        },
+                        "text": "Are you sure you want to do this?"
+                    },
+                    "type": "Label"
+                },
+                {
+                    "children": [
+                        {
+                            "name": "UIListLayout4",
+                            "properties": {
+                                "fillDirection": "Horizontal",
+                                "horizontalAlignment": "Right",
+                                "padding": {
+                                    "offset": 12.0,
+                                    "scale": 0.0
+                                }
+                            },
+                            "type": "UIListLayout"
+                        },
+                        {
+                            "name": "ConfirmButton",
+                            "properties": {
+                                "size": {
+                                    "x": {
+                                        "offset": 120.0,
+                                        "scale": 0.0
+                                    },
+                                    "y": {
+                                        "offset": 0.0,
+                                        "scale": 1.0
+                                    }
+                                },
+                                "text": "OK"
+                            },
+                            "type": "Button"
+                        },
+                        {
+                            "name": "CancelButton",
+                            "properties": {
+                                "size": {
+                                    "x": {
+                                        "offset": 120.0,
+                                        "scale": 0.0
+                                    },
+                                    "y": {
+                                        "offset": 0.0,
+                                        "scale": 1.0
+                                    }
+                                },
+                                "text": "Cancel"
+                            },
+                            "type": "Button"
+                        }
+                    ],
+                    "name": "Buttons",
+                    "properties": {
+                        "color": {
+                            "a": 1.0,
+                            "b": 0.12999999523162842,
+                            "g": 0.10999999940395355,
+                            "r": 0.10000000149011612
+                        },
+                        "size": {
+                            "x": {
+                                "offset": 0.0,
+                                "scale": 1.0
+                            },
+                            "y": {
+                                "offset": 48.0,
+                                "scale": 0.0
+                            }
+                        }
+                    },
+                    "type": "Frame"
+                }
+            ],
+            "name": "Dialog",
+            "properties": {
+                "anchorPoint": {
+                    "x": 0.5,
+                    "y": 0.5
+                },
+                "position": {
+                    "x": {
+                        "offset": 0.0,
+                        "scale": 0.5
+                    },
+                    "y": {
+                        "offset": 0.0,
+                        "scale": 0.5
+                    }
+                },
+                "size": {
+                    "x": {
+                        "offset": 420.0,
+                        "scale": 0.0
+                    },
+                    "y": {
+                        "offset": 200.0,
+                        "scale": 0.0
+                    }
+                },
+                "text": "Confirm"
+            },
+            "type": "Window"
+        }
+    ]
+}

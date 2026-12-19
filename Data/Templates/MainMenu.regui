@@ -1,0 +1,150 @@
+{
+    "version": 3,
+    "metadata": {
+        "name": "Main Menu",
+        "description": "A centred menu with a title and Play, Options and Quit buttons in a vertical list."
+    },
+    "data": [
+        {
+            "children": [
+                {
+                    "name": "UIPadding1",
+                    "properties": {
+                        "paddingBottom": {
+                            "offset": 24.0,
+                            "scale": 0.0
+                        },
+                        "paddingLeft": {
+                            "offset": 24.0,
+                            "scale": 0.0
+                        },
+                        "paddingRight": {
+                            "offset": 24.0,
+                            "scale": 0.0
+                        },
+                        "paddingTop": {
+                            "offset": 24.0,
+                            "scale": 0.0
+                        }
+                    },
+                    "type": "UIPadding"
+                },
+                {
+                    "name": "UIListLayout1",
+                    "properties": {
+                        "horizontalAlignment": "Center",
+                        "padding": {
+                            "offset": 12.0,
+                            "scale": 0.0
+                        }
+                    },
+                    "type": "UIListLayout"
+                },
+                {
+                    "name": "Title",
+                    "properties": {
+                        "font": "SM_HeaderTiny",
+                        "size": {
+                            "x": {
+                                "offset": 0.0,
+                                "scale": 1.0
+                            },
+                            "y": {
+                                "offset": 48.0,
+                                "scale": 0.0
+                            }
+                        },
+                        "text": "Main Menu",
+                        "textAlign": "Center"
+                    },
+                    "type": "Label"
+                },
+                {
+                    "name": "PlayButton",
+                    "properties": {
+                        "size": {
+                            "x": {
+                                "offset": 0.0,
+                                "scale": 1.0
+                            },
+                            "y": {
+                                "offset": 48.0,
+                                "scale": 0.0
+                            }
+                        },
+                        "text": "Play"
+                    },
+                    "type": "Button"
+                },
+                {
+                    "name": "OptionsButton",
+                    "properties": {
+                        "size": {
+                            "x": {
+                                "offset": 0.0,
+                                "scale": 1.0
+                            },
+                            "y": {
+                                "offset": 48.0,
+                                "scale": 0.0
+                            }
+                        },
+                        "text": "Options"
+                    },
+                    "type": "Button"
+                },
+                {
+                    "name": "QuitButton",
+                    "properties": {
+                        "size": {
+                            "x": {
+                                "offset": 0.0,
+                                "scale": 1.0
+                            },
+                            "y": {
+                                "offset": 48.0,
+                                "scale": 0.0
+                            }
+                        },
+                        "text": "Quit"
+                    },
+                    "type": "Button"
+                }
+            ],
+            "name": "MainMenu",
+            "properties": {
+                "anchorPoint": {
+                    "x": 0.5,
+                    "y": 0.5
+                },
+                "color": {
+                    "a": 0.9200000166893005,
+                    "b": 0.10999999940395355,
+                    "g": 0.09000000357627869,
+                    "r": 0.07999999821186066
+                },
+                "position": {
+                    "x": {
+                        "offset": 0.0,
+                        "scale": 0.5
+                    },
+                    "y": {
+                        "offset": 0.0,
+                        "scale": 0.5
+                    }
+                },
+                "size": {
+                    "x": {
+                        "offset": 360.0,
+                        "scale": 0.0
+                    },
+                    "y": {
+                        "offset": 276.0,
+                        "scale": 0.0
+                    }
+                }
+            },
+            "type": "Frame"
+        }
+    ]
+}

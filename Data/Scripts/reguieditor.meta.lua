@@ -21,6 +21,7 @@
 ---@field view reguieditor.view
 ---@field input reguieditor.input
 ---@field ui reguieditor.ui
+---@field templates reguieditor.templates
 ---@field settings reguieditor.settings
 reguieditor = {}
 
@@ -771,6 +772,24 @@ function reguieditor.ui.key(parameters) end
 ---@param text string # The text.
 ---@overload fun(parameters: reguieditor.ui.TypeParameters)
 function reguieditor.ui.type(text) end
+
+---@class reguieditor.templates
+reguieditor.templates = {}
+
+---The layouts to start from: the editor's own, and the ones the addons that are on bring in `ReGui/Templates` of their mod.
+---@return table[] # Each with name, description, source and path.
+function reguieditor.templates.list() end
+
+---@class reguieditor.templates.CreateParameters
+---@field path string The path of the template, from `templates.list`.
+---@field discard? boolean Throw away unsaved changes of the layout that is open. Without it an unsaved layout makes this fail.
+
+---Starts a new layout from a template. The layout has no file; saving asks where to put it.
+---Called with one table of named parameters, or with the parameters in order.
+---@param path string # The path of the template, from `templates.list`.
+---@param discard? boolean # Throw away unsaved changes of the layout that is open. Without it an unsaved layout makes this fail.
+---@overload fun(parameters: reguieditor.templates.CreateParameters)
+function reguieditor.templates.create(path, discard) end
 
 ---@class reguieditor.settings
 reguieditor.settings = {}

@@ -1,0 +1,209 @@
+{
+    "version": 3,
+    "metadata": {
+        "name": "HUD",
+        "description": "A score label in the corner and a hotbar of six slots at the bottom."
+    },
+    "data": [
+        {
+            "name": "Status",
+            "properties": {
+                "position": {
+                    "x": {
+                        "offset": 24.0,
+                        "scale": 0.0
+                    },
+                    "y": {
+                        "offset": 24.0,
+                        "scale": 0.0
+                    }
+                },
+                "size": {
+                    "x": {
+                        "offset": 240.0,
+                        "scale": 0.0
+                    },
+                    "y": {
+                        "offset": 36.0,
+                        "scale": 0.0
+                    }
+                },
+                "text": "Score: 0"
+            },
+            "type": "Label"
+        },
+        {
+            "children": [
+                {
+                    "name": "UIPadding4",
+                    "properties": {
+                        "paddingBottom": {
+                            "offset": 8.0,
+                            "scale": 0.0
+                        },
+                        "paddingLeft": {
+                            "offset": 8.0,
+                            "scale": 0.0
+                        },
+                        "paddingRight": {
+                            "offset": 8.0,
+                            "scale": 0.0
+                        },
+                        "paddingTop": {
+                            "offset": 8.0,
+                            "scale": 0.0
+                        }
+                    },
+                    "type": "UIPadding"
+                },
+                {
+                    "name": "UIListLayout5",
+                    "properties": {
+                        "fillDirection": "Horizontal",
+                        "padding": {
+                            "offset": 8.0,
+                            "scale": 0.0
+                        }
+                    },
+                    "type": "UIListLayout"
+                },
+                {
+                    "name": "Slot1",
+                    "properties": {
+                        "size": {
+                            "x": {
+                                "offset": 40.0,
+                                "scale": 0.0
+                            },
+                            "y": {
+                                "offset": 48.0,
+                                "scale": 0.0
+                            }
+                        },
+                        "text": "1"
+                    },
+                    "type": "Button"
+                },
+                {
+                    "name": "Slot2",
+                    "properties": {
+                        "size": {
+                            "x": {
+                                "offset": 40.0,
+                                "scale": 0.0
+                            },
+                            "y": {
+                                "offset": 48.0,
+                                "scale": 0.0
+                            }
+                        },
+                        "text": "2"
+                    },
+                    "type": "Button"
+                },
+                {
+                    "name": "Slot3",
+                    "properties": {
+                        "size": {
+                            "x": {
+                                "offset": 40.0,
+                                "scale": 0.0
+                            },
+                            "y": {
+                                "offset": 48.0,
+                                "scale": 0.0
+                            }
+                        },
+                        "text": "3"
+                    },
+                    "type": "Button"
+                },
+                {
+                    "name": "Slot4",
+                    "properties": {
+                        "size": {
+                            "x": {
+                                "offset": 40.0,
+                                "scale": 0.0
+                            },
+                            "y": {
+                                "offset": 48.0,
+                                "scale": 0.0
+                            }
+                        },
+                        "text": "4"
+                    },
+                    "type": "Button"
+                },
+                {
+                    "name": "Slot5",
+                    "properties": {
+                        "size": {
+                            "x": {
+                                "offset": 40.0,
+                                "scale": 0.0
+                            },
+                            "y": {
+                                "offset": 48.0,
+                                "scale": 0.0
+                            }
+                        },
+                        "text": "5"
+                    },
+                    "type": "Button"
+                },
+                {
+                    "name": "Slot6",
+                    "properties": {
+                        "size": {
+                            "x": {
+                                "offset": 40.0,
+                                "scale": 0.0
+                            },
+                            "y": {
+                                "offset": 48.0,
+                                "scale": 0.0
+                            }
+                        },
+                        "text": "6"
+                    },
+                    "type": "Button"
+                }
+            ],
+            "name": "Hotbar",
+            "properties": {
+                "anchorPoint": {
+                    "x": 0.5,
+                    "y": 1.0
+                },
+                "color": {
+                    "a": 0.8500000238418579,
+                    "b": 0.10999999940395355,
+                    "g": 0.09000000357627869,
+                    "r": 0.07999999821186066
+                },
+                "position": {
+                    "x": {
+                        "offset": 0.0,
+                        "scale": 0.5
+                    },
+                    "y": {
+                        "offset": -24.0,
+                        "scale": 1.0
+                    }
+                },
+                "size": {
+                    "x": {
+                        "offset": 364.0,
+                        "scale": 0.0
+                    },
+                    "y": {
+                        "offset": 64.0,
+                        "scale": 0.0
+                    }
+                }
+            },
+            "type": "Frame"
+        }
+    ]
+}

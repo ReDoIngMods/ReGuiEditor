@@ -1,0 +1,180 @@
+{
+    "version": 3,
+    "metadata": {
+        "name": "Inventory Grid",
+        "description": "A panel with a grid of twelve slots."
+    },
+    "data": [
+        {
+            "children": [
+                {
+                    "name": "UIPadding6",
+                    "properties": {
+                        "paddingBottom": {
+                            "offset": 16.0,
+                            "scale": 0.0
+                        },
+                        "paddingLeft": {
+                            "offset": 16.0,
+                            "scale": 0.0
+                        },
+                        "paddingRight": {
+                            "offset": 16.0,
+                            "scale": 0.0
+                        },
+                        "paddingTop": {
+                            "offset": 16.0,
+                            "scale": 0.0
+                        }
+                    },
+                    "type": "UIPadding"
+                },
+                {
+                    "name": "UIGridLayout1",
+                    "properties": {
+                        "cellPadding": {
+                            "x": {
+                                "offset": 8.0,
+                                "scale": 0.0
+                            },
+                            "y": {
+                                "offset": 8.0,
+                                "scale": 0.0
+                            }
+                        },
+                        "cellSize": {
+                            "x": {
+                                "offset": 64.0,
+                                "scale": 0.0
+                            },
+                            "y": {
+                                "offset": 64.0,
+                                "scale": 0.0
+                            }
+                        },
+                        "fillDirectionMaxCells": 4.0
+                    },
+                    "type": "UIGridLayout"
+                },
+                {
+                    "name": "Slot01",
+                    "properties": {
+                        "text": "1"
+                    },
+                    "type": "Button"
+                },
+                {
+                    "name": "Slot02",
+                    "properties": {
+                        "text": "2"
+                    },
+                    "type": "Button"
+                },
+                {
+                    "name": "Slot03",
+                    "properties": {
+                        "text": "3"
+                    },
+                    "type": "Button"
+                },
+                {
+                    "name": "Slot04",
+                    "properties": {
+                        "text": "4"
+                    },
+                    "type": "Button"
+                },
+                {
+                    "name": "Slot05",
+                    "properties": {
+                        "text": "5"
+                    },
+                    "type": "Button"
+                },
+                {
+                    "name": "Slot06",
+                    "properties": {
+                        "text": "6"
+                    },
+                    "type": "Button"
+                },
+                {
+                    "name": "Slot07",
+                    "properties": {
+                        "text": "7"
+                    },
+                    "type": "Button"
+                },
+                {
+                    "name": "Slot08",
+                    "properties": {
+                        "text": "8"
+                    },
+                    "type": "Button"
+                },
+                {
+                    "name": "Slot09",
+                    "properties": {
+                        "text": "9"
+                    },
+                    "type": "Button"
+                },
+                {
+                    "name": "Slot10",
+                    "properties": {
+                        "text": "10"
+                    },
+                    "type": "Button"
+                },
+                {
+                    "name": "Slot11",
+                    "properties": {
+                        "text": "11"
+                    },
+                    "type": "Button"
+                },
+                {
+                    "name": "Slot12",
+                    "properties": {
+                        "text": "12"
+                    },
+                    "type": "Button"
+                }
+            ],
+            "name": "Inventory",
+            "properties": {
+                "anchorPoint": {
+                    "x": 0.5,
+                    "y": 0.5
+                },
+                "color": {
+                    "a": 0.9200000166893005,
+                    "b": 0.10999999940395355,
+                    "g": 0.09000000357627869,
+                    "r": 0.07999999821186066
+                },
+                "position": {
+                    "x": {
+                        "offset": 0.0,
+                        "scale": 0.5
+                    },
+                    "y": {
+                        "offset": 0.0,
+                        "scale": 0.5
+                    }
+                },
+                "size": {
+                    "x": {
+                        "offset": 312.0,
+                        "scale": 0.0
+                    },
+                    "y": {
+                        "offset": 240.0,
+                        "scale": 0.0
+                    }
+                }
+            },
+            "type": "Frame"
+        }
+    ]
+}
