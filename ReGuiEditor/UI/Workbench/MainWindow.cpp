@@ -590,7 +590,8 @@ bool ui::MainWindow::confirmDiscard() {
 	if (!document.isDirty())
 		return true;
 
-	const QString message = QString("Do you want to save the changes to %1?").arg(QString::fromStdString(document.getLayoutPath().generic_string()));
+	const QString name = document.getLayoutPath().empty() ? QStringLiteral("Untitled") : QString::fromStdString(document.getLayoutPath().generic_string());
+	const QString message = QString("Do you want to save the changes to %1?").arg(name);
 	const int answer = ConfirmDialog::ask(this, this->icons_, "Unsaved changes", message, WARNING_ICON, { { "Save", true }, { "Don't Save", false }, { "Cancel", false } });
 
 	if (answer == 0)
