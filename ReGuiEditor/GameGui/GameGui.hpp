@@ -64,7 +64,6 @@ namespace gamegui {
 		};
 	private:
 		static constexpr const char* DEFAULT_FONTS_XML = "$GAME_DATA/Gui/Language/English/Fonts.xml";
-		static constexpr const char* BACKGROUND_TEXTURE = "gui_loadingscreen_creative.png";
 
 		static constexpr auto SEARCH_DIRECTORIES = std::to_array<const char*>({
 			"$GAME_DATA/Gui",
@@ -237,5 +236,14 @@ namespace gamegui {
 		[[nodiscard]] uint32_t getRenderTargetHeight() const { return this->renderTargetHeight_; }
 		[[nodiscard]] const rend::ShaderResourceView* getRenderShaderResourceView() const { return this->renderView_.get(); }
 		[[nodiscard]] BackgroundImageHelper* getBackgroundImageHelper() const { return this->backgroundHelper_.get(); }
+
+		// Changes the background of the canvas; the next frame that is drawn shows it.
+		void setBackground(const BackgroundSettings& settings);
+
+		// A video in the background stands still while suspended.
+		void setBackgroundSuspended(bool suspended);
+
+		// Whether the video in the background has a new picture. The viewport draws the GUI again for it, as it does for nothing else that moves by itself.
+		[[nodiscard]] bool hasBackgroundFrame() const { return this->backgroundHelper_ && this->backgroundHelper_->hasNewFrame(); }
 	};
 }

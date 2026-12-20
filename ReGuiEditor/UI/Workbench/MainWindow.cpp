@@ -35,6 +35,7 @@
 #include <Editor/Files/LayoutFiles.hpp>
 #include <Editor/Files/LayoutPreviews.hpp>
 
+#include <GameGui/Background/BackgroundImageHelper.hpp>
 #include <GameGui/GameGui.hpp>
 
 #include <Platform/Config/Config.hpp>
@@ -51,6 +52,7 @@
 #include <QtCore/QString>
 #include <QtGui/QAction>
 #include <QtGui/QCloseEvent>
+#include <QtGui/QColor>
 #include <QtGui/QCursor>
 #include <QtGui/QFontMetrics>
 #include <QtGui/QGuiApplication>
@@ -148,6 +150,9 @@ ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 	this->buildMenus();
 	this->buildStatusBar();
 	this->appliedFontSize_ = deps.config.get().fontSize;
+	QObject::connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState) -> void {
+		this->deps_.gameGui.setBackgroundSuspended(this->deps_.config.get().backgroundPauseUnfocused && qApp->applicationState() != Qt::ApplicationActive);
+	});
 	this->applySettings();
 	this->restoreLayout();
 
@@ -313,7 +318,7 @@ void ui::MainWindow::registerCommands() {
 
 void ui::MainWindow::showSettings(SettingsPage page) {
 	if (!this->settings_) {
-		this->settings_ = new SettingsDialog(this, this->icons_, this->deps_.config, this->deps_.commands, this->deps_.lua);
+		this->settings_ = new SettingsDialog(this, this->icons_, this->thumbnails_, this->fileIcons_, this->deps_.browser, this->deps_.config, this->deps_.commands, this->deps_.lua);
 		QObject::connect(this->settings_, &SettingsDialog::onChanged, this, &MainWindow::applySettings);
 
 		// Opens over the middle of the window.
@@ -394,6 +399,42 @@ void ui::MainWindow::capturePreview(const std::filesystem::path& layoutPath) {
 	(void)this->deps_.fileSystem.writeFile(editor::LayoutPreviews::getCachePath(layoutPath), jpeg.constData(), static_cast<size_t>(jpeg.size()));
 }
 
+void ui::MainWindow::applyBackground() {
+	const platform::Configuration& config = this->deps_.config.get();
+
+	gamegui::BackgroundSettings settings;
+	if (config.backgroundMode == "image")
+		settings.mode = gamegui::BackgroundMode::Image;
+	else if (config.backgroundMode == "video")
+		settings.mode = gamegui::BackgroundMode::Video;
+	else if (config.backgroundMode == "color")
+		settings.mode = gamegui::BackgroundMode::Color;
+
+	if (config.backgroundFit == "cover")
+		settings.fit = gamegui::BackgroundFit::Cover;
+	else if (config.backgroundFit == "stretch")
+		settings.fit = gamegui::BackgroundFit::Stretch;
+
+	settings.imagePath = config.backgroundImage;
+	settings.videoPath = config.backgroundVideo;
+	settings.dim = static_cast<float>(std::clamp(config.backgroundDim, 0, 100)) / 100.0f;
+	settings.videoMaxHeight = std::clamp(config.backgroundVideoMaxHeight, 240, 4320);
+
+	const QColor color(QString::fromStdString(config.backgroundColor));
+	if (color.isValid()) {
+		settings.color[0] = static_cast<float>(color.redF());
+		settings.color[1] = static_cast<float>(color.greenF());
+		settings.color[2] = static_cast<float>(color.blueF());
+	}
+
+	this->deps_.gameGui.setBackground(settings);
+	this->deps_.gameGui.setBackgroundSuspended(config.backgroundPauseUnfocused && qApp->applicationState() != Qt::ApplicationActive);
+
+	// The viewport only draws the GUI again when something changed.
+	if (this->viewport_)
+		this->viewport_->getViewportWidget()->requestRedraw(true);
+}
+
 void ui::MainWindow::applySettings() {
 	const platform::Configuration& config = this->deps_.config.get();
 
@@ -406,6 +447,7 @@ void ui::MainWindow::applySettings() {
 
 	this->output_->applySettings(config);
 	this->viewport_->setSnapGridSize(config.snapGridSize);
+	this->applyBackground();
 
 	Q_EMIT this->onSettingsApplied();
 

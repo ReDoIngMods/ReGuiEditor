@@ -59,6 +59,7 @@
     <ClCompile Include="GameGui\Backend\MyGuiTexture.cpp" />
     <ClCompile Include="GameGui\Backend\MyGuiVertexBuffer.cpp" />
     <ClCompile Include="GameGui\Background\BackgroundImageHelper.cpp" />
+    <ClCompile Include="GameGui\Background\BackgroundVideo.cpp" />
     <ClCompile Include="GameGui\Blur\BlurManager.cpp" />
     <ClCompile Include="GameGui\Blur\BlurSkinTexture.cpp" />
     <ClCompile Include="GameGui\Blur\BlurrySubSkin.cpp" />
@@ -300,6 +301,7 @@
     <ClInclude Include="GameGui\Backend\MyGuiTexture.hpp" />
     <ClInclude Include="GameGui\Backend\MyGuiVertexBuffer.hpp" />
     <ClInclude Include="GameGui\Background\BackgroundImageHelper.hpp" />
+    <ClInclude Include="GameGui\Background\BackgroundVideo.hpp" />
     <ClInclude Include="GameGui\Blur\BlurManager.hpp" />
     <ClInclude Include="GameGui\Blur\BlurSkinTexture.hpp" />
     <ClInclude Include="GameGui\Blur\BlurrySubSkin.hpp" />

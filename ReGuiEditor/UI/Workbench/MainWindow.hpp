@@ -152,6 +152,8 @@ namespace ui {
 		void saveLayout();
 		void buildMenus();
 		void applySettings();
+		// Gives the canvas the background of the settings, and stops a video in it while the editor is not the active window.
+		void applyBackground();
 		void showSettings(SettingsPage page);
 		void showStartScreen();
 		void newLayout();

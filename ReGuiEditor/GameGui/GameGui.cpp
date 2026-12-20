@@ -197,14 +197,24 @@ bool gamegui::GameGui::initializeLocalization() {
 }
 
 bool gamegui::GameGui::initializeBackground() {
-	this->backgroundHelper_ = std::make_unique<BackgroundImageHelper>(this->deps_.renderer.getResourceManager());
+	this->backgroundHelper_ = std::make_unique<BackgroundImageHelper>(this->deps_.renderer.getResourceManager(), this->deps_.fileSystem);
 	if (!this->backgroundHelper_->initialize()) {
 		LOG_ERROR(CATEGORY_GUI, "Failed to initialize the background image helper.");
 		return false;
 	}
 
-	this->backgroundHelper_->setBackgroundTexture(BACKGROUND_TEXTURE);
+	this->backgroundHelper_->apply(BackgroundSettings{});
 	return true;
+}
+
+void gamegui::GameGui::setBackground(const BackgroundSettings& settings) {
+	if (this->backgroundHelper_)
+		this->backgroundHelper_->apply(settings);
+}
+
+void gamegui::GameGui::setBackgroundSuspended(bool suspended) {
+	if (this->backgroundHelper_)
+		this->backgroundHelper_->setSuspended(suspended);
 }
 
 gamegui::GameGui::~GameGui() {

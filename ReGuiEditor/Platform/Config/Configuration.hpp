@@ -17,6 +17,16 @@ namespace platform {
 
 		int fontSize = 12;
 
+		// The picture behind the canvas: "game" (the loading screen of the game), "image", "video" or "color".
+		std::string backgroundMode = "game";
+		std::string backgroundImage; // Path of the picture file for "image".
+		std::string backgroundVideo; // Path of the video file for "video"; it loops and has no sound.
+		std::string backgroundFit = "contain"; // "contain" (bars), "cover" (cropped) or "stretch".
+		int backgroundDim = 0; // Percent: how far the picture is darkened.
+		std::string backgroundColor = "#000000"; // The bars of "contain", and the whole background for "color".
+		bool backgroundPauseUnfocused = true; // A video stands still while the editor is not the active window.
+		int backgroundVideoMaxHeight = 1080; // Rows: a taller video is scaled down to this to save CPU.
+
 		// Viewport: what the editor starts with
 		bool showGrid = true;
 		bool snapToGrid = true;
@@ -62,6 +72,14 @@ namespace platform {
 			archive.optional("canvasHeight", this->canvasHeight);
 			archive.optional("showHotReloadToasts", this->showHotReloadToasts);
 			archive.optional("fontSize", this->fontSize);
+			archive.optional("backgroundMode", this->backgroundMode);
+			archive.optional("backgroundImage", this->backgroundImage);
+			archive.optional("backgroundVideo", this->backgroundVideo);
+			archive.optional("backgroundFit", this->backgroundFit);
+			archive.optional("backgroundDim", this->backgroundDim);
+			archive.optional("backgroundColor", this->backgroundColor);
+			archive.optional("backgroundPauseUnfocused", this->backgroundPauseUnfocused);
+			archive.optional("backgroundVideoMaxHeight", this->backgroundVideoMaxHeight);
 			archive.optional("showGrid", this->showGrid);
 			archive.optional("snapToGrid", this->snapToGrid);
 			archive.optional("showSnapGrid", this->showSnapGrid);

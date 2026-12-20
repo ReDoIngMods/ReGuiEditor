@@ -58,7 +58,8 @@ ui::ViewportWidget::ViewportWidget(editor::Document& document, rend::Renderer& r
 	this->livePreviewTimer_->setInterval(LIVE_PREVIEW_INTERVAL_MS);
 	// Live Preview draws the GUI every frame: nothing decides what changed, so animations, effects and real-time widgets always move.
 	QObject::connect(this->livePreviewTimer_, &QTimer::timeout, this, [this]() -> void {
-		if (this->livePreview_ && this->isVisible() && !this->gameGui_.isBusy() && !this->redrawPending_)
+		// A video in the background moves by itself: its pictures are drawn when they arrive, with Live Preview off too.
+		if ((this->livePreview_ || this->gameGui_.hasBackgroundFrame()) && this->isVisible() && !this->gameGui_.isBusy() && !this->redrawPending_)
 			this->requestRedraw(true);
 	});
 
