@@ -1,0 +1,148 @@
+[
+	{
+		"name": "cmake", "version": "3.31.12", "kind": "tool",
+		"url": "https://github.com/Kitware/CMake/releases/download/v3.31.12/cmake-3.31.12-windows-x86_64.zip",
+		"sha256": "0c4baa40f28b3f8225eb3fdf6946c987b4fe901403b4eaf2fbbd9378100aaa0c"
+	},
+	{
+		"name": "ninja", "version": "1.13.2", "kind": "tool",
+		"url": "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-win.zip",
+		"sha256": "07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65"
+	},
+	{
+		"name": "msys2", "version": "20261216", "kind": "tool",
+		"url": "https://repo.msys2.org/distrib/x86_64/msys2-base-x86_64-20261216.tar.xz",
+		"sha256": "4fc0648206189b7a97146dcd52ab305e26f64475910d7933f2e905d3d5c2b702"
+	},
+	{
+		"name": "qt", "version": "6.10.3", "kind": "aqt",
+		"aqtVersion": "3.3.0", "arch": "win64_msvc2022_64"
+	},
+	{
+		"name": "freetype", "version": "2.15.0", "kind": "cmake",
+		"url": "https://download.savannah.gnu.org/releases/freetype/freetype-2.15.0.tar.xz",
+		"sha256": "93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5",
+		"cmakeArgs": ["-DBUILD_SHARED_LIBS=ON", "-DCMAKE_DEBUG_POSTFIX=", "-DDISABLE_FORCE_DEBUG_POSTFIX=ON", "-DFT_DISABLE_BZIP2=ON", "-DFT_DISABLE_BROTLI=ON", "-DFT_DISABLE_PNG=ON", "-DFT_DISABLE_HARFBUZZ=ON", "-DFT_DISABLE_ZLIB=ON"],
+		"targets": ["freetype"],
+		"headers": [
+			{ "from": "include/freetype", "to": "freetype" },
+			{ "from": "include/ft2build.h", "to": "." }
+		],
+		"outputs": [
+			{ "find": ["freetype.dll", "freetyped.dll"], "as": "freetype.dll" }, { "find": ["freetype.lib", "freetyped.lib"], "as": "freetype.lib" }, { "find": ["freetype.pdb", "freetyped.pdb"], "as": "freetype.pdb", "optional": true }
+		]
+	},
+	{
+		"name": "lz4", "version": "1.10.0", "kind": "cmake",
+		"url": "https://github.com/lz4/lz4/archive/refs/tags/v1.10.0.tar.gz",
+		"sha256": "537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b",
+		"sourceDir": "build/cmake",
+		"cmakeArgs": ["-DBUILD_SHARED_LIBS=ON", "-DBUILD_STATIC_LIBS=OFF", "-DLZ4_BUILD_CLI=OFF", "-DLZ4_BUILD_LEGACY_LZ4C=OFF", "-DCMAKE_DEBUG_POSTFIX="],
+		"targets": ["lz4_shared"],
+		"headers": [
+			{ "from": "lib", "to": "LZ4", "include": ["lz4.h", "lz4file.h", "lz4frame.h", "lz4frame_static.h", "lz4hc.h", "xxhash.h"] }
+		],
+		"outputs": [
+			{ "find": "lz4.dll" }, { "find": "lz4.lib" }, { "find": "lz4.pdb", "optional": true }
+		]
+	},
+	{
+		"name": "luajit", "version": "2.1.1788856981", "kind": "luajit",
+		"url": "https://github.com/LuaJIT/LuaJIT/archive/c6ffc141a8762b41703f9287d63d93622a13dd8f.zip",
+		"sha256": "41198b99df7d5fec6e000709bb0f24ff8e9bfb931ee69e57a460ff02d2459a20",
+		"patches": [
+			{ "file": "src/luaconf.h", "find": "#else\n#define LUA_API\t\textern\n#endif", "replace": "#else\n#ifdef __cplusplus\n#define LUA_API\t\textern \"C\"\n#else\n#define LUA_API\t\textern\n#endif\n#endif" }
+		],
+		"headers": [
+			{ "from": "src", "to": "LuaJIT", "include": ["lauxlib.h", "lua.h", "lua.hpp", "luaconf.h", "luajit.h", "lualib.h"] }
+		]
+	},
+	{
+		"name": "libwebp", "version": "1.6.0", "kind": "cmake",
+		"url": "https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz",
+		"sha256": "e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564",
+		"cmakeArgs": ["-DBUILD_SHARED_LIBS=OFF", "-DWEBP_LINK_STATIC=ON", "-DWEBP_BUILD_ANIM_UTILS=OFF", "-DWEBP_BUILD_CWEBP=OFF", "-DWEBP_BUILD_DWEBP=OFF", "-DWEBP_BUILD_GIF2WEBP=OFF", "-DWEBP_BUILD_IMG2WEBP=OFF", "-DWEBP_BUILD_VWEBP=OFF", "-DWEBP_BUILD_WEBPINFO=OFF", "-DWEBP_BUILD_WEBPMUX=OFF", "-DWEBP_BUILD_EXTRAS=OFF", "-DWEBP_BUILD_LIBWEBPMUX=OFF"],
+		"targets": ["webp", "sharpyuv"],
+		"headers": [
+			{ "from": "src/webp", "to": "webp", "include": ["decode.h", "encode.h", "types.h", "mux_types.h", "format_constants.h"] },
+			{ "from": "sharpyuv", "to": "webp/sharpyuv", "include": ["sharpyuv.h", "sharpyuv_csp.h"] }
+		],
+		"outputs": [
+			{ "find": ["libwebp.lib", "webp.lib"], "as": "webp.lib" },
+			{ "find": ["libsharpyuv.lib", "sharpyuv.lib"], "as": "webpsharpyuv.lib" }
+		]
+	},
+	{
+		"name": "assimp", "version": "6.0.6", "kind": "cmake",
+		"url": "https://github.com/assimp/assimp/archive/refs/tags/v6.0.6.tar.gz",
+		"sha256": "5f7ed412b76575621df0525a762b31da5874afff352b3a890c6308db4ac7204c",
+		"cmakeArgs": ["-DBUILD_SHARED_LIBS=ON", "-DASSIMP_BUILD_TESTS=OFF", "-DASSIMP_BUILD_ASSIMP_TOOLS=OFF", "-DASSIMP_INSTALL_PDB=OFF", "-DASSIMP_WARNINGS_AS_ERRORS=OFF", "-DASSIMP_BUILD_ZLIB=ON", "-DLIBRARY_SUFFIX=", "-DCMAKE_DEBUG_POSTFIX="],
+		"targets": ["assimp"],
+		"headers": [
+			{ "from": "include/assimp", "to": "assimp", "recurse": true },
+			{ "from": "@build/include/assimp", "to": "assimp", "recurse": true, "optional": true }
+		],
+		"outputs": [
+			{ "find": ["assimp.dll", "assimp-vc145-mt.dll", "assimp-vc143-mt.dll"], "as": "assimp.dll" },
+			{ "find": ["assimp.lib", "assimp-vc145-mt.lib", "assimp-vc143-mt.lib"], "as": "assimp.lib" }
+		]
+	},
+	{
+		"name": "mygui", "version": "3.4.2", "kind": "cmake",
+		"url": "https://github.com/MyGUI/mygui/archive/refs/tags/MyGUI3.4.2.tar.gz",
+		"sha256": "1cc45fb96c9438e3476778449af0378443d84794a458978a29c75306e45dd45a",
+		"dependsOn": ["freetype"],
+		"patches": [
+			{ "file": "CMakeLists.txt", "find": "set(CMAKE_DEBUG_POSTFIX \"_d\")", "replace": "set(CMAKE_DEBUG_POSTFIX \"\")" }
+		],
+		"cmakeArgs": ["-DMYGUI_STATIC=OFF", "-DMYGUI_USE_FREETYPE=ON", "-DMYGUI_BUILD_DEMOS=OFF", "-DMYGUI_BUILD_TOOLS=OFF", "-DMYGUI_BUILD_PLUGINS=OFF", "-DMYGUI_BUILD_DOCS=OFF", "-DMYGUI_DONT_USE_OBSOLETE=ON", "-DFREETYPE_INCLUDE_DIR_ft2build={deps}", "-DFREETYPE_INCLUDE_DIR_freetype2={deps}", "-DFREETYPE_LIBRARY_RELEASE={libs}/freetype.lib", "-DFREETYPE_LIBRARY_DEBUG={libs}/freetype.lib", "-DMYGUI_RENDERSYSTEM=1", "-DCMAKE_DEBUG_POSTFIX=", "-DCMAKE_CXX_FLAGS=/DMYGUI_DONT_USE_OBSOLETE"],
+		"targets": ["MyGUIEngine"],
+		"headers": [
+			{ "from": "MyGUIEngine/include", "to": "MyGui", "include": ["*.h"] },
+			{ "from": "@build/MyGUIEngine/include", "to": "MyGui", "include": ["*.h"], "optional": true }
+		],
+		"outputs": [
+			{ "find": "MyGUIEngine.dll" }, { "find": "MyGUIEngine.lib" }, { "find": "MyGUIEngine.pdb", "optional": true }
+		]
+	},
+	{
+		"name": "ffmpeg", "version": "7.1.6", "kind": "ffmpeg-msys2",
+		"url": "https://ffmpeg.org/releases/ffmpeg-7.1.6.tar.xz",
+		"sha256": "d1406dea139dba8b99409d78222272fe25fe30cc5dad7e11c70874f45e4ed17f",
+		"configure": [
+			"--toolchain=msvc", "--arch=x86_64", "--enable-shared", "--disable-static", "--disable-programs", "--disable-doc", "--disable-debug", "--disable-everything",
+			"--enable-avcodec", "--enable-avformat", "--enable-avutil", "--enable-swscale", "--enable-swresample", "--enable-protocol=file", "--enable-d3d11va", "--enable-dxva2",
+			"--enable-demuxer=mov,matroska,avi,ogg,mp3,wav,flac",
+			"--enable-parser=h264,hevc,vp9,av1,aac,opus,vorbis,mpegaudio",
+			"--enable-decoder=h264,hevc,vp8,vp9,mpeg4,aac,mp3,opus,vorbis,flac,pcm_s16le,pcm_s24le,pcm_f32le",
+			"--enable-hwaccel=h264_d3d11va,h264_d3d11va2,hevc_d3d11va,hevc_d3d11va2,vp9_d3d11va,vp9_d3d11va2,av1_d3d11va,av1_d3d11va2"
+		],
+		"libraries": ["avcodec", "avformat", "avutil", "swscale", "swresample"]
+	},
+	{
+		"name": "nanosvg", "version": "239e102", "kind": "header-only",
+		"url": "https://github.com/memononen/nanosvg/archive/239e102ec2c691f2902e20ace2ed36ee4a35cfe6.zip",
+		"sha256": "10155d7f1027088307283785a3c06f6cb739574dcb110dc612ef83f47588e653",
+		"headers": [
+			{ "from": "src", "to": "NanoSVG", "include": ["nanosvg.h", "nanosvgrast.h"] }
+		],
+		"note": "Source: https://github.com/memononen/nanosvg (zlib license), src/nanosvg.h and src/nanosvgrast.h at commit 239e102ec2c691f2902e20ace2ed36ee4a35cfe6"
+	},
+	{
+		"name": "dlg", "version": "0f5aa8d", "kind": "header-only",
+		"url": "https://github.com/nyorain/dlg/archive/0f5aa8d7b67d2c6b543fcdbe099bac18842caa09.zip",
+		"sha256": "0062229fb60c6a7bd414c50e56424334115a9fe7ace7d6805c76725726a6026f",
+		"headers": [
+			{ "from": "include/dlg", "to": "dlg", "include": ["dlg.h", "output.h"] }
+		]
+	},
+	{
+		"name": "freeimage", "version": "3.18.0", "kind": "game-file",
+		"url": "https://sourceforge.net/projects/freeimage/files/Source%20Distribution/3.18.0/FreeImage3180.zip/download",
+		"sha256": "f41379682f9ada94ea7b34fe86bf9ee00935a3147be41b6569c9605a53e438fd",
+		"gameDllSha256": "4594bd0538f7f6b05148b00996ff36ddfedef8d66910e931503dcfebf8efe1db"
+	},
+	{
+		"name": "steam", "version": "committed", "kind": "vendored"
+	}
+]
