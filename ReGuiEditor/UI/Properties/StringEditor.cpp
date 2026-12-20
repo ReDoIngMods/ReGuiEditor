@@ -3,10 +3,18 @@
 #include <UI/Widgets/Scale.hpp>
 #include <UI/Widgets/SelectAllOnFocus.hpp>
 
+#include <QtCore/QEvent>
+#include <QtCore/QMimeData>
+#include <QtCore/QUrl>
+#include <QtGui/QDragEnterEvent>
+#include <QtGui/QDragMoveEvent>
+#include <QtGui/QDropEvent>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLineEdit>
+#include <QtWidgets/QMenu>
+#include <QtWidgets/QToolButton>
 
-ui::StringEditor::StringEditor(QWidget* parent) : PropertyEditor(parent) {
+ui::StringEditor::StringEditor(const std::string& picker, QWidget* parent) : PropertyEditor(parent), hasPicker_(!picker.empty()) {
 	this->edit_ = new QLineEdit(this);
 	fixHeight(this->edit_, LINE_HEIGHT);
 	this->edit_->setObjectName("PropertyInput");
@@ -16,6 +24,26 @@ ui::StringEditor::StringEditor(QWidget* parent) : PropertyEditor(parent) {
 	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setAlignment(Qt::AlignVCenter);
 	layout->addWidget(this->edit_);
+
+	if (this->hasPicker_) {
+		auto* button = new QToolButton(this);
+		button->setObjectName("PropertyPicker");
+		button->setText("...");
+		button->setToolTip("Choose a video (or drop a file here)");
+		button->setPopupMode(QToolButton::InstantPopup);
+		fixSize(button, CONTROL_HEIGHT, CONTROL_HEIGHT);
+
+		auto* menu = new QMenu(button);
+		QObject::connect(menu->addAction("Choose a converted video (.revideo)..."), &QAction::triggered, this, [this] { Q_EMIT this->onPickRequested(0); });
+		QObject::connect(menu->addAction("Convert a video file..."), &QAction::triggered, this, [this] { Q_EMIT this->onPickRequested(1); });
+		button->setMenu(menu);
+		layout->addWidget(button);
+
+		this->setAcceptDrops(true);
+		this->edit_->setAcceptDrops(false);
+		this->edit_->installEventFilter(this);
+		this->installEventFilter(this);
+	}
 
 	QObject::connect(this->edit_, &QLineEdit::textEdited, this, [this] { this->edited_ = true; });
 	QObject::connect(this->edit_, &QLineEdit::editingFinished, this, [this] {
@@ -29,6 +57,35 @@ ui::StringEditor::StringEditor(QWidget* parent) : PropertyEditor(parent) {
 		value.text = this->edit_->text().toStdString();
 		Q_EMIT this->onCommitted(value);
 	});
+}
+
+bool ui::StringEditor::eventFilter(QObject* watched, QEvent* event) {
+	switch (event->type()) {
+	case QEvent::DragEnter:
+	case QEvent::DragMove: {
+		auto* drag = static_cast<QDragMoveEvent*>(event);
+		if (drag->mimeData()->hasUrls() && !drag->mimeData()->urls().isEmpty() && drag->mimeData()->urls().front().isLocalFile()) {
+			drag->acceptProposedAction();
+			return true;
+		}
+
+		break;
+	}
+	case QEvent::Drop: {
+		auto* drop = static_cast<QDropEvent*>(event);
+		if (drop->mimeData()->hasUrls() && !drop->mimeData()->urls().isEmpty() && drop->mimeData()->urls().front().isLocalFile()) {
+			drop->acceptProposedAction();
+			Q_EMIT this->onFileDropped(drop->mimeData()->urls().front().toLocalFile());
+			return true;
+		}
+
+		break;
+	}
+	default:
+		break;
+	}
+
+	return PropertyEditor::eventFilter(watched, event);
 }
 
 void ui::StringEditor::setValue(const editor::PropertyValue& value) {

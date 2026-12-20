@@ -10,7 +10,9 @@
 
 #include <QtWidgets/QApplication>
 
+#include <optional>
 #include <string>
+#include <utility>
 
 bool ui::PropertyEditor::hasInputFocus() const {
 	const QWidget* focused = QApplication::focusWidget();
@@ -21,15 +23,15 @@ ui::PropertyEditor* ui::createPropertyEditor(const editor::PropertyDescriptor& d
 	const std::string& type = descriptor.type;
 
 	if (type == "String")
-		return new StringEditor(parent);
+		return new StringEditor(descriptor.picker, parent);
 	if (type == "Enum")
 		return new EnumEditor(descriptor.options, parent);
 	if (type == "Boolean")
 		return new BooleanEditor(parent);
 	if (type == "Integer")
-		return new NumbersEditor(1, 1, true, {}, parent);
+		return new NumbersEditor(1, 1, true, {}, parent, descriptor.hasRange ? std::optional<std::pair<double, double>>(std::pair{ descriptor.minimum, descriptor.maximum }) : std::nullopt);
 	if (type == "Float")
-		return new NumbersEditor(1, 1, false, {}, parent);
+		return new NumbersEditor(1, 1, false, {}, parent, descriptor.hasRange ? std::optional<std::pair<double, double>>(std::pair{ descriptor.minimum, descriptor.maximum }) : std::nullopt);
 	if (type == "UDim" || type == "Vector2" || type == "Vector3" || type == "UDim2")
 		return new CompoundEditor(type, icons, parent);
 	if (type == "Color")

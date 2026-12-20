@@ -142,6 +142,22 @@ editor::PropertyDescriptor editor::LayoutCodec::readPropertyInfo(lua_State* L, i
 	property.displayName = readDisplayName(L, index, property.name);
 	property.description = readString(L, index, "description");
 	property.type = readString(L, index, "type");
+	property.picker = readString(L, index, "picker");
+
+	lua_getfield(L, index, "min");
+	lua_getfield(L, index, "max");
+	lua_getfield(L, index, "maxFrom");
+	if (lua_isnumber(L, -3) && (lua_isnumber(L, -2) || lua_type(L, -1) == LUA_TSTRING)) {
+		property.hasRange = true;
+		property.minimum = lua_tonumber(L, -3);
+		if (lua_isnumber(L, -2))
+			property.maximum = lua_tonumber(L, -2);
+
+		if (lua_type(L, -1) == LUA_TSTRING)
+			property.maximumFrom = lua_tostring(L, -1);
+	}
+
+	lua_pop(L, 3);
 
 	lua_getfield(L, index, "options");
 	if (lua_istable(L, -1)) {

@@ -29,6 +29,11 @@ namespace editor {
 
 		std::string type;
 		std::vector<std::string> options; // The values of an "Enum" property
+		std::string picker; // A string property with a picker gets a button and takes dropped files: "video"
+		bool hasRange = false; // A number property with a range gets a slider
+		double minimum = 0.0;
+		double maximum = 1.0;
+		std::string maximumFrom; // The name of the property whose value is the maximum, for a range that depends on the widget
 
 		[[nodiscard]] bool operator==(const PropertyDescriptor& other) const = default;
 	};

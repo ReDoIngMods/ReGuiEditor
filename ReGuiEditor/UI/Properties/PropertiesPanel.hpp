@@ -5,6 +5,7 @@
 
 #include <QtWidgets/QDockWidget>
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -30,7 +31,11 @@ namespace ui {
 
 	class PropertiesPanel : public QDockWidget {
 		Q_OBJECT
-
+	public:
+		// Chooses the value of a string property that has a picker (`picker` is its kind, like "video").
+		// `mode` is 0 to choose a converted file, 1 to choose a file to convert and -1 when `droppedPath` was dropped on the field. Empty: the user chose nothing.
+		using ValuePicker = std::function<std::optional<std::string>(const std::string& picker, int mode, const QString& droppedPath)>;
+	private:
 		static constexpr int ROW_HEIGHT = CONTROL_HEIGHT + SPACE_1;
 		static constexpr int NAME_COLUMN_STRETCH = 45;
 		static constexpr int VALUE_COLUMN_STRETCH = 55;
@@ -42,6 +47,8 @@ namespace ui {
 			QStackedWidget* stack = nullptr;
 			PropertyEditor* editor = nullptr; // nullptr for an unsupported type
 			QString key;                      // lower-case display name and name, for the filter
+			std::string name;
+			std::string maximumFrom;          // The property whose value is the end of the slider, or empty
 			bool isShared = true;             // False hides the row: not every selected widget has the property
 			bool isMixed = false;             // The selected widgets differ in the value
 		};
@@ -63,6 +70,7 @@ namespace ui {
 
 		editor::Selection& selection_;
 		IconCache& icons_;
+		ValuePicker valuePicker_;
 
 		QStackedWidget* pages_ = nullptr;
 		QLabel* emptyLabel_ = nullptr;
@@ -94,5 +102,7 @@ namespace ui {
 		void addCustomProperty();
 	public:
 		PropertiesPanel(editor::Document& document, IconCache& icons, QWidget* parent);
+
+		void setValuePicker(ValuePicker picker) { this->valuePicker_ = std::move(picker); }
 	};
 }

@@ -1,5 +1,6 @@
 #include "PropertiesPanel.hpp"
 
+#include "NumbersEditor.hpp"
 #include "PropertyEditors.hpp"
 
 #include <Editor/Document/Document.hpp>
@@ -141,6 +142,8 @@ void ui::PropertiesPanel::rebuild(const editor::PropertySchema& schema) {
 		for (const editor::PropertyDescriptor& descriptor : group.properties) {
 			Row row;
 			row.key = QString::fromStdString(descriptor.displayName + " " + descriptor.name).toLower();
+			row.name = descriptor.name;
+			row.maximumFrom = descriptor.maximumFrom;
 
 			row.widget = new QFrame(section->body());
 			row.widget->setObjectName("propertyRow");
@@ -182,6 +185,30 @@ void ui::PropertiesPanel::rebuild(const editor::PropertySchema& schema) {
 				QObject::connect(row.editor, &PropertyEditor::onCommitted, row.editor, [this, name = descriptor.name](const editor::PropertyValue& value) {
 					(void)this->selection_.setPropertyValue(name, value);
 				});
+				if (!descriptor.picker.empty()) {
+					const auto choose = [this, name = descriptor.name, picker = descriptor.picker](int mode, const QString& droppedPath) {
+						if (!this->valuePicker_)
+							return;
+
+						const std::optional<std::string> chosen = this->valuePicker_(picker, mode, droppedPath);
+						if (!chosen)
+							return;
+
+						editor::PropertyValue value;
+						value.hasValue = true;
+						value.text = *chosen;
+						(void)this->selection_.setPropertyValue(name, value);
+					};
+
+					QObject::connect(row.editor, &PropertyEditor::onPickRequested, row.editor, [choose](int mode) { choose(mode, QString()); });
+					// The drop callback blocks the program the file came from (Explorer) until it returns, and the choosing opens dialogs: it waits for the next turn of the event loop.
+					QObject::connect(row.editor, &PropertyEditor::onFileDropped, row.editor, [choose, editor = row.editor](const QString& path) {
+						QTimer::singleShot(0, editor, [choose, path]() { choose(-1, path); });
+					});
+				}
+
+				QObject::connect(row.editor, &PropertyEditor::onGestureStarted, row.editor, [this]() { this->selection_.beginChangeGroup(); });
+				QObject::connect(row.editor, &PropertyEditor::onGestureFinished, row.editor, [this]() { this->selection_.endChangeGroup(); });
 
 				// An editor that opens its parts needs a taller row.
 				QObject::connect(row.editor, &PropertyEditor::onSizeChanged, row.widget, [this, rowWidget = row.widget, editor = row.editor]() {
@@ -448,5 +475,19 @@ void ui::PropertiesPanel::updateValues() {
 
 		if (row.editor && !row.editor->hasInputFocus())
 			row.editor->setValue(value);
+	}
+
+	// A slider whose end is another property goes up to that property's value on this widget.
+	for (const Row& row : this->rows_) {
+		if (row.maximumFrom.empty() || !row.editor)
+			continue;
+
+		const auto source = std::find_if(this->rows_.begin(), this->rows_.end(), [&](const Row& other) -> bool { return other.name == row.maximumFrom; });
+		const size_t sourceIndex = static_cast<size_t>(source - this->rows_.begin());
+		if (source == this->rows_.end() || sourceIndex >= count || !values[sourceIndex].hasValue || values[sourceIndex].numbers.empty())
+			continue;
+
+		if (auto* numbers = dynamic_cast<NumbersEditor*>(row.editor))
+			numbers->setRange(0.0, values[sourceIndex].numbers[0]);
 	}
 }

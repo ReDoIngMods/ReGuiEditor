@@ -23,6 +23,10 @@ namespace ui {
 
 	Q_SIGNALS:
 		void onCommitted(const editor::PropertyValue& value);
+		void onGestureStarted();  // A drag begins: what is committed until onGestureFinished is one undo step.
+		void onGestureFinished();
+		void onPickRequested(int mode); // The button of a picker: 0 chooses a converted video, 1 a video to convert
+		void onFileDropped(const QString& path);
 		void onSizeChanged(); // The editor opened or closed parts of itself; its row needs another height.
 	};
 
