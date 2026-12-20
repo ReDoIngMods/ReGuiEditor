@@ -4,28 +4,34 @@
 
 #include <Editor/Commands/Command.hpp>
 #include <Editor/Commands/CommandRegistry.hpp>
+#include <Editor/Content/ContentBrowser.hpp>
 
 #include <Platform/Config/Config.hpp>
 
 #include <Scripting/LuaRuntime.hpp>
 
+#include <UI/FilePicker/FilePickerDialog.hpp>
+#include <UI/Widgets/ColorPickerDialog.hpp>
+#include <UI/Widgets/ConfirmDialog.hpp>
 #include <UI/Widgets/Spacing.hpp>
 #include <UI/Widgets/Scale.hpp>
 
+#include <QtCore/QFileInfo>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtCore/QTimer>
+#include <QtGui/QColor>
 #include <QtGui/QFont>
 #include <QtGui/QKeySequence>
 #include <QtWidgets/QAbstractItemView>
 #include <QtWidgets/QCheckBox>
+#include <QtWidgets/QComboBox>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QHeaderView>
 #include <QtWidgets/QKeySequenceEdit>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QListWidget>
-#include <QtWidgets/QMessageBox>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QStackedWidget>
@@ -34,15 +40,17 @@
 #include <QtWidgets/QVBoxLayout>
 
 #include <algorithm>
+#include <filesystem>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 
 constexpr int DIALOG_WIDTH = 880;
-constexpr int DIALOG_HEIGHT = 560;
+constexpr int DIALOG_HEIGHT = 620;
 constexpr int NAV_WIDTH = 176;
-constexpr int PAGE_COUNT = 6;
+constexpr int PAGE_COUNT = 7;
 constexpr int NAV_ROW_HEIGHT = 32;
 
 constexpr int MIN_FONT_SIZE = 10;
@@ -92,7 +100,7 @@ constexpr int COMMAND_ROLE = Qt::UserRole;
 }
 
 // One setting: a title and a description on the left, its control on the right.
-static void addRow(QVBoxLayout* page, const QString& title, const QString& description, QWidget* control) {
+static QWidget* addRow(QVBoxLayout* page, const QString& title, const QString& description, QWidget* control) {
 	QWidget* row = new QWidget();
 	row->setObjectName("SettingRow");
 
@@ -117,6 +125,7 @@ static void addRow(QVBoxLayout* page, const QString& title, const QString& descr
 	layout->addLayout(texts, 1);
 	layout->addWidget(control, 0, Qt::AlignRight | Qt::AlignVCenter);
 	page->addWidget(row);
+	return row;
 }
 
 static void addHeading(QVBoxLayout* page, const QString& text) {
@@ -135,11 +144,15 @@ static void addHeading(QVBoxLayout* page, const QString& text) {
 	return page;
 }
 
-ui::SettingsDialog::SettingsDialog(QWidget* parent, ui::IconCache& icons, platform::Config& config, editor::CommandRegistry& commands, scripting::LuaRuntime& lua) :
+ui::SettingsDialog::SettingsDialog(QWidget* parent, ui::IconCache& icons, ui::ThumbnailLoader& thumbnails, ui::FileIcons& fileIcons, editor::ContentBrowser& browser, platform::Config& config, editor::CommandRegistry& commands, scripting::LuaRuntime& lua) :
 	ui::FramelessDialog(parent, icons, false),
 	config_(config),
 	commands_(commands),
-	lua_(lua) {
+	lua_(lua),
+	browser_(browser),
+	icons_(icons),
+	thumbnails_(thumbnails),
+	fileIcons_(fileIcons) {
 
 	this->setObjectName("SettingsDialog");
 	this->body()->setObjectName("SettingsBody");
@@ -150,7 +163,7 @@ ui::SettingsDialog::SettingsDialog(QWidget* parent, ui::IconCache& icons, platfo
 	QListWidget* nav = new QListWidget(this->body());
 	nav->setObjectName("SettingsNav");
 	nav->setFocusPolicy(Qt::NoFocus);
-	nav->addItems({ "General", "Appearance", "Viewport", "Console", "Addons", "Keybindings" });
+	nav->addItems({ "General", "Appearance", "Background", "Viewport", "Console", "Addons", "Keybindings" });
 
 	this->pages_ = new QStackedWidget(this->body());
 	this->pages_->setObjectName("SettingsPages");
@@ -278,6 +291,158 @@ QWidget* ui::SettingsDialog::buildAppearancePage() {
 	return this->finishPage(layout, page, SettingsPage::Appearance);
 }
 
+QString ui::SettingsDialog::pickFile(const QString& title, const QString& current, const std::vector<std::string>& extensions) {
+	editor::FilePickerRequest request;
+	request.title = title.toStdString();
+	request.confirmText = "Choose";
+	request.allowComputer = true;
+	request.extensions = extensions;
+
+	// It starts where the last file was, on the disk: these files are rarely in a mod.
+	request.defaultContentPath = editor::COMPUTER_ROOT;
+	const QFileInfo last(current);
+	if (last.isFile())
+		request.defaultPath = std::filesystem::path(last.absolutePath().toStdWString());
+
+	const std::optional<editor::FilePickerResult> result = FilePickerDialog::pick(this, this->browser_, request, this->icons_, this->thumbnails_, this->fileIcons_);
+	if (!result || !result->isValid() || !result->isComputer())
+		return QString();
+
+	return QString::fromStdString(result->getFullPath());
+}
+
+QWidget* ui::SettingsDialog::buildBackgroundPage() {
+	QVBoxLayout* layout = nullptr;
+	QWidget* page = beginPage(layout, "Background");
+
+	const platform::Configuration& config = this->config_.get();
+
+	QComboBox* mode = new QComboBox(page);
+	mode->addItem("Scrap Mechanic picture", "game");
+	mode->addItem("Picture file", "image");
+	mode->addItem("Video file", "video");
+	mode->addItem("Solid color", "color");
+	mode->setCurrentIndex(std::max(0, mode->findData(QString::fromStdString(config.backgroundMode))));
+	fixWidth(mode, ui::SPACE_4 * 14);
+	addRow(layout, "Background", "What is drawn behind the canvas. A video only plays while Live Preview is on.", mode);
+
+	// A file field with a button that opens the editor's file picker.
+	const auto makePathControl = [this, page](const QString& pickerTitle, const std::vector<std::string>& extensions, std::string platform::Configuration::* member) -> QWidget* {
+		QWidget* control = new QWidget(page);
+		QHBoxLayout* controlLayout = new QHBoxLayout(control);
+		controlLayout->setContentsMargins(0, 0, 0, 0);
+		controlLayout->setSpacing(ui::SPACE_2);
+
+		QLineEdit* edit = new QLineEdit(QString::fromStdString(this->config_.get().*member), control);
+		edit->setPlaceholderText("No file chosen");
+		fixWidth(edit, ui::SPACE_4 * 14);
+		controlLayout->addWidget(edit);
+
+		QPushButton* browse = new QPushButton("Browse...", control);
+		controlLayout->addWidget(browse);
+
+		const auto commit = [this, member, edit]() -> void {
+			const std::string path = edit->text().trimmed().toStdString();
+			if (this->config_.get().*member == path)
+				return;
+
+			this->config_.edit().*member = path;
+			this->save();
+		};
+
+		QObject::connect(edit, &QLineEdit::editingFinished, this, commit);
+		QObject::connect(browse, &QPushButton::clicked, this, [this, pickerTitle, extensions, edit, commit]() -> void {
+			const QString path = this->pickFile(pickerTitle, edit->text(), extensions);
+			if (path.isEmpty())
+				return;
+
+			edit->setText(path);
+			commit();
+		});
+
+		return control;
+	};
+
+	QWidget* imageRow = addRow(layout, "Picture", "A PNG, JPG, BMP, TGA, GIF or WebP file.", makePathControl("Choose a background picture", { ".png", ".jpg", ".jpeg", ".bmp", ".tga", ".gif", ".webp" }, &platform::Configuration::backgroundImage));
+	QWidget* videoRow = addRow(layout, "Video", "An mp4, mov, mkv, webm or avi file. It repeats and has no sound.", makePathControl("Choose a background video", { ".mp4", ".mov", ".mkv", ".webm", ".avi" }, &platform::Configuration::backgroundVideo));
+
+	QComboBox* fit = new QComboBox(page);
+	fit->addItem("Show all (bars)", "contain");
+	fit->addItem("Fill (crop the edges)", "cover");
+	fit->addItem("Stretch", "stretch");
+	fit->setCurrentIndex(std::max(0, fit->findData(QString::fromStdString(config.backgroundFit))));
+	fixWidth(fit, ui::SPACE_4 * 14);
+	QWidget* fitRow = addRow(layout, "Fit", "How the picture fills the canvas when their shapes differ.", fit);
+	QObject::connect(fit, &QComboBox::currentIndexChanged, this, [this, fit]() -> void {
+		this->config_.edit().backgroundFit = fit->currentData().toString().toStdString();
+		this->save();
+	});
+
+	QSpinBox* dim = new QSpinBox(page);
+	dim->setRange(0, 100);
+	dim->setSuffix(" %");
+	dim->setValue(config.backgroundDim);
+	fixWidth(dim, ui::SPACE_4 * 8);
+	addRow(layout, "Darken", "Dims the picture so the widgets stand out. 100 % is black.", dim);
+	QObject::connect(dim, &QSpinBox::valueChanged, this, [this](int value) -> void {
+		this->config_.edit().backgroundDim = value;
+		this->save();
+	});
+
+	QPushButton* color = new QPushButton(page);
+	fixWidth(color, ui::SPACE_4 * 8);
+	const auto showColor = [color](const QColor& value) -> void {
+		color->setText(value.name().toUpper());
+		color->setStyleSheet(QString("QPushButton { background-color: %1; color: %2; }").arg(value.name(), value.lightness() > 128 ? "#000000" : "#ffffff"));
+	};
+	showColor(QColor(QString::fromStdString(config.backgroundColor)).isValid() ? QColor(QString::fromStdString(config.backgroundColor)) : QColor(Qt::black));
+	addRow(layout, "Color", "The bars around the picture, or the whole background for a solid color.", color);
+	QObject::connect(color, &QPushButton::clicked, this, [this, showColor]() -> void {
+		const QColor current(QString::fromStdString(this->config_.get().backgroundColor));
+		const std::optional<QColor> chosen = ColorPickerDialog::pick(this, this->icons_, current.isValid() ? current : QColor(Qt::black), "Background color");
+		if (!chosen)
+			return;
+
+		showColor(*chosen);
+		this->config_.edit().backgroundColor = chosen->name().toStdString();
+		this->save();
+	});
+
+	QWidget* pauseRow = this->addToggle(layout, page, "Pause when in the background", "A video stands still while another window is in front of the editor, which saves the CPU.", &platform::Configuration::backgroundPauseUnfocused);
+
+	QComboBox* videoHeight = new QComboBox(page);
+	for (const int height : { 480, 720, 1080, 1440, 2160 })
+		videoHeight->addItem(QString("%1p").arg(height), height);
+
+	videoHeight->setCurrentIndex(std::max(0, videoHeight->findData(config.backgroundVideoMaxHeight)));
+	fixWidth(videoHeight, ui::SPACE_4 * 8);
+	QWidget* videoHeightRow = addRow(layout, "Video quality", "A taller video is scaled down to this height. Lower is lighter on the CPU.", videoHeight);
+	QObject::connect(videoHeight, &QComboBox::currentIndexChanged, this, [this, videoHeight]() -> void {
+		this->config_.edit().backgroundVideoMaxHeight = videoHeight->currentData().toInt();
+		this->save();
+	});
+
+	// Only the rows of the chosen kind of background are shown.
+	const auto showRows = [imageRow, videoRow, fitRow, pauseRow, videoHeightRow](const QString& value) -> void {
+		imageRow->setVisible(value == "image");
+		videoRow->setVisible(value == "video");
+		pauseRow->setVisible(value == "video");
+		videoHeightRow->setVisible(value == "video");
+		fitRow->setVisible(value != "color");
+	};
+	showRows(mode->currentData().toString());
+
+	QObject::connect(mode, &QComboBox::currentIndexChanged, this, [this, mode, showRows]() -> void {
+		const QString value = mode->currentData().toString();
+		showRows(value);
+
+		this->config_.edit().backgroundMode = value.toStdString();
+		this->save();
+	});
+
+	return this->finishPage(layout, page, SettingsPage::Background);
+}
+
 QWidget* ui::SettingsDialog::buildViewportPage() {
 	QVBoxLayout* layout = nullptr;
 	QWidget* page = beginPage(layout, "Viewport");
@@ -367,19 +532,22 @@ QWidget* ui::SettingsDialog::buildConsolePage() {
 	return this->finishPage(layout, page, SettingsPage::Console);
 }
 
-void ui::SettingsDialog::addToggle(QVBoxLayout* layout, QWidget* page, const QString& title, const QString& description, bool platform::Configuration::* member) {
+QWidget* ui::SettingsDialog::addToggle(QVBoxLayout* layout, QWidget* page, const QString& title, const QString& description, bool platform::Configuration::* member) {
 	QCheckBox* box = new QCheckBox(page);
 	box->setChecked(this->config_.get().*member);
-	addRow(layout, title, description, box);
+	QWidget* row = addRow(layout, title, description, box);
 
 	QObject::connect(box, &QCheckBox::toggled, this, [this, member](bool checked) -> void {
 		this->config_.edit().*member = checked;
 		this->save();
 	});
+
+	return row;
 }
 
-QWidget* ui::SettingsDialog::finishPage(QVBoxLayout* layout, QWidget* page, SettingsPage which) {
-	layout->addStretch(1);
+QWidget* ui::SettingsDialog::finishPage(QVBoxLayout* layout, QWidget* page, SettingsPage which, bool addStretch) {
+	if (addStretch)
+		layout->addStretch(1);
 
 	QPushButton* reset = new QPushButton("Reset page", page);
 	reset->setToolTip("Put every setting on this page back to its default");
@@ -398,6 +566,7 @@ QWidget* ui::SettingsDialog::buildPage(SettingsPage page) {
 	switch (page) {
 	case SettingsPage::General: return this->buildGeneralPage();
 	case SettingsPage::Appearance: return this->buildAppearancePage();
+	case SettingsPage::Background: return this->buildBackgroundPage();
 	case SettingsPage::Viewport: return this->buildViewportPage();
 	case SettingsPage::Console: return this->buildConsolePage();
 	case SettingsPage::Addons: return this->buildAddonsPage();
@@ -439,6 +608,16 @@ void ui::SettingsDialog::resetPage(SettingsPage page) {
 	case SettingsPage::Appearance:
 		config.fontSize = defaults.fontSize;
 		break;
+	case SettingsPage::Background:
+		config.backgroundMode = defaults.backgroundMode;
+		config.backgroundImage = defaults.backgroundImage;
+		config.backgroundVideo = defaults.backgroundVideo;
+		config.backgroundFit = defaults.backgroundFit;
+		config.backgroundDim = defaults.backgroundDim;
+		config.backgroundColor = defaults.backgroundColor;
+		config.backgroundPauseUnfocused = defaults.backgroundPauseUnfocused;
+		config.backgroundVideoMaxHeight = defaults.backgroundVideoMaxHeight;
+		break;
 	case SettingsPage::Viewport:
 		config.showGrid = defaults.showGrid;
 		config.snapToGrid = defaults.snapToGrid;
@@ -459,7 +638,7 @@ void ui::SettingsDialog::resetPage(SettingsPage page) {
 		for (const scripting::LuaRuntime::AddonInfo& addon : this->lua_.getAddons()) {
 			std::string error;
 			if (!addon.enabled && !this->lua_.setAddonEnabled(addon.id, true, error))
-				QMessageBox::warning(this, "Addons", QString::fromStdString(addon.name + ": " + error));
+				(void)ConfirmDialog::ask(this, this->icons_, "Addons", QString::fromStdString(addon.name + ": " + error), WARNING_ICON, { { "OK", true } });
 		}
 		break;
 	case SettingsPage::Keybindings:
@@ -473,8 +652,7 @@ void ui::SettingsDialog::resetPage(SettingsPage page) {
 }
 
 void ui::SettingsDialog::resetAll() {
-	const QMessageBox::StandardButton answer = QMessageBox::question(this, "Reset all settings", "Put every setting back to its default? The window layout is kept.", QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
-	if (answer != QMessageBox::Yes)
+	if (ConfirmDialog::ask(this, this->icons_, "Reset all settings", "Put every setting back to its default? The window layout is kept.", WARNING_ICON, { { "Reset", false }, { "Cancel", true } }) != 0)
 		return;
 
 	// Everything but the window as it was left.
@@ -514,7 +692,7 @@ QWidget* ui::SettingsDialog::buildAddonsPage() {
 		QObject::connect(box, &QCheckBox::toggled, this, [this, id = addon.id](bool checked) -> void {
 			std::string error;
 			if (!this->lua_.setAddonEnabled(id, checked, error))
-				QMessageBox::warning(this, "Addons", QString::fromStdString(error));
+				(void)ConfirmDialog::ask(this, this->icons_, "Addons", QString::fromStdString(error), WARNING_ICON, { { "OK", true } });
 
 			// The page shows what is true now, also when the change was refused.
 			QTimer::singleShot(0, this, [this]() -> void { this->rebuildPages(); });
@@ -596,7 +774,8 @@ QWidget* ui::SettingsDialog::buildKeybindingsPage() {
 		this->setSelectedShortcuts(this->commands_.getDefaultShortcuts(id));
 	});
 
-	return this->finishPage(layout, page, SettingsPage::Keybindings);
+	// The table fills the page, so the page has no stretch that would take part of it.
+	return this->finishPage(layout, page, SettingsPage::Keybindings, false);
 }
 
 std::string ui::SettingsDialog::selectedCommandId() const {

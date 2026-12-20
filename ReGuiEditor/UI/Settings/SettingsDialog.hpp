@@ -19,6 +19,7 @@ class QTreeWidgetItem;
 
 namespace editor {
 	class CommandRegistry;
+	class ContentBrowser;
 }
 
 namespace scripting {
@@ -26,11 +27,14 @@ namespace scripting {
 }
 
 namespace ui {
+	class FileIcons;
 	class IconCache;
+	class ThumbnailLoader;
 
 	enum class SettingsPage {
 		General,
 		Appearance,
+		Background,
 		Viewport,
 		Console,
 		Addons,
@@ -41,9 +45,15 @@ namespace ui {
 	class SettingsDialog final : public FramelessDialog {
 		Q_OBJECT
 
+		static constexpr const char* WARNING_ICON = "$RGE_DATA/Icons/status-warning.svg";
+
 		platform::Config& config_;
 		editor::CommandRegistry& commands_;
 		scripting::LuaRuntime& lua_;
+		editor::ContentBrowser& browser_;
+		IconCache& icons_;
+		ThumbnailLoader& thumbnails_;
+		FileIcons& fileIcons_;
 
 		QStackedWidget* pages_ = nullptr;
 
@@ -54,6 +64,7 @@ namespace ui {
 
 		[[nodiscard]] QWidget* buildGeneralPage();
 		[[nodiscard]] QWidget* buildAppearancePage();
+		[[nodiscard]] QWidget* buildBackgroundPage();
 		[[nodiscard]] QWidget* buildViewportPage();
 		[[nodiscard]] QWidget* buildConsolePage();
 		[[nodiscard]] QWidget* buildAddonsPage();
@@ -63,10 +74,15 @@ namespace ui {
 		void rebuildPages();
 
 		// A checkbox row bound to a bool of the configuration.
-		void addToggle(QVBoxLayout* layout, QWidget* page, const QString& title, const QString& description, bool platform::Configuration::* member);
+		// Returns the row, so a page can hide it.
+		QWidget* addToggle(QVBoxLayout* layout, QWidget* page, const QString& title, const QString& description, bool platform::Configuration::* member);
+
+		// Asks for a file of the computer with the editor's file picker; an empty string when none was chosen.
+		[[nodiscard]] QString pickFile(const QString& title, const QString& current, const std::vector<std::string>& extensions);
 
 		// Ends a page: fills the rest and adds its "Reset page" button.
-		[[nodiscard]] QWidget* finishPage(QVBoxLayout* layout, QWidget* page, SettingsPage which);
+		// A page whose last widget fills the rest has no stretch of its own.
+		[[nodiscard]] QWidget* finishPage(QVBoxLayout* layout, QWidget* page, SettingsPage which, bool addStretch = true);
 
 		void resetPage(SettingsPage page);
 		void resetAll();
@@ -81,7 +97,7 @@ namespace ui {
 		void setSelectedShortcuts(std::vector<std::string> shortcuts);
 		[[nodiscard]] std::string selectedCommandId() const;
 	public:
-		SettingsDialog(QWidget* parent, IconCache& icons, platform::Config& config, editor::CommandRegistry& commands, scripting::LuaRuntime& lua);
+		SettingsDialog(QWidget* parent, IconCache& icons, ThumbnailLoader& thumbnails, FileIcons& fileIcons, editor::ContentBrowser& browser, platform::Config& config, editor::CommandRegistry& commands, scripting::LuaRuntime& lua);
 
 		void showPage(SettingsPage page);
 
