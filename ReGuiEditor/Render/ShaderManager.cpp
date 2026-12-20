@@ -27,8 +27,13 @@
 const rend::ShaderManager::StageInfo& rend::ShaderManager::getStageInfo(rend::ShaderType shaderType) {
 	static constexpr StageInfo vertex = { "VERTEX_SHADER", "vs_5_0", "vs" };
 	static constexpr StageInfo pixel = { "PIXEL_SHADER", "ps_5_0", "ps" };
+	static constexpr StageInfo compute = { "COMPUTE_SHADER", "cs_5_0", "cs" };
 
-	return shaderType == rend::ShaderType::Vertex ? vertex : pixel;
+	switch (shaderType) {
+	case rend::ShaderType::Vertex: return vertex;
+	case rend::ShaderType::Compute: return compute;
+	default: return pixel;
+	}
 }
 
 struct rend::ShaderManager::Request {

@@ -82,6 +82,8 @@ std::string ui::TreeRowDelegate::glyphPath(const QString& type) {
 		name = "text-cursor-input";
 	else if (compact.contains("button"))
 		name = "mouse-pointer-click";
+	else if (compact.contains("video"))
+		name = "film";
 	else if (compact.contains("image") || compact.contains("icon"))
 		name = "image";
 	else if (compact.contains("text") || compact.contains("label"))

@@ -19,7 +19,7 @@ namespace rend {
 		Renderer(const Renderer&) = delete;
 		Renderer& operator=(const Renderer&) = delete;
 
-		[[nodiscard]] bool init();
+		[[nodiscard]] bool init(const rend::DeviceOptions& options = {});
 
 		base::IFileSystem& getFileSystem() { return this->fileSystem_; }
 		rend::D3D11Device& getD3D11Device() { return this->d3d11Device_; }

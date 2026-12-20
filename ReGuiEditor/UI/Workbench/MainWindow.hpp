@@ -42,6 +42,7 @@ namespace gamegui {
 
 namespace base {
 	class HotReloadManager;
+	class ICache;
 }
 
 namespace platform {
@@ -82,6 +83,7 @@ namespace ui {
 		gamegui::GameGui& gameGui;
 		scripting::LuaRuntime& lua;
 		base::HotReloadManager& hotReload;
+		base::ICache& cache;
 		StyleSheets& styleSheets;
 	};
 
@@ -179,6 +181,12 @@ namespace ui {
 		bool saveDocumentAs();
 		void exportDocument(editor::LayoutFormat format);
 		void runScript();
+		void convertVideo();
+		std::filesystem::path lastVideoFolder_; // Where the last video to convert was chosen, for the next picker
+		// The value of a "video" picker property: a $CONTENT_ path of a .revideo folder, or empty when nothing was chosen. See PropertiesPanel::ValuePicker.
+		[[nodiscard]] std::optional<std::string> pickVideo(int mode, const QString& droppedPath);
+		[[nodiscard]] std::optional<std::string> convertVideoFile(const QString& file);
+		[[nodiscard]] std::optional<std::string> toContentPath(const std::filesystem::path& physical) const;
 	public:
 		explicit MainWindow(const MainWindowDeps& deps);
 

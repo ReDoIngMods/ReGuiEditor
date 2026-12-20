@@ -11,6 +11,7 @@
 #include <UI/FilePicker/FilePickerDialog.hpp>
 #include <UI/Properties/PropertiesPanel.hpp>
 #include <UI/StartScreen/StartScreenDialog.hpp>
+#include <UI/Video/VideoConverterDialog.hpp>
 #include <UI/Toolbox/ToolboxPanel.hpp>
 #include <UI/Viewport/ViewportPanel.hpp>
 #include <UI/Viewport/ViewportWidget.hpp>
@@ -37,6 +38,8 @@
 #include <GameGui/GameGui.hpp>
 
 #include <Platform/Config/Config.hpp>
+#include <Platform/Steam/UgcCatalog.hpp>
+#include <Platform/Steam/UgcMod.hpp>
 
 #include <Render/Renderer.hpp>
 
@@ -44,6 +47,7 @@
 
 #include <QtCore/QBuffer>
 #include <QtCore/QByteArray>
+#include <QtCore/QFileInfo>
 #include <QtCore/QString>
 #include <QtGui/QAction>
 #include <QtGui/QCloseEvent>
@@ -55,6 +59,7 @@
 #include <QtGui/QScreen>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QDockWidget>
+#include <QtWidgets/QFileDialog>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QMenu>
 #include <QtWidgets/QMenuBar>
@@ -108,6 +113,12 @@ ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 	this->explorer_ = new ExplorerPanel(deps.document, this->menus_, this->icons_, this);
 	this->toolbox_ = new ToolboxPanel(deps.document, this->icons_, deps.lua, this);
 	this->properties_ = new PropertiesPanel(deps.document, this->icons_, this);
+	this->properties_->setValuePicker([this](const std::string& picker, int mode, const QString& droppedPath) -> std::optional<std::string> {
+		if (picker == "video")
+			return this->pickVideo(mode, droppedPath);
+
+		return std::nullopt;
+	});
 	this->output_ = new OutputPanel(deps.lua, this);
 	this->output_->attachToLogger();
 	this->output_->applySettings(deps.config.get());
@@ -276,6 +287,7 @@ void ui::MainWindow::registerCommands() {
 	commands.add({ "file.saveAs", "Save As...", { "Ctrl+Shift+S" }, hasLayout, {}, [this]() -> void { (void)this->saveDocumentAs(); } });
 	commands.add({ "file.exportJsonGui", "Export as JsonGui...", { "Ctrl+Shift+E" }, hasLayout, {}, [this]() -> void { this->exportDocument(editor::LayoutFormat::JsonGui); } });
 	commands.add({ "file.exportGuiInterface", "Export as GuiInterface...", { "Ctrl+Alt+E" }, hasLayout, {}, [this]() -> void { this->exportDocument(editor::LayoutFormat::GuiInterface); } });
+	commands.add({ "file.convertVideo", "Convert Video...", {}, {}, {}, [this]() -> void { this->convertVideo(); } });
 	commands.add({ "file.runScript", "Run Lua Script...", { "Ctrl+Shift+R" }, {}, {}, [this]() -> void { this->runScript(); } });
 	commands.add({ "file.settings", "Settings...", { "Ctrl+," }, {}, {}, [this]() -> void { this->showSettings(SettingsPage::General); } });
 	commands.add({ "file.exit", "Exit", { "Ctrl+Q" }, {}, {}, [this]() -> void { this->close(); } });
@@ -440,7 +452,7 @@ void ui::MainWindow::buildMenus() {
 	addCommands(fileMenu, { "", "file.save", "file.saveAs" });
 	QMenu* exportMenu = fileMenu->addMenu("Export");
 	addCommands(exportMenu, { "file.exportJsonGui", "file.exportGuiInterface" });
-	addCommands(fileMenu, { "", "file.runScript", "", "file.settings", "", "file.exit" });
+	addCommands(fileMenu, { "", "file.convertVideo", "file.runScript", "", "file.settings", "", "file.exit" });
 
 	QMenu* editMenu = bar->addMenu("&Edit");
 	addCommands(editMenu, { "edit.undo", "edit.redo", "", "edit.addWidget", "", "edit.cut", "edit.copy", "edit.paste", "", "edit.delete" });
@@ -689,6 +701,98 @@ void ui::MainWindow::exportDocument(editor::LayoutFormat format) {
 	}
 
 	this->toasts_.show(Toasts::Type::Info, "Layout exported", QString::fromStdString(target->generic_string()));
+}
+
+std::optional<std::string> ui::MainWindow::toContentPath(const std::filesystem::path& physical) const {
+	std::error_code error;
+	const std::filesystem::path target = std::filesystem::weakly_canonical(physical, error);
+	if (error)
+		return std::nullopt;
+
+	for (const std::shared_ptr<platform::UgcMod>& mod : this->deps_.ugc.getMods()) {
+		const std::optional<std::filesystem::path> root = this->deps_.fileSystem.resolve(mod->getContentPath());
+		if (!root)
+			continue;
+
+		const std::filesystem::path relative = target.lexically_relative(std::filesystem::weakly_canonical(*root, error));
+		if (relative.empty() || *relative.begin() == "..")
+			continue;
+
+		return (mod->getContentPath() / relative).generic_string();
+	}
+
+	return std::nullopt;
+}
+
+std::optional<std::string> ui::MainWindow::convertVideoFile(const QString& file) {
+	VideoConverterDialog dialog(this, this->icons_, this->thumbnails_, this->fileIcons_, this->deps_.browser, this->deps_.fileSystem, this->deps_.cache, this->deps_.config);
+	dialog.setInput(file);
+	dialog.exec();
+
+	if (dialog.getConvertedPath().empty())
+		return std::nullopt;
+
+	return dialog.getConvertedPath();
+}
+
+std::optional<std::string> ui::MainWindow::pickVideo(int mode, const QString& droppedPath) {
+	static const QStringList VIDEO_ENDINGS = { "mp4", "mov", "mkv", "webm", "avi" };
+
+	if (mode == 1) {
+		editor::FilePickerRequest request;
+		request.title = "Choose a video to convert";
+		request.confirmText = "Choose";
+		request.allowComputer = true;
+		request.defaultContentPath = editor::COMPUTER_ROOT;
+		request.defaultPath = this->lastVideoFolder_;
+		request.extensions = { ".mp4", ".mov", ".mkv", ".webm", ".avi" };
+
+		const std::optional<editor::FilePickerResult> result = FilePickerDialog::pick(this, this->deps_.browser, request, this->icons_, this->thumbnails_, this->fileIcons_);
+		if (!result || !result->isValid() || !result->isComputer())
+			return std::nullopt;
+
+		this->lastVideoFolder_ = result->selectedPath.parent_path();
+		return this->convertVideoFile(QString::fromStdString(result->getFullPath()));
+	}
+
+	if (mode == -1) {
+		const QFileInfo info(droppedPath);
+		if (info.isDir() && info.fileName().endsWith(".revideo", Qt::CaseInsensitive)) {
+			const std::optional<std::string> contentPath = this->toContentPath(std::filesystem::path(droppedPath.toStdWString()));
+			if (!contentPath) {
+				this->toasts_.show(Toasts::Type::Error, "Not in a mod", "The folder is not inside a mod the editor knows, so the game could not find it. Move it into a mod.");
+				return std::nullopt;
+			}
+
+			return contentPath;
+		}
+
+		if (info.isFile() && VIDEO_ENDINGS.contains(info.suffix(), Qt::CaseInsensitive))
+			return this->convertVideoFile(droppedPath);
+
+		this->toasts_.show(Toasts::Type::Error, "Not a video", "Drop a .revideo folder, or a video file (mp4, mov, mkv, webm, avi) to convert it.");
+		return std::nullopt;
+	}
+
+	editor::FilePickerRequest request;
+	request.title = "Choose a converted video";
+	request.confirmText = "Choose";
+	request.allowDirectorySelection = true;
+	const std::optional<editor::FilePickerResult> result = FilePickerDialog::pick(this, this->deps_.browser, request, this->icons_, this->thumbnails_, this->fileIcons_);
+	if (!result || !result->isValid())
+		return std::nullopt;
+
+	if (!QString::fromStdString(result->selectedPath.generic_string()).endsWith(".revideo", Qt::CaseInsensitive)) {
+		this->toasts_.show(Toasts::Type::Error, "Not a converted video", "Choose a .revideo folder.");
+		return std::nullopt;
+	}
+
+	return result->getFullPath();
+}
+
+void ui::MainWindow::convertVideo() {
+	VideoConverterDialog dialog(this, this->icons_, this->thumbnails_, this->fileIcons_, this->deps_.browser, this->deps_.fileSystem, this->deps_.cache, this->deps_.config);
+	dialog.exec();
 }
 
 void ui::MainWindow::runScript() {

@@ -18,7 +18,7 @@
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "dxguid.lib")
 
-bool rend::D3D11Device::createDevice() {
+bool rend::D3D11Device::createDevice(const DeviceOptions& options) {
 	constexpr D3D_FEATURE_LEVEL featureLevels[] = {
 		D3D_FEATURE_LEVEL_11_1,
 		D3D_FEATURE_LEVEL_11_0,
@@ -27,6 +27,8 @@ bool rend::D3D11Device::createDevice() {
 	};
 
 	UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+	if (options.videoSupport)
+		flags |= D3D11_CREATE_DEVICE_VIDEO_SUPPORT;
 #if defined(_DEBUG) || defined(DEBUG)
 	flags |= D3D11_CREATE_DEVICE_DEBUG;
 #endif
@@ -45,6 +47,17 @@ bool rend::D3D11Device::createDevice() {
 	if (FAILED(result)) {
 		LOG_ERROR(CATEGORY_RENDER, "Failed to create D3D11 device! HRESULT: 0x{:08X}", static_cast<uint32_t>(result));
 		return false;
+	}
+
+	if (options.multithreadProtected) {
+		rend::RefCountPtr<ID3D10Multithread> multithread = nullptr;
+		result = device->QueryInterface(IID_PPV_ARGS(multithread.releaseAndGetAddressOf()));
+		if (FAILED(result)) {
+			LOG_ERROR(CATEGORY_RENDER, "Failed to query ID3D10Multithread interface! HRESULT: 0x{:08X}", static_cast<uint32_t>(result));
+			return false;
+		}
+
+		multithread->SetMultithreadProtected(TRUE);
 	}
 
 	result = device->QueryInterface(IID_PPV_ARGS(this->device1_.releaseAndGetAddressOf()));
@@ -106,8 +119,8 @@ rend::D3D11Device::~D3D11Device() {
 #endif
 }
 
-bool rend::D3D11Device::init() {
+bool rend::D3D11Device::init(const DeviceOptions& options) {
 	LOG_INFO(CATEGORY_RENDER, "Initializing renderer...");
 
-	return this->createDevice();
+	return this->createDevice(options);
 }

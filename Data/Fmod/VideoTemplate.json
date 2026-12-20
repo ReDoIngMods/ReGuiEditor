@@ -1,0 +1,12 @@
+{
+	"fmodVersion": "2.02.05",
+	"bankName": "regui_template",
+	"eventPath": "event:/regui/template/video",
+	"sampleRate": 32000,
+	"channels": 2,
+	"codec": "pcm16",
+	"parameters": [
+		"regui_volume",
+		"regui_pitch"
+	]
+}

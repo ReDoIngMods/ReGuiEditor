@@ -48,6 +48,9 @@ namespace platform {
 		// The ids of the addons the user turned off. An addon that is not listed is on.
 		std::vector<std::string> disabledAddons;
 
+		// The preset the video converter starts from: "small", "balanced" or "high".
+		std::string videoPreset = "balanced";
+
 		// The layouts opened or saved lately, newest first.
 		std::vector<std::string> recentLayouts;
 
@@ -77,6 +80,7 @@ namespace platform {
 			archive.optional("windowState", this->windowState);
 			archive.optional("showStartScreen", this->showStartScreen);
 			archive.optional("disabledAddons", this->disabledAddons);
+			archive.optional("videoPreset", this->videoPreset);
 			archive.optional("recentLayouts", this->recentLayouts);
 			archive.optional("keybindings", this->keybindings);
 		}

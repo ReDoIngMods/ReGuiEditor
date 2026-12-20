@@ -11,7 +11,8 @@
 namespace rend {
 	enum class ShaderType : uint8_t {
 		Vertex,
-		Pixel
+		Pixel,
+		Compute
 	};
 
 	class ShaderResource : public rend::Resource {

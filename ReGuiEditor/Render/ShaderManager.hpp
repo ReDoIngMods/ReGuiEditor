@@ -16,7 +16,7 @@
 
 namespace rend {
 	class ShaderManager {
-		static constexpr uint32_t SHADER_CACHE_VERSION = 6;
+		static constexpr uint32_t SHADER_CACHE_VERSION = 7;
 
 		struct Request;
 

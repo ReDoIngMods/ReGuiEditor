@@ -389,7 +389,7 @@ static void collectNodes(const editor::LayoutTreeNode& node, const std::string& 
 
 // The commands that wait on a modal dialog, which would keep the answer from coming. The settings and the shortcut list are windows of their own.
 [[nodiscard]] static const char* getCommandBlockReason(const std::string& id) {
-	constexpr std::array BLOCKING = { "file.open", "file.save", "file.saveAs", "file.exportJsonGui", "file.exportGuiInterface", "file.runScript", "file.exit" };
+	constexpr std::array BLOCKING = { "file.open", "file.save", "file.saveAs", "file.exportJsonGui", "file.exportGuiInterface", "file.convertVideo", "file.runScript", "file.exit" };
 	if (std::ranges::find(BLOCKING, id) != BLOCKING.end())
 		return "opens a dialog, so use the document operations instead";
 

@@ -35,6 +35,17 @@
     <ClCompile Include="Editor\Content\ContentBrowser.cpp" />
     <ClCompile Include="Editor\Api\DocumentApi.cpp" />
     <ClCompile Include="Editor\Api\ScriptApi.cpp" />
+    <ClCompile Include="Editor\Api\VideoApi.cpp" />
+    <ClCompile Include="Video\Converter.cpp" />
+    <ClCompile Include="Video\AudioExtractor.cpp" />
+    <ClCompile Include="Video\AudioStage.cpp" />
+    <ClCompile Include="Video\BankWriter.cpp" />
+    <ClCompile Include="Video\FmodRuntime.cpp" />
+    <ClCompile Include="Video\FsbEncoder.cpp" />
+    <ClCompile Include="Video\Decoder.cpp" />
+    <ClCompile Include="Video\Encoders.cpp" />
+    <ClCompile Include="Video\GpuContext.cpp" />
+    <ClCompile Include="Video\Presets.cpp" />
     <ClCompile Include="Editor\Mcp\McpServer.cpp" />
     <ClCompile Include="Platform\Net\HttpServer.cpp" />
     <ClCompile Include="Scripting\Api\ApiRegistry.cpp" />
@@ -172,6 +183,7 @@
     <ClCompile Include="UI\Widgets\DockTitleBar.cpp" />
     <ClCompile Include="UI\Settings\SettingsDialog.cpp" />
     <ClCompile Include="UI\StartScreen\StartScreenDialog.cpp" />
+    <ClCompile Include="UI\Video\VideoConverterDialog.cpp" />
     <ClCompile Include="UI\Widgets\FramelessDialog.cpp" />
     <ClCompile Include="UI\Widgets\Scale.cpp" />
     <ClCompile Include="UI\Widgets\IconCache.cpp" />
@@ -261,6 +273,18 @@
     <ClInclude Include="Editor\Api\ApiHelpers.hpp" />
     <ClInclude Include="Editor\Api\DocumentApi.hpp" />
     <ClInclude Include="Editor\Api\ScriptApi.hpp" />
+    <ClInclude Include="Editor\Api\VideoApi.hpp" />
+    <ClInclude Include="Video\Converter.hpp" />
+    <ClInclude Include="Video\AudioExtractor.hpp" />
+    <ClInclude Include="Video\AudioStage.hpp" />
+    <ClInclude Include="Video\BankFormat.hpp" />
+    <ClInclude Include="Video\BankWriter.hpp" />
+    <ClInclude Include="Video\FmodRuntime.hpp" />
+    <ClInclude Include="Video\FsbEncoder.hpp" />
+    <ClInclude Include="Video\Decoder.hpp" />
+    <ClInclude Include="Video\Encoders.hpp" />
+    <ClInclude Include="Video\GpuContext.hpp" />
+    <ClInclude Include="Video\VideoTypes.hpp" />
     <ClInclude Include="Editor\Mcp\McpServer.hpp" />
     <ClInclude Include="Platform\Net\HttpServer.hpp" />
     <ClInclude Include="Platform\Audio\AudioEngine.hpp" />
@@ -403,6 +427,7 @@
     <ClInclude Include="UI\Widgets\DockTitleBar.hpp" />
     <ClInclude Include="UI\Settings\SettingsDialog.hpp" />
     <ClInclude Include="UI\StartScreen\StartScreenDialog.hpp" />
+    <ClInclude Include="UI\Video\VideoConverterDialog.hpp" />
     <ClInclude Include="UI\Viewport\CanvasPresets.hpp" />
     <ClInclude Include="UI\Widgets\FramelessDialog.hpp" />
     <ClInclude Include="UI\Widgets\Scale.hpp" />
@@ -477,6 +502,7 @@
     <QtMoc Include="UI\Workbench\MainWindow.hpp" />
     <QtMoc Include="UI\Settings\SettingsDialog.hpp" />
     <QtMoc Include="UI\StartScreen\StartScreenDialog.hpp" />
+    <QtMoc Include="UI\Video\VideoConverterDialog.hpp" />
     <QtMoc Include="UI\Workbench\Toasts.hpp" />
     <QtMoc Include="UI\Workbench\OutputPanel.hpp" />
     <QtMoc Include="UI\Test\TestWindow.hpp" />
@@ -556,13 +582,13 @@
       <TreatWarningAsError>true</TreatWarningAsError>
       <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
       <AdditionalOptions>/Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)Dependencies\;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)Dependencies\;$(ProjectDir)Dependencies\FFmpeg\;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalLibraryDirectories>$(ProjectDir)Dependencies\Libraries;$(ProjectDir)Dependencies\Libraries\$(Configuration)\</AdditionalLibraryDirectories>
-      <AdditionalDependencies>FreeImage.lib;assimp.lib;freetype.lib;MyGUIEngine.lib;steam_api64.lib;lz4.lib;lua51.lib;Qt6Cored.lib;Qt6Guid.lib;Qt6Widgetsd.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>FreeImage.lib;assimp.lib;freetype.lib;MyGUIEngine.lib;steam_api64.lib;lz4.lib;lua51.lib;avcodec.lib;avformat.lib;avutil.lib;swscale.lib;swresample.lib;webp.lib;webpsharpyuv.lib;Qt6Cored.lib;Qt6Guid.lib;Qt6Widgetsd.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <Manifest>
       <EnableSegmentHeap>true</EnableSegmentHeap>
@@ -596,13 +622,13 @@ exit /b 0</Command>
       <TreatWarningAsError>true</TreatWarningAsError>
       <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
       <AdditionalOptions>/Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)Dependencies\;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)Dependencies\;$(ProjectDir)Dependencies\FFmpeg\;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalLibraryDirectories>$(ProjectDir)Dependencies\Libraries;$(ProjectDir)Dependencies\Libraries\$(Configuration)\</AdditionalLibraryDirectories>
-      <AdditionalDependencies>FreeImage.lib;assimp.lib;freetype.lib;MyGUIEngine.lib;steam_api64.lib;lz4.lib;lua51.lib;Qt6Core.lib;Qt6Gui.lib;Qt6Widgets.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>FreeImage.lib;assimp.lib;freetype.lib;MyGUIEngine.lib;steam_api64.lib;lz4.lib;lua51.lib;avcodec.lib;avformat.lib;avutil.lib;swscale.lib;swresample.lib;webp.lib;webpsharpyuv.lib;Qt6Core.lib;Qt6Gui.lib;Qt6Widgets.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <Manifest>
       <EnableSegmentHeap>true</EnableSegmentHeap>
@@ -625,4 +651,7 @@ exit /b 0</Command>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="Build\Qt.targets" />
+  <Target Name="EnsureDependencies" BeforeTargets="PrepareForBuild">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\Tools\Setup-Dependencies.ps1&quot;" />
+  </Target>
 </Project>
