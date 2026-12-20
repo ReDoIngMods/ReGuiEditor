@@ -41,6 +41,8 @@ namespace ui {
 		static constexpr int ROLE_ENTRY_IS_DIRECTORY = Qt::UserRole + 1;
 
 		static constexpr int MODS_REFRESH_MILLISECONDS = 250;
+		// The place of the Computer mode that lists the drives.
+		static inline const QString DRIVES_PLACE = QStringLiteral("::drives");
 
 		static constexpr int FILE_ICON_SIZE = 16;
 		static constexpr int NAV_ICON_SIZE = 24;
@@ -56,16 +58,24 @@ namespace ui {
 
 		static constexpr const char* UP_ICON = "$RGE_DATA/Icons/arrow-up.svg";
 		static constexpr const char* REFRESH_ICON = "$RGE_DATA/Icons/refresh.svg";
+		static constexpr const char* NEW_FOLDER_ICON = "$RGE_DATA/Icons/plus.svg";
+		static constexpr const char* DELETE_ICON = "$RGE_DATA/Icons/trash.svg";
+		static constexpr const char* WARNING_ICON = "$RGE_DATA/Icons/status-warning.svg";
 
 		editor::ContentBrowser& browser_;
 		ThumbnailLoader& thumbnails_;
 		FileIcons& fileIcons_;
+		IconCache& pickerIcons_;
 
 		QLineEdit* modSearch_ = nullptr;
 		QTreeView* modTree_ = nullptr;
 		QStandardItemModel* modModel_ = nullptr;
 
+		QToolButton* contentModeButton_ = nullptr;
+		QToolButton* computerModeButton_ = nullptr;
 		QToolButton* upButton_ = nullptr;
+		QToolButton* newFolderButton_ = nullptr;
+		QToolButton* deleteButton_ = nullptr;
 		QLineEdit* pathEdit_ = nullptr;
 		QLineEdit* fileSearch_ = nullptr;
 		QStackedWidget* filePages_ = nullptr;
@@ -96,6 +106,12 @@ namespace ui {
 		[[nodiscard]] static QStandardItem* makeFileCell(const QString& text, bool isDirectory);
 
 		void rebuildMods();
+		void rebuildPlaces();
+		void createFolder();
+		void startRename();
+		void deleteSelected();
+		void showError(const QString& message);
+		void setComputerMode(bool enabled);
 		void rebuildFiles();
 		void syncContentSelection();
 		void syncFileSelection();

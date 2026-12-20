@@ -16,9 +16,17 @@ namespace platform {
 }
 
 namespace editor {
+	// The root of the "Computer" mode of the file picker: the disk, folder by folder.
+	inline constexpr const char* COMPUTER_ROOT = "$COMPUTER";
+
 	struct FilePickerResult {
 		std::filesystem::path contentPath;
 		std::filesystem::path selectedPath;
+
+		// A file of the computer's own disk, not of a mod or game directory: selectedPath is the whole path.
+		[[nodiscard]] bool isComputer() const {
+			return this->contentPath == COMPUTER_ROOT;
+		}
 
 		[[nodiscard]] bool isValid() const {
 			return !this->contentPath.empty() && !this->selectedPath.empty();
@@ -27,6 +35,9 @@ namespace editor {
 		[[nodiscard]] std::string getFullPath() const {
 			if (!this->isValid())
 				return {};
+
+			if (this->isComputer())
+				return this->selectedPath.generic_string();
 
 			return (this->contentPath / this->selectedPath).generic_string();
 		}
@@ -39,6 +50,9 @@ namespace editor {
 		std::filesystem::path defaultPath;
 
 		bool allowDirectorySelection = false;
+
+		// The picker has a second mode, "Computer", that browses the whole disk like a file explorer. It starts there when defaultContentPath is COMPUTER_ROOT.
+		bool allowComputer = false;
 
 		// A file that does not exist yet may be chosen, and the file name stays when the user browses on.
 		bool isSaving = false;
@@ -71,6 +85,12 @@ namespace editor {
 
 		bool allowDirectorySelection_ = false;
 		bool isSaving_ = false;
+		bool allowComputer_ = false;
+
+		// Where each mode was left when the other one was chosen.
+		std::filesystem::path savedContentPath_;
+		std::filesystem::path savedContentFolder_;
+		std::filesystem::path savedComputerFolder_;
 
 		std::filesystem::path selectedContentPath_;
 		std::filesystem::path currentPath_;
@@ -82,6 +102,7 @@ namespace editor {
 		std::string selectedFile_;
 		std::string highlightedFile_;
 
+		[[nodiscard]] std::filesystem::path getOpenFolder() const; // The open folder as a path the file system resolves
 		void resetSelection();
 		void refreshListing();
 	public:
@@ -90,7 +111,21 @@ namespace editor {
 		// Changes when the mods are loaded again.
 		[[nodiscard]] uint64_t getModsRevision() const;
 
-		void reset(const std::filesystem::path& contentPath, const std::filesystem::path& path, bool allowDirectorySelection = false, bool isSaving = false);
+		void reset(const std::filesystem::path& contentPath, const std::filesystem::path& path, bool allowDirectorySelection = false, bool isSaving = false, bool allowComputer = false);
+
+		[[nodiscard]] bool canUseComputer() const { return this->allowComputer_; }
+		[[nodiscard]] bool isComputerMode() const { return this->selectedContentPath_ == COMPUTER_ROOT; }
+		// Switches between the mods and game directories and the disk. The disk starts in `computerFolder` unless the picker was there before.
+		void setComputerMode(bool enabled, const std::filesystem::path& computerFolder);
+		void selectDiskFolder(const std::filesystem::path& folder);
+
+		// Whether files can be made and deleted in the folder that is open: not in the game's own files, nor in Workshop mods, nor in the list of drives.
+		[[nodiscard]] bool canModify() const;
+		// Makes "New folder" (or the first free "New folder (2)") in the open folder and highlights it. `error` says why not.
+		[[nodiscard]] bool createFolder(std::string& error);
+		[[nodiscard]] bool renameEntry(const std::string& from, const std::string& to, std::string& error);
+		// Moves the file or folder into the recycle bin.
+		[[nodiscard]] bool deleteEntry(const std::string& name, std::string& error);
 
 		void selectContent(const std::filesystem::path& contentPath);
 		void navigateUp();

@@ -45,6 +45,15 @@ namespace platform {
 
 		[[nodiscard]] bool readTextFile(const std::filesystem::path& path, std::string& outputText);
 		[[nodiscard]] bool readJsonFile(const std::filesystem::path& path, base::JSONValue& outputValue);
+		// Makes one folder (its parent has to exist). False when it exists or cannot be made.
+		[[nodiscard]] bool createDirectory(const std::filesystem::path& path);
+		// Renames a file or folder inside its folder.
+		[[nodiscard]] bool renamePath(const std::filesystem::path& from, const std::filesystem::path& to);
+		// Deletes a file or folder into the recycle bin, so it can be brought back.
+		[[nodiscard]] bool moveToRecycleBin(const std::filesystem::path& path);
+
+		// The drives of the computer, as folders named "C:/".
+		[[nodiscard]] static bool listDrives(std::vector<DirectoryEntry>& outputEntries);
 		[[nodiscard]] bool listDirectory(const std::filesystem::path& directory, std::vector<DirectoryEntry>& outputEntries, bool includeFiles = true, bool includeDirectories = true) const;
 	};
 }

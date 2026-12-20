@@ -9,6 +9,7 @@
 #include <Base/Json/JSONValue.hpp>
 
 #include <Windows.h>
+#include <shellapi.h>
 
 #include <algorithm>
 #include <array>
@@ -150,6 +151,75 @@ std::string platform::FileSystem::getShellTypeName(const std::filesystem::path& 
 		return path.extension().string();
 
 	return info.szTypeName;
+}
+
+bool platform::FileSystem::createDirectory(const std::filesystem::path& path) {
+	const auto resolved = this->resolve(path);
+	if (!resolved)
+		return false;
+
+	std::error_code errorCode;
+	const bool created = std::filesystem::create_directory(resolved.value(), errorCode);
+	if (errorCode)
+		LOG_ERROR(CATEGORY_FILE_SYSTEM, "Failed to create the folder '{}': {}", path, errorCode.message());
+
+	return created && !errorCode;
+}
+
+bool platform::FileSystem::renamePath(const std::filesystem::path& from, const std::filesystem::path& to) {
+	const auto source = this->resolve(from);
+	const auto target = this->resolve(to);
+	if (!source || !target)
+		return false;
+
+	std::error_code errorCode;
+	if (std::filesystem::exists(target.value(), errorCode))
+		return false;
+
+	std::filesystem::rename(source.value(), target.value(), errorCode);
+	if (errorCode)
+		LOG_ERROR(CATEGORY_FILE_SYSTEM, "Failed to rename '{}': {}", from, errorCode.message());
+
+	return !errorCode;
+}
+
+bool platform::FileSystem::moveToRecycleBin(const std::filesystem::path& path) {
+	const auto resolved = this->resolve(path);
+	if (!resolved)
+		return false;
+
+	// The list of names has two terminating zeros.
+	std::wstring name = resolved->wstring();
+	name.push_back(L'\0');
+
+	SHFILEOPSTRUCTW operation = {};
+	operation.wFunc = FO_DELETE;
+	operation.pFrom = name.c_str();
+	operation.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT;
+	const int result = SHFileOperationW(&operation);
+	if (result != 0 || operation.fAnyOperationsAborted)
+		LOG_ERROR(CATEGORY_FILE_SYSTEM, "Failed to delete '{}' (code {}).", path, result);
+
+	return result == 0 && !operation.fAnyOperationsAborted;
+}
+
+bool platform::FileSystem::listDrives(std::vector<DirectoryEntry>& outputEntries) {
+	const DWORD drives = GetLogicalDrives();
+	if (drives == 0)
+		return false;
+
+	for (int letter = 0; letter < 26; ++letter) {
+		if ((drives & (1u << letter)) == 0)
+			continue;
+
+		DirectoryEntry listed;
+		listed.name = std::string(1, static_cast<char>('A' + letter)) + ":/";
+		listed.isDirectory = true;
+		listed.typeName = "Drive";
+		outputEntries.push_back(std::move(listed));
+	}
+
+	return true;
 }
 
 bool platform::FileSystem::listDirectory(const std::filesystem::path& directory, std::vector<DirectoryEntry>& outputEntries, bool includeFiles, bool includeDirectories) const {
