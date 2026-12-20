@@ -29,14 +29,22 @@
 #include <MyGui/MyGUI_Timer.h>
 #include <MyGui/MyGUI_Types.h>
 
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
+#include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 namespace gamegui {
+	struct TextureCacheEntry;
+
 	class MyGuiRenderManager : public MyGUI::RenderManager, public MyGUI::IRenderTarget {
 		rend::Renderer& renderer_;
 		base::IFileSystem& fileSystem_;
@@ -86,8 +94,36 @@ namespace gamegui {
 
 		bool needsUpdate_ = false;
 		bool isActive_ = false;
+
+		// Pictures that threads decode into the cache before anything asks for them, so that loading one on the GUI thread is a read and an upload.
+		static constexpr size_t WARM_THREADS = 4;
+		std::mutex warmMutex_;
+		std::condition_variable warmWake_;
+		struct WarmTask {
+			std::string path; // Of the image file.
+			bool keep = false; // Keep the pixels in memory for the next load, not only in the cache.
+		};
+		// The pixels of pictures that are about to be shown, by path of the file. At most READY_LIMIT; the oldest go first.
+		static constexpr size_t READY_LIMIT = 20;
+		std::deque<WarmTask> warmQueue_;
+		std::unordered_map<std::string, int> warmRequested_; // Names asked for since the start and how far each got: 1 in the cache, 2 kept in memory.
+		std::unordered_map<std::string, std::shared_ptr<TextureCacheEntry>> warmReady_;
+		std::deque<std::string> warmReadyOrder_;
+		std::vector<std::thread> warmThreads_;
+		bool warmStop_ = false;
+
+		void warmLoop();
+		void stopWarming();
 	public:
 		MyGuiRenderManager(rend::Renderer& renderer, base::IFileSystem& fileSystem, base::ICache& cache) : renderer_(renderer), fileSystem_(fileSystem), cache_(cache) {}
+		~MyGuiRenderManager() override;
+
+		// Has threads decode the picture `filename` (a name MyGUI would load) into the texture cache, if it is not in it; with `keep` they also hold its
+		// pixels in memory for the next time it is loaded, which makes that load a texture upload and nothing else. Returns at once. GUI thread only.
+		void warmTexture(const std::string& filename, bool keep);
+
+		// Takes the pixels warmTexture kept for the file at `sourcePath`. False when it has none.
+		[[nodiscard]] bool takeWarmed(const std::string& sourcePath, TextureCacheEntry& entry);
 
 		[[nodiscard]] rend::Renderer& getRenderer() const { return this->renderer_; }
 		[[nodiscard]] base::IFileSystem& getFileSystem() const { return this->fileSystem_; }

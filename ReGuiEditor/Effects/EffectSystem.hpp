@@ -104,7 +104,14 @@ namespace effects {
 	struct AudioPart {
 		std::string eventPath;
 		float delay = 0.0f; // Seconds
-		std::unordered_map<std::string, float> parameters;
+		std::vector<std::string> parameterNames;           // The parameters of the effect that go to the event ("parameters" of the part)
+		std::unordered_map<std::string, float> parameters; // What they are when the sound starts ("parameterList" of the effect)
+	};
+
+	// A sound that an effect started: its handle in the audio engine and the parameters of the effect that reach it.
+	struct PlayedSound {
+		uint64_t handle = 0;
+		std::vector<std::string> parameterNames;
 	};
 
 	struct EffectDefinition {
@@ -135,14 +142,22 @@ namespace effects {
 
 		[[nodiscard]] platform::AudioEngine& getAudio() const { return this->audio_; }
 
-		// Adds the effect sets a mod lists in Effects/Database/effectsets.effectdb. An effect the library already has keeps its definition; each mod is read once.
-		void loadModEffects(const std::string& contentPath);
+		// Adds the effect sets a mod lists in Effects/Database/effectsets.effectdb. An effect the library already has keeps its definition; each mod is read once, unless `reload` is set (for effects a mod got after that).
+		void loadModEffects(const std::string& contentPath, bool reload = false);
 
 		// The names of the effects that have a sound, sorted: what `sm.audio.play` can play.
 		[[nodiscard]] std::vector<std::string> getSoundNames();
 
 		// Plays the sounds of an effect and nothing else. False if there is no such effect or no sound started. The audio engine only plays while a Test Mode is open unless `force`.
 		bool playSound(const std::string& name, bool force = false);
+
+		// Like playSound, for a sound that is stopped later: the audio handles of what started (empty when nothing did, or when there is no such effect).
+		// `startSeconds` starts every part that far into its timeline; a part with a delay waits for the rest of it.
+		// Loads the samples of the sounds of an effect, so that playing it starts at once.
+		void preloadSound(const std::string& name);
+
+		// `parameters` are values that scripts set on the effect: the ones a part lists replace its start values.
+		[[nodiscard]] std::vector<PlayedSound> playSoundHandles(const std::string& name, bool force, float startSeconds, bool& exists, const std::unordered_map<std::string, float>& parameters);
 
 		// Draws the texture with the shader that keeps a band of its alpha, which the particles of an emitter with a cutoff need.
 		void useCutoffShader(const std::string& texture);

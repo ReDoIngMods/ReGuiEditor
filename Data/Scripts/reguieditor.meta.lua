@@ -15,6 +15,7 @@
 ---@field addon reguieditor.addon
 ---@field log reguieditor.log
 ---@field meta reguieditor.meta
+---@field video reguieditor.video
 ---@field app reguieditor.app
 ---@field recorder reguieditor.recorder
 ---@field recent reguieditor.recent
@@ -504,6 +505,129 @@ function reguieditor.meta.get() end
 ---@return reguieditor.meta.GenerateResult
 ---@overload fun(parameters: reguieditor.meta.GenerateParameters): reguieditor.meta.GenerateResult
 function reguieditor.meta.generate(path) end
+
+---@class reguieditor.video
+reguieditor.video = {}
+
+---@class reguieditor.video.ProbeResult
+---@field width integer
+---@field height integer
+---@field fps number
+---@field duration number
+---@field hasAudio boolean
+---@field codec string
+---@field hardwareDecode boolean
+
+---@class reguieditor.video.ProbeParameters
+---@field path string The video file on disk.
+
+---Reads a video file's headers: size, frame rate, duration, whether it has sound, and whether the GPU can decode its codec.
+---Called with one table of named parameters, or with the parameters in order.
+---@param path string # The video file on disk.
+---@return reguieditor.video.ProbeResult
+---@overload fun(parameters: reguieditor.video.ProbeParameters): reguieditor.video.ProbeResult
+function reguieditor.video.probe(path) end
+
+---@class reguieditor.video.ConvertResult
+---@field jobId integer
+
+---@class reguieditor.video.ConvertParameters
+---@field preset? "small"|"balanced"|"high" The settings to start from. "balanced" when left out.
+---@field inputPath string The video file on disk (mp4, mov, mkv, webm, avi).
+---@field outputDir string Virtual path of the .revideo folder to write, e.g. $CONTENT_<mod id>/Videos/intro.revideo. Must be in a mod, not in the game's files.
+---@field startSeconds? number Where to start in the video, in seconds. 0 by default.
+---@field endSeconds? number Where to stop, in seconds; 0 = the end.
+---@field maxHeight? integer Output height in pixels; never upscales.
+---@field maxWidth? integer Output width limit; 0 = from the aspect ratio.
+---@field fps? number Output frames per second, capped at the source rate.
+---@field targetSsim? number The lowest SSIM (0-1) an encoded picture may have.
+---@field mergeSsim? number Frames at least this similar to the last kept frame are merged into it, for at most maxHoldTicks ticks in a row.
+---@field holdSsim? number Frames at least this similar to the last kept frame are merged into it however long the hold gets (a still picture). Should be above mergeSsim.
+---@field maxHoldTicks? integer Longest hold of a frame that only moved a little, in ticks (1 / fps seconds); keeps slow motion smooth. 0 = no limit.
+---@field framesPerSheet? integer Frames per sprite sheet; 1 = one file per frame.
+---@field maxSheetSize? integer Largest side of a sheet, in pixels.
+---@field webpLossy? boolean Try lossy WebP.
+---@field webpLossless? boolean Try lossless WebP (for pictures with few colours).
+---@field png8? boolean Try 8-bit PNG (for pictures with few colours).
+---@field jpeg? boolean Try JPEG.
+---@field jxr? boolean Try JPEG XR.
+---@field losslessMaxColors? integer Lossless formats are only tried up to this many colours.
+---@field webpEffort? integer WebP effort, 0 (fast) to 6 (small).
+---@field webpPreset? string libwebp tuning: "default", "picture", "photo", "drawing", "icon" or "text".
+---@field webpSharpYuv? boolean Use sharp YUV conversion in WebP.
+---@field webpQualityMin? integer Lowest WebP quality to search.
+---@field webpQualityMax? integer Highest WebP quality to search.
+---@field jpegQualityMin? integer Lowest JPEG quality to search.
+---@field jpegQualityMax? integer Highest JPEG quality to search.
+---@field jpegSubsampling? string "420" or "444".
+---@field maxSearchSteps? integer Encodes tried per picture to find the quality.
+---@field ssimTolerance? number The quality search stops once a result is this close above the target SSIM.
+---@field diffFrames? boolean Store most frames as P-frames: only the cells of the picture that changed since the frame before, drawn over the last I-frame (a whole picture).
+---@field diffBlock? integer Side of a P-frame cell in pixels (rounded up to a multiple of 16).
+---@field keyInterval? integer Most frames between two I-frames.
+---@field diffThreshold? integer Largest difference of a colour channel (0-255) that still counts as unchanged.
+---@field diffMaxArea? number A frame that would leave more of the picture than this (0-1) changed since the last I-frame is an I-frame instead.
+---@field diffMaxCost? number A frame whose changed cells hold more than this part (0-1) of the picture's detail is an I-frame instead.
+---@field threads? integer Encoder threads; 0 = automatic.
+---@field vramBudgetMiB? integer A warning is given when the estimated VRAM in game exceeds this; 0 (the default) is 90% of the graphics card's memory.
+---@field forceSoftwareDecode? boolean Decode on the CPU even when the GPU can.
+---@field bankWriterDisabled? boolean Skip making the FMOD bank (the soundtrack is still exported as audio.wav).
+---@field audio? string "auto" (wav and FMOD bank), "wav" or "off".
+---@field audioSampleRate? integer Soundtrack sample rate: 22050, 24000, 32000, 44100 or 48000.
+---@field audioChannels? string "source" or "mono".
+---@field audioCodec? string "pcm16" or "ima".
+---@field bankName? string Name of the bank; empty = made from the mod and the folder.
+---@field eventName? string Name of the audio event; empty = made from the folder.
+
+---Starts converting a video into a .revideo folder and returns at once. Follow it with video.status.
+---Takes one table of named parameters.
+---@param parameters reguieditor.video.ConvertParameters
+---@return reguieditor.video.ConvertResult
+function reguieditor.video.convert(parameters) end
+
+---@class reguieditor.video.StatusResult
+---@field state string
+---@field stage string
+---@field error string
+---@field framesDone integer
+---@field framesTotal integer
+---@field uniqueFrames integer
+---@field bytesWritten integer
+---@field etaSeconds number
+---@field warnings string[]
+---@field result any
+
+---@class reguieditor.video.StatusParameters
+---@field jobId integer The id video.convert returned.
+
+---The progress of a conversion, and its result when it is done.
+---Called with one table of named parameters, or with the parameters in order.
+---@param jobId integer # The id video.convert returned.
+---@return reguieditor.video.StatusResult # state is idle, running, done, error or cancelled; result is only there when it is done.
+---@overload fun(parameters: reguieditor.video.StatusParameters): reguieditor.video.StatusResult
+function reguieditor.video.status(jobId) end
+
+---@class reguieditor.video.WarmTextureParameters
+---@field path string The image, as a layout would name it, e.g. $CONTENT_<id>/Samples/Videos/x.revideo/s0001.webp.
+---@field keep? boolean Also hold its pixels in memory (about 15 MB for a sheet of a 720p video) for the load that is about to come. Left out: only the cache.
+
+---Has background threads decode an image into the editor's texture cache, so that showing it later does not stall the editor. Returns at once.
+---Called with one table of named parameters, or with the parameters in order.
+---@param path string # The image, as a layout would name it, e.g. $CONTENT_<id>/Samples/Videos/x.revideo/s0001.webp.
+---@param keep? boolean # Also hold its pixels in memory (about 15 MB for a sheet of a 720p video) for the load that is about to come. Left out: only the cache.
+---@return reguieditor.addon.Set_enabledResult # A video widget asks for the sheets that come up a few seconds before it shows them.
+---@overload fun(parameters: reguieditor.video.WarmTextureParameters): reguieditor.addon.Set_enabledResult
+function reguieditor.video.warmTexture(path, keep) end
+
+---@class reguieditor.video.CancelParameters
+---@field jobId integer The id video.convert returned.
+
+---Stops a conversion and deletes what it wrote.
+---Called with one table of named parameters, or with the parameters in order.
+---@param jobId integer # The id video.convert returned.
+---@return reguieditor.addon.Set_enabledResult
+---@overload fun(parameters: reguieditor.video.CancelParameters): reguieditor.addon.Set_enabledResult
+function reguieditor.video.cancel(jobId) end
 
 ---@class reguieditor.app
 reguieditor.app = {}

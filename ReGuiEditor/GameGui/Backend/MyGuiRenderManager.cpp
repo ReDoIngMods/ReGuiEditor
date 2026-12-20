@@ -1,6 +1,7 @@
 #include "MyGuiRenderManager.hpp"
 
 #include "MyGuiTexture.hpp"
+#include "MyGuiTextureCacheEntry.hpp"
 #include "MyGuiVertexBuffer.hpp"
 
 #include <Base/Log/LogCategory.hpp>
@@ -25,6 +26,7 @@
 #include <Render/Resources/Shaders/PixelShader.hpp>
 #include <Render/Resources/Shaders/VertexShader.hpp>
 
+#include <MyGui/MyGUI_DataManager.h>
 #include <MyGui/MyGUI_Gui.h>
 #include <MyGui/MyGUI_ITexture.h>
 #include <MyGui/MyGUI_IVertexBuffer.h>
@@ -145,7 +147,113 @@ bool gamegui::MyGuiRenderManager::initialise() {
 	return true;
 }
 
+gamegui::MyGuiRenderManager::~MyGuiRenderManager() {
+	this->stopWarming();
+}
+
+void gamegui::MyGuiRenderManager::stopWarming() {
+	{
+		std::lock_guard lock(this->warmMutex_);
+		this->warmStop_ = true;
+		this->warmQueue_.clear();
+		this->warmReady_.clear();
+		this->warmReadyOrder_.clear();
+	}
+
+	this->warmWake_.notify_all();
+	for (std::thread& thread : this->warmThreads_)
+		thread.join();
+
+	this->warmThreads_.clear();
+
+	// A later initialise() starts them again when something is asked for.
+	std::lock_guard lock(this->warmMutex_);
+	this->warmStop_ = false;
+	this->warmRequested_.clear();
+}
+
+void gamegui::MyGuiRenderManager::warmLoop() {
+	while (true) {
+		WarmTask task;
+		{
+			std::unique_lock lock(this->warmMutex_);
+			this->warmWake_.wait(lock, [this]() -> bool { return this->warmStop_ || !this->warmQueue_.empty(); });
+			if (this->warmStop_)
+				return;
+
+			task = std::move(this->warmQueue_.front());
+			this->warmQueue_.pop_front();
+		}
+
+		auto entry = std::make_shared<TextureCacheEntry>();
+		if (!MyGuiTexture::prepare(this->cache_, this->fileSystem_, task.path, *entry)) {
+			LOG_WARNING(CATEGORY_GUI, "Could not put '{}' into the texture cache ahead of time.", task.path);
+			continue;
+		}
+
+		if (!task.keep)
+			continue;
+
+		std::lock_guard lock(this->warmMutex_);
+		if (this->warmStop_)
+			return;
+
+		if (this->warmReady_.insert_or_assign(task.path, std::move(entry)).second)
+			this->warmReadyOrder_.push_back(task.path);
+
+		while (this->warmReadyOrder_.size() > READY_LIMIT) {
+			this->warmReady_.erase(this->warmReadyOrder_.front());
+			this->warmReadyOrder_.pop_front();
+		}
+	}
+}
+
+void gamegui::MyGuiRenderManager::warmTexture(const std::string& filename, bool keep) {
+	if (this->textures.contains(filename))
+		return;
+
+	// The path is looked up here, on the thread that owns the data manager.
+	const std::string path = MyGUI::DataManager::getInstance().getDataPath(filename);
+	if (path.empty())
+		return;
+
+	std::lock_guard lock(this->warmMutex_);
+	int& state = this->warmRequested_[filename];
+	const int wanted = keep ? 2 : 1;
+	if (this->warmStop_ || state >= wanted)
+		return;
+
+	state = wanted;
+	if (this->warmThreads_.empty()) {
+		for (size_t index = 0; index < WARM_THREADS; ++index)
+			this->warmThreads_.emplace_back([this]() -> void { this->warmLoop(); });
+	}
+
+	// What is about to be shown goes before what is only wanted soon, and keeps its order among its own.
+	const auto firstFar = std::find_if(this->warmQueue_.begin(), this->warmQueue_.end(), [](const WarmTask& other) -> bool { return !other.keep; });
+	this->warmQueue_.insert(keep ? firstFar : this->warmQueue_.end(), { path, keep });
+	this->warmWake_.notify_one();
+}
+
+bool gamegui::MyGuiRenderManager::takeWarmed(const std::string& sourcePath, TextureCacheEntry& entry) {
+	std::shared_ptr<TextureCacheEntry> found;
+	{
+		std::lock_guard lock(this->warmMutex_);
+		const auto iterator = this->warmReady_.find(sourcePath);
+		if (iterator == this->warmReady_.end())
+			return false;
+
+		found = std::move(iterator->second);
+		this->warmReady_.erase(iterator);
+		std::erase(this->warmReadyOrder_, sourcePath);
+	}
+
+	entry = std::move(*found);
+	return true;
+}
+
 void gamegui::MyGuiRenderManager::shutdown() {
+	this->stopWarming();
 	this->destroyAllResources();
 
 	this->registeredShaders_.clear();

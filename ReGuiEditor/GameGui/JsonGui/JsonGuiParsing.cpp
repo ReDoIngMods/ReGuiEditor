@@ -30,7 +30,8 @@ constexpr auto ENGINE_KEYS = std::to_array<std::string_view>({
 	"CropEffect", "InEffectLayer", "NeedScroll",
 	"Hotbar", "HotbarSettings", "Anchor", "CroppingWidget", "HeightFromText",
 	"DisableOnFocusSound", "OnFocusEffect", "DisableOnClickSound", "OnClickEffect",
-	"MaxTextWidth", "MaxTextWidthFontOverride"
+	"MaxTextWidth", "MaxTextWidthFontOverride",
+	"ImageCoord", "ImageTile", "ImageIndex"
 });
 
 struct EventKey {

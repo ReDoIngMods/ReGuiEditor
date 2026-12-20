@@ -379,6 +379,14 @@ void scripting::LuaRuntime::fixedUpdate(float deltaTime) {
 	}
 }
 
+void scripting::LuaRuntime::frameUpdate(float deltaTime) {
+	if (!this->loader_ || !this->loader_->exists() || !this->loader_->hasMethod("frame"))
+		return;
+
+	lua_pushnumber(this->state_, deltaTime);
+	(void)this->loader_->callMethod("frame", 1, 0);
+}
+
 bool scripting::LuaRuntime::runString(const std::string& code) {
 	LuaVm* vm = this->getReGuiVM();
 	if (!vm) {

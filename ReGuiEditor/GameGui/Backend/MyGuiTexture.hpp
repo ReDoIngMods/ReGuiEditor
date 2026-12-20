@@ -14,7 +14,12 @@
 #include <string>
 #include <vector>
 
+namespace base {
+	class IFileSystem;
+}
+
 namespace gamegui {
+	struct TextureCacheEntry;
 	class MyGuiRenderManager;
 	class MyGuiRenderTexture;
 
@@ -41,7 +46,6 @@ namespace gamegui {
 		std::string name_;
 		std::string shaderName_;
 
-		[[nodiscard]] static base::CacheKey getCacheKey(const std::string& filename);
 		bool loadCache(const std::string& filename);
 		bool storeCache(const std::string& filename, const uint8_t* pixels);
 
@@ -50,6 +54,15 @@ namespace gamegui {
 	public:
 		MyGuiTexture(const std::string& name, MyGuiRenderManager& renderManager);
 		~MyGuiTexture() override;
+
+		[[nodiscard]] static base::CacheKey getCacheKey(const std::string& filename);
+
+		// Decodes an image file into RGBA8 pixels, the top row last (the layout the textures are uploaded in).
+		[[nodiscard]] static bool decodeFile(const std::vector<uint8_t>& fileData, int& width, int& height, std::vector<uint8_t>& pixels);
+
+		// Reads the texture of an image file from the cache, or decodes it and puts it there, without a GPU. Safe to call from another thread.
+		// `sourcePath` is the file the texture is loaded from (what the data manager found), not the name MyGUI asks for.
+		static bool prepare(base::ICache& cache, base::IFileSystem& fileSystem, const std::string& sourcePath, TextureCacheEntry& entry);
 
 		const std::string& getName() const override { return this->name_; }
 

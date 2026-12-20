@@ -19,6 +19,7 @@
 #include <MyGui/MyGUI_Align.h>
 #include <MyGui/MyGUI_Delegate.h>
 #include <MyGui/MyGUI_Gui.h>
+#include <MyGui/MyGUI_ImageBox.h>
 #include <MyGui/MyGUI_RenderManager.h>
 #include <MyGui/MyGUI_ResourceManager.h>
 #include <MyGui/MyGUI_SkinManager.h>
@@ -28,6 +29,7 @@
 #include <MyGui/MyGUI_WidgetManager.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <exception>
 #include <functional>
 #include <optional>
@@ -264,6 +266,37 @@ void gamegui::JsonGuiInstance::applyProperties(JsonDomNode& dom, const base::JSO
 
 	if (wordWrap)
 		forward("WordWrap", *wordWrap);
+
+	// An image sheet: the size of one tile, then which tile. They need the texture, which is set by now.
+	if (MyGUI::ImageBox* image = widget->castType<MyGUI::ImageBox>(false)) {
+		// MyGUI cuts the tiles out of the image rectangle, which is one tile big until it is told the whole sheet.
+		std::string coordText;
+		if (const auto entry = object.find("ImageCoord"); entry != object.end() && gamegui::JsonGui::toPropertyValue(entry->second, coordText)) {
+			int left = 0;
+			int top = 0;
+			int width = 0;
+			int height = 0;
+			if (std::sscanf(coordText.c_str(), "%d %d %d %d", &left, &top, &width, &height) == 4 && width > 0 && height > 0)
+				image->setImageCoord(MyGUI::IntCoord(left, top, width, height));
+		} else if (object.find("ImageTile") != object.end()) {
+			const MyGUI::IntSize sheet = image->getImageSize();
+			if (sheet.width > 0 && sheet.height > 0)
+				image->setImageCoord(MyGUI::IntCoord(0, 0, sheet.width, sheet.height));
+		}
+
+		std::string tile;
+		if (const auto entry = object.find("ImageTile"); entry != object.end() && gamegui::JsonGui::toPropertyValue(entry->second, tile)) {
+			int tileWidth = 0;
+			int tileHeight = 0;
+			if (std::sscanf(tile.c_str(), "%d %d", &tileWidth, &tileHeight) == 2 && tileWidth > 0 && tileHeight > 0)
+				image->setImageTile(MyGUI::IntSize(tileWidth, tileHeight));
+			else
+				LOG_WARNING(CATEGORY_GUI, "JsonGui: ImageTile '{}' of widget '{}' is not \"width height\".", tile, dom.name);
+		}
+
+		if (const auto entry = object.find("ImageIndex"); entry != object.end())
+			image->setImageIndex(static_cast<size_t>(std::max(0.0, entry->second.getOr(0.0))));
+	}
 
 	if (gamegui::JsonGui::getString(node, "Cursor") == "Draggable")
 		widget->setUserString("Draggable", "Yes");

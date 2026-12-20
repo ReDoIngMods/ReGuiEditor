@@ -67,7 +67,11 @@ bool gamegui::MyGuiTexture::loadCache(const std::string& filename) {
 	// The key is the file that was found, not its name: the skins of every resolution name the same pictures, in folders of their own.
 	const std::string sourcePath = MyGUI::DataManager::getInstance().getDataPath(filename);
 	TextureCacheEntry entry;
-	if (sourcePath.empty() || !this->renderManager_.getCache().load(getCacheKey(sourcePath), entry))
+	if (sourcePath.empty())
+		return false;
+
+	// A picture that threads got ready (see warmTexture) comes without reading and unpacking its cache file.
+	if (!this->renderManager_.takeWarmed(sourcePath, entry) && !this->renderManager_.getCache().load(getCacheKey(sourcePath), entry))
 		return false;
 
 	const uint64_t expectedSize = static_cast<uint64_t>(entry.width) * entry.height * BYTES_PER_PIXEL;
@@ -131,24 +135,10 @@ void gamegui::MyGuiTexture::createManual(int width, int height, MyGUI::TextureUs
 	}
 }
 
-void gamegui::MyGuiTexture::loadFromFile(const std::string& filename) {
-	if (this->loadCache(filename))
-		return;
-
-	LOG_INFO(CATEGORY_GUI, "Texture cache miss: {}", filename);
-
-	const std::string path = MyGUI::DataManager::getInstance().getDataPath(filename);
-	std::vector<uint8_t> fileData;
-	if (path.empty() || !this->renderManager_.getFileSystem().readFile(path, fileData)) {
-		LOG_ERROR(CATEGORY_GUI, "Failed to read the texture file '{}'.", filename);
-		return;
-	}
-
-	FIMEMORY* memory = FreeImage_OpenMemory(fileData.data(), static_cast<DWORD>(fileData.size()));
-	if (!memory) {
-		LOG_ERROR(CATEGORY_GUI, "Failed to open the image memory of '{}'.", filename);
-		return;
-	}
+bool gamegui::MyGuiTexture::decodeFile(const std::vector<uint8_t>& fileData, int& width, int& height, std::vector<uint8_t>& pixels) {
+	FIMEMORY* memory = FreeImage_OpenMemory(const_cast<BYTE*>(fileData.data()), static_cast<DWORD>(fileData.size()));
+	if (!memory)
+		return false;
 
 	const FREE_IMAGE_FORMAT imageFormat = FreeImage_GetFileTypeFromMemory(memory, 0);
 	FIBITMAP* bitmap = imageFormat != FIF_UNKNOWN ? FreeImage_LoadFromMemory(imageFormat, memory) : nullptr;
@@ -162,32 +152,74 @@ void gamegui::MyGuiTexture::loadFromFile(const std::string& filename) {
 	}
 
 	if (!bitmap || !FreeImage_FlipVertical(bitmap)) {
-		LOG_ERROR(CATEGORY_GUI, "Failed to decode the image '{}'.", filename);
 		if (bitmap)
 			FreeImage_Unload(bitmap);
 
+		return false;
+	}
+
+	width = static_cast<int>(FreeImage_GetWidth(bitmap));
+	height = static_cast<int>(FreeImage_GetHeight(bitmap));
+	const size_t byteCount = static_cast<size_t>(width) * height * BYTES_PER_PIXEL;
+
+	pixels.assign(FreeImage_GetBits(bitmap), FreeImage_GetBits(bitmap) + byteCount);
+	FreeImage_Unload(bitmap);
+
+	for (size_t index = 0; index < byteCount; index += BYTES_PER_PIXEL)
+		std::swap(pixels[index], pixels[index + 2]);
+
+	return true;
+}
+
+bool gamegui::MyGuiTexture::prepare(base::ICache& cache, base::IFileSystem& fileSystem, const std::string& sourcePath, TextureCacheEntry& entry) {
+	if (cache.load(getCacheKey(sourcePath), entry))
+		return true;
+
+	std::vector<uint8_t> fileData;
+	int width = 0;
+	int height = 0;
+	if (!fileSystem.readFile(sourcePath, fileData) || !decodeFile(fileData, width, height, entry.pixels))
+		return false;
+
+	if (static_cast<uint32_t>(width) > MAX_CACHED_TEXTURE_SIZE || static_cast<uint32_t>(height) > MAX_CACHED_TEXTURE_SIZE)
+		return false;
+
+	entry.width = static_cast<uint32_t>(width);
+	entry.height = static_cast<uint32_t>(height);
+
+	const std::filesystem::path dependencies[] = { sourcePath };
+	return cache.store(getCacheKey(sourcePath), dependencies, entry);
+}
+
+void gamegui::MyGuiTexture::loadFromFile(const std::string& filename) {
+	if (this->loadCache(filename))
+		return;
+
+	LOG_INFO(CATEGORY_GUI, "Texture cache miss: {}", filename);
+
+	const std::string path = MyGUI::DataManager::getInstance().getDataPath(filename);
+	std::vector<uint8_t> fileData;
+	if (path.empty() || !this->renderManager_.getFileSystem().readFile(path, fileData)) {
+		LOG_ERROR(CATEGORY_GUI, "Failed to read the texture file '{}'.", filename);
 		return;
 	}
 
-	const int width = static_cast<int>(FreeImage_GetWidth(bitmap));
-	const int height = static_cast<int>(FreeImage_GetHeight(bitmap));
-	const size_t byteCount = static_cast<size_t>(width) * height * BYTES_PER_PIXEL;
+	int width = 0;
+	int height = 0;
+	std::vector<uint8_t> pixels;
+	if (!decodeFile(fileData, width, height, pixels)) {
+		LOG_ERROR(CATEGORY_GUI, "Failed to decode the image '{}'.", filename);
+		return;
+	}
 
-	uint8_t* bits = FreeImage_GetBits(bitmap);
-	for (size_t index = 0; index < byteCount; index += BYTES_PER_PIXEL)
-		std::swap(bits[index], bits[index + 2]);
-
-	if (!this->createBacking(width, height, rend::Texture2DFlags::ShaderResource, rend::Format::RGBA8_UNORM) || !this->upload(bits, byteCount)) {
+	if (!this->createBacking(width, height, rend::Texture2DFlags::ShaderResource, rend::Format::RGBA8_UNORM) || !this->upload(pixels.data(), pixels.size())) {
 		LOG_ERROR(CATEGORY_GUI, "Failed to upload the texture '{}'.", filename);
-
-		FreeImage_Unload(bitmap);
 
 		this->destroy();
 		return;
 	}
 
-	(void)this->storeCache(filename, bits);
-	FreeImage_Unload(bitmap);
+	(void)this->storeCache(filename, pixels.data());
 }
 
 void gamegui::MyGuiTexture::saveToFile(const std::string& filename) {

@@ -19,7 +19,9 @@ ui::Heartbeat::Heartbeat(std::function<void(float)> onFixedStep, std::function<v
 }
 
 void ui::Heartbeat::tick() {
-	const double seconds = std::min(static_cast<double>(this->elapsed_.restart()) / 1000.0, MAX_ELAPSED_SECONDS);
+	// Nanoseconds: restart() returns whole milliseconds and drops the rest each time, so the clock ran slow.
+	const double seconds = std::min(static_cast<double>(this->elapsed_.nsecsElapsed()) / 1.0e9, MAX_ELAPSED_SECONDS);
+	this->elapsed_.restart();
 
 	this->accumulator_ += seconds;
 	while (this->accumulator_ >= FIXED_UPDATE_STEP_SECONDS) {

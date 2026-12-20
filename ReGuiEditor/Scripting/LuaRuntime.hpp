@@ -92,6 +92,9 @@ namespace scripting {
 
 		// Pending GUI events, VM updates, then the update of the loader and of every addon that has one.
 		void fixedUpdate(float deltaTime);
+
+		// Called many times a second (about every 8 ms), with the real time since the last call: for what has to move smoothly, like a video.
+		void frameUpdate(float deltaTime);
 		// The tick of the loader and of every addon that has one; called once per rendered frame.
 		void tick();
 

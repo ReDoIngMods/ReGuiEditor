@@ -22,11 +22,13 @@ namespace platform {
 		struct Voice {
 			uint64_t handle = 0;
 			fmod::EventInstance* instance = nullptr;
+			std::string event;
 		};
 
 		struct Scheduled {
 			uint64_t handle = 0;
 			std::string event;
+			float startSeconds = 0.0f;
 			std::unordered_map<std::string, float> parameters;
 			std::chrono::steady_clock::time_point due;
 		};
@@ -39,7 +41,11 @@ namespace platform {
 		std::condition_variable wake_;
 		bool isStopping_ = false;
 		std::vector<std::filesystem::path> bankJobs_;
-		std::unordered_set<std::string> requestedDirectories_;
+		struct LoadedBank {
+			fmod::StudioBank* bank = nullptr;
+			std::filesystem::file_time_type written;
+		};
+		std::unordered_map<std::string, LoadedBank> loadedBanks_; // Worker thread only.
 
 		std::atomic<bool> isReady_ = false;
 		std::atomic<bool> isEnabled_ = false;
@@ -54,6 +60,8 @@ namespace platform {
 		std::vector<Voice> voices_;
 		std::vector<Scheduled> scheduled_;
 		std::unordered_set<std::string> warnedEvents_;
+		std::unordered_set<std::string> warnedParameters_;
+		std::unordered_set<std::string> preloadedEvents_;
 		std::unordered_map<std::string, float> globalParameters_; // What scripts set; FMOD gets them once it is ready
 		bool hasAppliedGlobalParameters_ = true;
 
@@ -62,6 +70,7 @@ namespace platform {
 		void loadBankFile(const std::filesystem::path& file);
 		void begin(const Scheduled& item);
 		void release(Voice& voice, bool immediate);
+		void applyParameter(fmod::EventInstance* instance, const std::string& event, const std::string& name, float value);
 	public:
 		AudioEngine(FileSystem& fileSystem, std::filesystem::path gameDirectory) : fileSystem_(fileSystem), gameDirectory_(std::move(gameDirectory)) {}
 		~AudioEngine();
@@ -81,13 +90,20 @@ namespace platform {
 		void update();
 
 		// Plays an event after `delaySeconds`. 0 when sound is off, no Test Mode is open (unless `force`), or FMOD is not ready.
-		[[nodiscard]] uint64_t play(const std::string& eventPath, const std::unordered_map<std::string, float>& parameters, float delaySeconds, bool force = false);
+		// `startSeconds` starts the event that far into its timeline.
+		[[nodiscard]] uint64_t play(const std::string& eventPath, const std::unordered_map<std::string, float>& parameters, float delaySeconds, bool force = false, float startSeconds = 0.0f);
+
+		// Sets a parameter of the event of a sound that is playing or waiting to start.
+		void setParameter(uint64_t handle, const std::string& name, float value);
+
+		// Loads the samples of an event now, once, so that playing it later starts at once instead of after the samples are read.
+		void preloadEvent(const std::string& eventPath);
 
 		void stop(uint64_t handle, bool immediate);
 		void stopAll();
 		[[nodiscard]] bool isPlaying(uint64_t handle) const;
 
-		// Loads every bank in the folder, once per folder. The folder of a mod: Data/Audio/Banks.
+		// Loads every bank in the folder that is new or was written since it was loaded (a converted video's soundtrack, converted again). The folder of a mod: Data/Audio/Banks.
 		void loadBanks(const std::filesystem::path& directory);
 
 		// The parameters that all of FMOD shares, like the ones of the game's mixer. Set before FMOD is ready, they are applied when it is.

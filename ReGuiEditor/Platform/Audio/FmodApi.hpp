@@ -29,6 +29,7 @@ namespace platform::fmod {
 		Result (*systemSetParameterByName)(StudioSystem*, const char* name, float value, int ignoreSeekSpeed) = nullptr;
 		Result (*systemGetParameterByName)(StudioSystem*, const char* name, float* value, float* finalValue) = nullptr;
 		Result (*systemLoadBankFile)(StudioSystem*, const char* fileName, unsigned flags, StudioBank**) = nullptr;
+		Result (*bankUnload)(StudioBank*) = nullptr;
 		Result (*systemGetEvent)(StudioSystem*, const char* path, EventDescription**) = nullptr;
 		Result (*eventCreateInstance)(EventDescription*, EventInstance**) = nullptr;
 		Result (*instanceStart)(EventInstance*) = nullptr;
@@ -37,6 +38,8 @@ namespace platform::fmod {
 		Result (*instanceSetVolume)(EventInstance*, float) = nullptr;
 		Result (*instanceSetParameterByName)(EventInstance*, const char* name, float value, int ignoreSeekSpeed) = nullptr;
 		Result (*instanceGetPlaybackState)(EventInstance*, int* state) = nullptr;
+		Result (*instanceSetTimelinePosition)(EventInstance*, int milliseconds) = nullptr;
+		Result (*eventLoadSampleData)(EventDescription*) = nullptr;
 
 		// Loads fmod.dll and fmodstudio.dll from `releaseDirectory`. `headerVersion` is the version of the DLL, which FMOD checks against its own.
 		[[nodiscard]] bool load(const std::filesystem::path& releaseDirectory, unsigned& headerVersion, std::string& error);

@@ -81,6 +81,7 @@ void scripting::WrapSm::wrap(lua_State* L) {
 	WrapColor::wrap(L, registry);
 	WrapContainer::wrap(L);
 	WrapEffect::wrap(registry);
+	WrapEffect::wrapNamespace(L);
 	WrapGame::wrap(L);
 	WrapGui::wrap(L);
 	WrapJson::wrap(L);

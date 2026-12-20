@@ -16,6 +16,8 @@
 #include <Editor/Commands/CommandRegistry.hpp>
 #include <Editor/Api/DocumentApi.hpp>
 #include <Editor/Api/ScriptApi.hpp>
+#include <Editor/Api/VideoApi.hpp>
+#include <Video/Converter.hpp>
 #include <Editor/Commands/EditCommands.hpp>
 #include <Editor/Content/ContentBrowser.hpp>
 #include <Editor/Document/Document.hpp>
@@ -39,6 +41,9 @@
 #include <Platform/Security/ProtectedFiles.hpp>
 #include <Scripting/LuaRuntime.hpp>
 
+#include <algorithm>
+#include <QtCore/QElapsedTimer>
+#include <QtCore/qmetaobject.h>
 #include <QtCore/qobject.h>
 #include <QtCore/qstring.h>
 #include <QtCore/qtimer.h>
@@ -54,6 +59,8 @@
 
 constexpr const char* APPLICATION_TITLE = "ReGui Layout Editor";
 constexpr int MCP_TOAST_MILLISECONDS = 10 * 1000;
+constexpr int FRAME_TIMER_MILLISECONDS = 8;
+constexpr float MAX_FRAME_STEP_SECONDS = 5.0f;
 
 static int fail(std::string_view step) {
 	LOG_ERROR(CATEGORY_GENERAL, "Failed to start: {}.", step);
@@ -148,6 +155,7 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR commandLine, 
 
 	editor::registerDocumentApi(api, editor::DocumentApiDeps{ *document, commands, *browser, *fileSystem });
 	editor::registerScriptApi(api, editor::ScriptApiDeps{ *lua, *fileSystem });
+	editor::registerVideoApi(api, editor::VideoApiDeps{ *fileSystem, *cache, *gameGui });
 
 	// The effects and sound banks of the mod the layout is in.
 	document->onLoaded.connect([&]() -> void {
@@ -155,6 +163,13 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR commandLine, 
 		const std::string root = path.substr(0, path.find('/'));
 		if (root.starts_with("$CONTENT_"))
 			gameGui->loadModContent(root);
+	});
+
+	// A converted video has a soundtrack bank and an effect that the game's effect sets do not know yet.
+	video::Converter::setFinishedHandler([gui = gameGui.get()](const std::string& outputDir) -> void {
+		const std::string root = outputDir.substr(0, outputDir.find('/'));
+		if (root.starts_with("$CONTENT_"))
+			QMetaObject::invokeMethod(qApp, [gui, root]() -> void { gui->loadModContent(root, true); }, Qt::QueuedConnection);
 	});
 
 	// Declared after everything it uses, so it is destroyed first.
@@ -169,6 +184,7 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR commandLine, 
 		.gameGui = *gameGui,
 		.lua = *lua,
 		.hotReload = *hotReload,
+		.cache = *cache,
 		.styleSheets = styleSheets
 	});
 
@@ -199,6 +215,22 @@ int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR commandLine, 
 	mcp.onClientDisconnected.connect([&window](std::string name) -> void {
 		window.showToast(ui::Toasts::Type::Info, "MCP client disconnected", QString::fromStdString(name), MCP_TOAST_MILLISECONDS);
 	});
+
+	// What must move smoothly (a video) is driven faster than the 40 Hz of the fixed step, with the real time between the calls.
+	QTimer frameTimer;
+	QElapsedTimer frameClock;
+	frameTimer.setInterval(FRAME_TIMER_MILLISECONDS);
+	frameTimer.setTimerType(Qt::PreciseTimer);
+	QObject::connect(&frameTimer, &QTimer::timeout, &frameTimer, [&]() -> void {
+		// Not cut short at a tenth of a second: a video has to keep up with its sound after the editor stalled (decoding a picture), and the sound did not wait.
+		// Nanoseconds: restart() returns whole milliseconds and drops the rest each time, which made the clock run about 7% slow.
+		const float step = std::min(static_cast<float>(static_cast<double>(frameClock.nsecsElapsed()) / 1.0e9), MAX_FRAME_STEP_SECONDS);
+		frameClock.restart();
+		if (!gameGui->isBusy())
+			lua->frameUpdate(step);
+	});
+	frameClock.start();
+	frameTimer.start();
 
 	ui::Heartbeat heartbeat(
 		[&](float step) -> void {

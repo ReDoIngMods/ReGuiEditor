@@ -153,15 +153,22 @@ void effects::EffectSystem::loadEffectSet(const std::string& path) {
 
 				const float delay = readFloat(member(part, "delay"), 0.0f);
 
-				std::unordered_map<std::string, float> parameters;
-				if (const base::JSONValue& parameterList = member(part, "parameterList"); parameterList.isType(base::JSONType::Object)) {
-					for (const auto& [parameter, value] : parameterList.as<base::JSONObject>().getValues())
-						parameters[parameter] = readFloat(value, 0.0f);
+				std::vector<std::string> parameterNames;
+				if (const base::JSONValue& names = member(part, "parameters"); names.isType(base::JSONType::Array)) {
+					for (const base::JSONValue& parameter : names.as<base::JSONArray>()) {
+						if (parameter.isType(base::JSONType::String))
+							parameterNames.push_back(parameter.as<std::string>());
+					}
 				}
+
+				std::unordered_map<std::string, float> parameters;
+				const base::JSONValue& startValues = member(effect, "parameterList");
+				for (const std::string& parameter : parameterNames)
+					parameters[parameter] = readFloat(member(startValues, parameter.c_str()), 0.0f);
 
 				for (const base::JSONValue& event : events.as<base::JSONArray>()) {
 					if (event.isType(base::JSONType::String))
-						definition.audio.push_back(AudioPart{ event.as<std::string>(), delay, parameters });
+						definition.audio.push_back(AudioPart{ event.as<std::string>(), delay, parameterNames, parameters });
 				}
 
 				continue;
@@ -197,9 +204,12 @@ void effects::EffectSystem::loadEffects() {
 		this->loadEffectSet(path);
 }
 
-void effects::EffectSystem::loadModEffects(const std::string& contentPath) {
+void effects::EffectSystem::loadModEffects(const std::string& contentPath, bool reload) {
 	if (!this->hasLoadedEffects_)
 		this->loadEffects();
+
+	if (reload)
+		this->modContentPaths_.erase(contentPath);
 
 	if (!this->modContentPaths_.insert(contentPath).second)
 		return;
@@ -250,6 +260,36 @@ bool effects::EffectSystem::playSound(const std::string& name, bool force) {
 		hasStarted = this->audio_.play(part.eventPath, part.parameters, part.delay, force) != 0 || hasStarted;
 
 	return hasStarted;
+}
+
+void effects::EffectSystem::preloadSound(const std::string& name) {
+	if (const EffectDefinition* definition = this->findEffect(name)) {
+		for (const AudioPart& part : definition->audio)
+			this->audio_.preloadEvent(part.eventPath);
+	}
+}
+
+std::vector<effects::PlayedSound> effects::EffectSystem::playSoundHandles(const std::string& name, bool force, float startSeconds, bool& exists, const std::unordered_map<std::string, float>& parameters) {
+	std::vector<PlayedSound> sounds;
+	const EffectDefinition* definition = this->findEffect(name);
+	exists = definition != nullptr;
+	if (!definition)
+		return sounds;
+
+	for (const AudioPart& part : definition->audio) {
+		std::unordered_map<std::string, float> values = part.parameters;
+		for (const std::string& parameter : part.parameterNames) {
+			if (const auto set = parameters.find(parameter); set != parameters.end())
+				values[parameter] = set->second;
+		}
+
+		const float delay = std::max(0.0f, part.delay - startSeconds);
+		const float offset = std::max(0.0f, startSeconds - part.delay);
+		if (const uint64_t handle = this->audio_.play(part.eventPath, values, delay, force, offset))
+			sounds.push_back(PlayedSound{ handle, part.parameterNames });
+	}
+
+	return sounds;
 }
 
 void effects::EffectSystem::loadParticleIndex() {

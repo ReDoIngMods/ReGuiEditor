@@ -35,12 +35,26 @@ void platform::AudioEngine::start() {
 void platform::AudioEngine::loadBankFile(const std::filesystem::path& file) {
 	fmod::StudioBank* bank = nullptr;
 	const std::string path = file.string();
+
+	std::error_code timeError;
+	const std::filesystem::file_time_type written = std::filesystem::last_write_time(file, timeError);
+	const auto known = this->loadedBanks_.find(file.generic_string());
+	if (known != this->loadedBanks_.end()) {
+		if (!timeError && known->second.written == written)
+			return;
+
+		// The file changed: what FMOD holds of it is out of date.
+		static_cast<void>(this->api_.bankUnload(known->second.bank));
+		this->loadedBanks_.erase(known);
+	}
+
 	const fmod::Result result = this->api_.systemLoadBankFile(this->system_, path.c_str(), fmod::LOAD_BANK_NORMAL, &bank);
 	if (result != 0) {
 		LOG_WARNING(CATEGORY_AUDIO, "FMOD could not load the bank {} (error {}).", path, result);
 		return;
 	}
 
+	this->loadedBanks_[file.generic_string()] = { bank, written };
 	++this->banksLoaded_;
 }
 
@@ -129,14 +143,24 @@ void platform::AudioEngine::begin(const Scheduled& item) {
 
 	static_cast<void>(this->api_.instanceSetVolume(instance, this->volume_));
 	for (const auto& [name, value] : item.parameters)
-		static_cast<void>(this->api_.instanceSetParameterByName(instance, name.c_str(), value, 0));
+		this->applyParameter(instance, item.event, name, value);
+
+	// The position is set before the start: set after it, an event whose samples are not loaded yet starts at its beginning, late (the game's own banks load
+	// their samples with the bank, so this does not happen there).
+	if (item.startSeconds > 0.0f)
+		static_cast<void>(this->api_.instanceSetTimelinePosition(instance, static_cast<int>(item.startSeconds * 1000.0f)));
 
 	if (this->api_.instanceStart(instance) != 0) {
 		static_cast<void>(this->api_.instanceRelease(instance));
 		return;
 	}
 
-	this->voices_.push_back(Voice{ item.handle, instance });
+	this->voices_.push_back(Voice{ item.handle, instance, item.event });
+}
+
+void platform::AudioEngine::applyParameter(fmod::EventInstance* instance, const std::string& event, const std::string& name, float value) {
+	if (this->api_.instanceSetParameterByName(instance, name.c_str(), value, 0) != 0 && this->warnedParameters_.insert(event + "|" + name).second)
+		LOG_WARNING(CATEGORY_AUDIO, "The sound event {} has no parameter {}.", event, name);
 }
 
 void platform::AudioEngine::release(Voice& voice, bool immediate) {
@@ -179,13 +203,14 @@ void platform::AudioEngine::update() {
 	static_cast<void>(this->api_.systemUpdate(this->system_));
 }
 
-uint64_t platform::AudioEngine::play(const std::string& eventPath, const std::unordered_map<std::string, float>& parameters, float delaySeconds, bool force) {
+uint64_t platform::AudioEngine::play(const std::string& eventPath, const std::unordered_map<std::string, float>& parameters, float delaySeconds, bool force, float startSeconds) {
 	if (!this->isEnabled_ || (!this->isActive_ && !force) || !this->isReady_)
 		return 0;
 
 	Scheduled item;
 	item.handle = this->nextHandle_++;
 	item.event = eventPath;
+	item.startSeconds = startSeconds;
 	item.parameters = parameters;
 	item.due = std::chrono::steady_clock::now() + std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<float>(std::max(0.0f, delaySeconds)));
 
@@ -195,6 +220,30 @@ uint64_t platform::AudioEngine::play(const std::string& eventPath, const std::un
 		this->scheduled_.push_back(item);
 
 	return item.handle;
+}
+
+void platform::AudioEngine::preloadEvent(const std::string& eventPath) {
+	if (!this->isReady_ || !this->preloadedEvents_.insert(eventPath).second)
+		return;
+
+	fmod::EventDescription* description = nullptr;
+	if (this->api_.systemGetEvent(this->system_, eventPath.c_str(), &description) == 0 && description)
+		static_cast<void>(this->api_.eventLoadSampleData(description));
+}
+
+void platform::AudioEngine::setParameter(uint64_t handle, const std::string& name, float value) {
+	if (handle == 0 || !this->isReady_)
+		return;
+
+	for (Scheduled& item : this->scheduled_) {
+		if (item.handle == handle)
+			item.parameters[name] = value;
+	}
+
+	for (const Voice& voice : this->voices_) {
+		if (voice.handle == handle)
+			this->applyParameter(voice.instance, voice.event, name, value);
+	}
 }
 
 void platform::AudioEngine::stop(uint64_t handle, bool immediate) {
@@ -237,6 +286,10 @@ void platform::AudioEngine::loadBanks(const std::filesystem::path& directory) {
 	if (!std::filesystem::is_directory(directory, error))
 		return;
 
+	// A bank that is loaded again has new events, so what was noted of the old ones is void.
+	this->preloadedEvents_.clear();
+	this->warnedEvents_.clear();
+
 	std::vector<std::filesystem::path> files;
 	for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(directory, error)) {
 		if (entry.is_regular_file() && entry.path().extension() == ".bank")
@@ -247,7 +300,7 @@ void platform::AudioEngine::loadBanks(const std::filesystem::path& directory) {
 
 	{
 		const std::lock_guard<std::mutex> lock(this->mutex_);
-		if (files.empty() || !this->requestedDirectories_.insert(directory.generic_string()).second)
+		if (files.empty())
 			return;
 
 		this->bankJobs_.insert(this->bankJobs_.end(), files.begin(), files.end());

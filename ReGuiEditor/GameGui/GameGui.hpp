@@ -187,7 +187,11 @@ namespace gamegui {
 		// Draws the GUI the way render() does, and tells whether the picture is another one than the last time.
 
 		// Reads the effects and the sound banks of a mod, so that its effects can be played. `contentPath` is the mod's content path, like $CONTENT_<id>.
-		void loadModContent(const std::string& contentPath);
+		// `reload` reads what the mod got since (a converted video's soundtrack).
+		void loadModContent(const std::string& contentPath, bool reload = false);
+
+		// Has threads decode an image into the texture cache, so that showing it later does not stall the GUI. Returns at once.
+		void warmTexture(const std::string& filename, bool keep) { if (this->renderManager_) this->renderManager_->warmTexture(filename, keep); }
 
 		[[nodiscard]] std::unique_ptr<JsonGuiInstance> createJsonGuiInstance(GuiSettings settings);
 

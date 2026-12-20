@@ -67,6 +67,7 @@ bool platform::fmod::Api::load(const std::filesystem::path& releaseDirectory, un
 		bind(this->studioLibrary, "FMOD_Studio_System_SetParameterByName", this->systemSetParameterByName, error) &&
 		bind(this->studioLibrary, "FMOD_Studio_System_GetParameterByName", this->systemGetParameterByName, error) &&
 		bind(this->studioLibrary, "FMOD_Studio_System_LoadBankFile", this->systemLoadBankFile, error) &&
+		bind(this->studioLibrary, "FMOD_Studio_Bank_Unload", this->bankUnload, error) &&
 		bind(this->studioLibrary, "FMOD_Studio_System_GetEvent", this->systemGetEvent, error) &&
 		bind(this->studioLibrary, "FMOD_Studio_EventDescription_CreateInstance", this->eventCreateInstance, error) &&
 		bind(this->studioLibrary, "FMOD_Studio_EventInstance_Start", this->instanceStart, error) &&
@@ -74,7 +75,9 @@ bool platform::fmod::Api::load(const std::filesystem::path& releaseDirectory, un
 		bind(this->studioLibrary, "FMOD_Studio_EventInstance_Release", this->instanceRelease, error) &&
 		bind(this->studioLibrary, "FMOD_Studio_EventInstance_SetVolume", this->instanceSetVolume, error) &&
 		bind(this->studioLibrary, "FMOD_Studio_EventInstance_SetParameterByName", this->instanceSetParameterByName, error) &&
-		bind(this->studioLibrary, "FMOD_Studio_EventInstance_GetPlaybackState", this->instanceGetPlaybackState, error);
+		bind(this->studioLibrary, "FMOD_Studio_EventInstance_GetPlaybackState", this->instanceGetPlaybackState, error) &&
+		bind(this->studioLibrary, "FMOD_Studio_EventInstance_SetTimelinePosition", this->instanceSetTimelinePosition, error) &&
+		bind(this->studioLibrary, "FMOD_Studio_EventDescription_LoadSampleData", this->eventLoadSampleData, error);
 
 	if (!isBound)
 		this->unload();

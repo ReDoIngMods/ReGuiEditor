@@ -3,6 +3,10 @@
 #include <Base/Math/Vector3.hpp>
 
 #include <Effects/EffectInstance.hpp>
+#include <Effects/EffectSystem.hpp>
+#include <GameGui/GameGui.hpp>
+#include <Platform/Audio/AudioEngine.hpp>
+#include <Scripting/LuaUtil.hpp>
 
 #include <GameGui/JsonGui/Behaviors/EffectBoxBehavior.hpp>
 #include <GameGui/JsonGui/JsonGuiInstance.hpp>
@@ -15,7 +19,18 @@
 #include <LuaJIT/lua.h>
 
 #include <algorithm>
+#include <cctype>
+#include <cstdint>
+#include <unordered_map>
 #include <utility>
+#include <vector>
+
+// The soundtrack of an effect made by `sm.effect.createEffect2D`: only the audio of the effect plays in the editor.
+struct AudioEffectHandle {
+	std::string name;
+	std::vector<effects::PlayedSound> sounds;
+	std::unordered_map<std::string, float> parameters; // What scripts set; every start plays with them
+};
 
 struct EffectHandle {
 	std::shared_ptr<gamegui::JsonGuiInstance> gui;
@@ -102,7 +117,120 @@ void scripting::WrapEffect::push(lua_State* L, std::shared_ptr<gamegui::JsonGuiI
 	LuaUserdata::create<EffectHandle>(L, std::move(effect));
 }
 
+static void stopSounds(lua_State* L, bool immediate) {
+	AudioEffectHandle& handle = scripting::LuaUserdata::check<AudioEffectHandle>(L, 1);
+	platform::AudioEngine& audio = scripting::getEnvironment(L).gameGui.getAudio();
+	for (const effects::PlayedSound& sound : handle.sounds)
+		audio.stop(sound.handle, immediate);
+
+	handle.sounds.clear();
+}
+
+static int audioEffect_start(lua_State* L) {
+	stopSounds(L, true);
+
+	AudioEffectHandle& handle = scripting::LuaUserdata::check<AudioEffectHandle>(L, 1);
+	const float startTime = lua_isnoneornil(L, 2) ? 0.0f : static_cast<float>(luaL_checknumber(L, 2));
+
+	bool exists = false;
+	handle.sounds = scripting::getEnvironment(L).gameGui.getEffects().playSoundHandles(handle.name, true, startTime, exists, handle.parameters);
+	return 0;
+}
+
+static int audioEffect_stop(lua_State* L) {
+	stopSounds(L, false);
+	return 0;
+}
+
+static int audioEffect_stopImmediate(lua_State* L) {
+	stopSounds(L, true);
+	return 0;
+}
+
+static int audioEffect_isPlaying(lua_State* L) {
+	const AudioEffectHandle& handle = scripting::LuaUserdata::check<AudioEffectHandle>(L, 1);
+	const platform::AudioEngine& audio = scripting::getEnvironment(L).gameGui.getAudio();
+	lua_pushboolean(L, std::ranges::any_of(handle.sounds, [&](const effects::PlayedSound& sound) -> bool { return audio.isPlaying(sound.handle); }));
+	return 1;
+}
+
+static int audioEffect_isDone(lua_State* L) {
+	audioEffect_isPlaying(L);
+	lua_pushboolean(L, !lua_toboolean(L, -1));
+	return 1;
+}
+
+static int audioEffect_exists(lua_State* L) {
+	lua_pushboolean(L, 1);
+	return 1;
+}
+
+// A parameter of the effect: it reaches the sounds whose part lists it (as in the game), and every later start plays with it.
+static int audioEffect_setParameter(lua_State* L) {
+	AudioEffectHandle& handle = scripting::LuaUserdata::check<AudioEffectHandle>(L, 1);
+	const std::string name = luaL_checkstring(L, 2);
+	const float value = static_cast<float>(luaL_checknumber(L, 3));
+
+	handle.parameters[name] = value;
+
+	platform::AudioEngine& audio = scripting::getEnvironment(L).gameGui.getAudio();
+	for (const effects::PlayedSound& sound : handle.sounds) {
+		if (std::ranges::find(sound.parameterNames, name) != sound.parameterNames.end())
+			audio.setParameter(sound.handle, name, value);
+	}
+
+	return 0;
+}
+
+// In the game a mod's effect is named after its mod: "<mod id><effect name>", and a plain name is looked up in the mod the script runs in.
+// The editor has one list of effects, so the mod id is cut off when there is one.
+static std::string withoutModId(const std::string& name) {
+	constexpr size_t ID_LENGTH = 36;
+	if (name.size() <= ID_LENGTH)
+		return name;
+
+	for (size_t i = 0; i < ID_LENGTH; ++i) {
+		const char c = name[i];
+		const bool dash = i == 8 || i == 13 || i == 18 || i == 23;
+		if (dash ? c != '-' : !std::isxdigit(static_cast<unsigned char>(c)))
+			return name;
+	}
+
+	return name.substr(ID_LENGTH);
+}
+
+// `sm.effect.createEffect2D(name)`: the effect, not started. Only its sound plays in the editor.
+static int effect_createEffect2D(lua_State* L) {
+	const std::string name = withoutModId(luaL_checkstring(L, 1));
+
+	if (!scripting::getEnvironment(L).gameGui.getEffects().findEffect(name))
+		return luaL_error(L, "Effect '%s' does not exist", name.c_str());
+
+	scripting::getEnvironment(L).gameGui.getEffects().preloadSound(name);
+	scripting::LuaUserdata::create<AudioEffectHandle>(L, AudioEffectHandle{ name, {} });
+	return 1;
+}
+
+void scripting::WrapEffect::wrapNamespace(lua_State* L) {
+	lua_newtable(L);
+	lua_pushcfunction(L, effect_createEffect2D);
+	lua_setfield(L, -2, "createEffect2D");
+	lua_setfield(L, -2, "effect");
+}
+
 void scripting::WrapEffect::wrap(UserdataRegistry& registry) {
+	UserdataDefinition* audioDefinition = registry.createDefinition("AudioEffect", 1023);
+	audioDefinition->bind<AudioEffectHandle>();
+	audioDefinition->addMethod("start", audioEffect_start);
+	audioDefinition->addMethod("stop", audioEffect_stop);
+	audioDefinition->addMethod("stopBreakSustain", audioEffect_stop);
+	audioDefinition->addMethod("stopImmediate", audioEffect_stopImmediate);
+	audioDefinition->addMethod("destroy", audioEffect_stopImmediate);
+	audioDefinition->addMethod("isPlaying", audioEffect_isPlaying);
+	audioDefinition->addMethod("isDone", audioEffect_isDone);
+	audioDefinition->addMethod("exists", audioEffect_exists);
+	audioDefinition->addMethod("setParameter", audioEffect_setParameter);
+
 	UserdataDefinition* definition = registry.createDefinition("Effect", 1022);
 	definition->bind<EffectHandle>();
 

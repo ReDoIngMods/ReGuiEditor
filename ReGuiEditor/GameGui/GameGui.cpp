@@ -452,8 +452,8 @@ void gamegui::GameGui::reportStatus(std::string_view text) {
 		this->statusSink_(text);
 }
 
-void gamegui::GameGui::loadModContent(const std::string& contentPath) {
-	this->effects_.loadModEffects(contentPath);
+void gamegui::GameGui::loadModContent(const std::string& contentPath, bool reload) {
+	this->effects_.loadModEffects(contentPath, reload);
 
 	if (const std::optional<std::filesystem::path> banks = this->deps_.fileSystem.resolve(contentPath + "/Data/Audio/Banks"))
 		this->deps_.audio.loadBanks(*banks);

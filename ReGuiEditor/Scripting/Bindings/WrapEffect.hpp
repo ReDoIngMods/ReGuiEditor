@@ -27,5 +27,8 @@ namespace scripting {
 		static void push(lua_State* L, std::shared_ptr<gamegui::JsonGuiInstance> gui, std::string widget, std::string effectName);
 
 		static void wrap(UserdataRegistry& registry);
+
+		// Adds `sm.effect` to the table on top of the stack: `createEffect2D`, for the sound of an effect.
+		static void wrapNamespace(lua_State* L);
 	};
 }
