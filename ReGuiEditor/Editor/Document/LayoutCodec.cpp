@@ -113,6 +113,7 @@ std::vector<editor::WidgetTypeInfo> editor::LayoutCodec::readWidgetTypes(lua_Sta
 		info.displayName = readDisplayName(L, elementIndex, info.type);
 
 		info.mod = readString(L, elementIndex, "mod");
+		info.description = readString(L, elementIndex, "description");
 
 		const std::string category = readString(L, elementIndex, "category");
 		if (!category.empty())
@@ -199,6 +200,7 @@ editor::PropertyGroupSchema editor::LayoutCodec::readGroupInfo(lua_State* L, int
 
 editor::PropertySchema editor::LayoutCodec::readWidgetInfo(lua_State* L, int index) {
 	PropertySchema schema;
+	schema.widgetType = readString(L, index, "widgetType");
 
 	lua_getfield(L, index, "properties");
 	if (!lua_istable(L, -1)) {

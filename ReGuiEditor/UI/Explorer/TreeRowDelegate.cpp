@@ -1,3 +1,4 @@
+#include <QtWidgets/QLineEdit>
 #include "TreeRowDelegate.hpp"
 
 #include "LayoutTreeModel.hpp"
@@ -98,6 +99,27 @@ QSize ui::TreeRowDelegate::sizeHint(const QStyleOptionViewItem& option, const QM
 	QSize size = QStyledItemDelegate::sizeHint(option, index);
 	size.setHeight(px(ROW_HEIGHT));
 	return size;
+}
+
+QWidget* ui::TreeRowDelegate::createEditor(QWidget* parent, const QStyleOptionViewItem&, const QModelIndex&) const {
+	auto* edit = new QLineEdit(parent);
+	edit->setObjectName("PropertyInput");
+	return edit;
+}
+
+void ui::TreeRowDelegate::setEditorData(QWidget* editor, const QModelIndex& index) const {
+	auto* edit = static_cast<QLineEdit*>(editor);
+	edit->setText(index.data(LayoutTreeModel::NAME_ROLE).toString());
+	edit->selectAll();
+}
+
+void ui::TreeRowDelegate::setModelData(QWidget* editor, QAbstractItemModel* model, const QModelIndex& index) const {
+	model->setData(index, static_cast<QLineEdit*>(editor)->text(), Qt::EditRole);
+}
+
+void ui::TreeRowDelegate::updateEditorGeometry(QWidget* editor, const QStyleOptionViewItem& option, const QModelIndex&) const {
+	const int left = option.rect.left() + LEFT_PADDING + GLYPH_SIZE + GLYPH_GAP - 1;
+	editor->setGeometry(QRect(left, option.rect.top(), qMax(0, option.rect.right() - left), option.rect.height()));
 }
 
 void ui::TreeRowDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {

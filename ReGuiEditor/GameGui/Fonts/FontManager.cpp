@@ -71,13 +71,7 @@ void gamegui::FontManager::cleanup() {
 	}
 }
 
-bool gamegui::FontManager::loadFontXml(const std::string& xmlFilePath) {
-	if (this->lastFontXmlPath_ == xmlFilePath)
-		return true;
-
-	this->clearFonts();
-	this->lastFontXmlPath_ = xmlFilePath;
-
+bool gamegui::FontManager::loadOneXml(const std::string& xmlFilePath) {
 	MyGUI::ResourceManager& resourceManager = MyGUI::ResourceManager::getInstance();
 
 	std::unordered_set<std::string> existingNames;
@@ -95,6 +89,39 @@ bool gamegui::FontManager::loadFontXml(const std::string& xmlFilePath) {
 	}
 
 	return true;
+}
+
+bool gamegui::FontManager::loadFontXml(const std::string& xmlFilePath) {
+	if (this->lastFontXmlPath_ == xmlFilePath)
+		return true;
+
+	this->clearFonts();
+	this->lastFontXmlPath_ = xmlFilePath;
+
+	if (!this->loadOneXml(xmlFilePath))
+		return false;
+
+	for (const std::string& extra : this->extraFontXmls_)
+		(void)this->loadOneXml(extra);
+
+	return true;
+}
+
+bool gamegui::FontManager::addFontXml(const std::string& xmlFilePath) {
+	if (std::ranges::find(this->extraFontXmls_, xmlFilePath) != this->extraFontXmls_.end())
+		return true;
+
+	this->extraFontXmls_.push_back(xmlFilePath);
+	return this->reloadFonts();
+}
+
+void gamegui::FontManager::removeFontXml(const std::string& xmlFilePath) {
+	const auto found = std::ranges::find(this->extraFontXmls_, xmlFilePath);
+	if (found == this->extraFontXmls_.end())
+		return;
+
+	this->extraFontXmls_.erase(found);
+	(void)this->reloadFonts();
 }
 
 float gamegui::FontManager::getScaleFactor() const {

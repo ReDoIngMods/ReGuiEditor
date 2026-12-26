@@ -188,6 +188,8 @@ namespace ui {
 		// The value of a "video" picker property: a $CONTENT_ path of a .revideo folder, or empty when nothing was chosen. See PropertiesPanel::ValuePicker.
 		[[nodiscard]] std::optional<std::string> pickVideo(int mode, const QString& droppedPath);
 		[[nodiscard]] std::optional<std::string> convertVideoFile(const QString& file);
+		// The name of a skin or a font, chosen from the list of what is available. `property` is the one being edited, whose value is the one to start at.
+		[[nodiscard]] std::optional<std::string> pickResource(bool isSkin, const std::string& property);
 		[[nodiscard]] std::optional<std::string> toContentPath(const std::filesystem::path& physical) const;
 	public:
 		explicit MainWindow(const MainWindowDeps& deps);

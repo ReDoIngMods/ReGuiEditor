@@ -34,7 +34,7 @@ namespace ui {
 	public:
 		// Chooses the value of a string property that has a picker (`picker` is its kind, like "video").
 		// `mode` is 0 to choose a converted file, 1 to choose a file to convert and -1 when `droppedPath` was dropped on the field. Empty: the user chose nothing.
-		using ValuePicker = std::function<std::optional<std::string>(const std::string& picker, int mode, const QString& droppedPath)>;
+		using ValuePicker = std::function<std::optional<std::string>(const std::string& picker, int mode, const QString& droppedPath, const std::string& property)>;
 	private:
 		static constexpr int ROW_HEIGHT = CONTROL_HEIGHT + SPACE_1;
 		static constexpr int NAME_COLUMN_STRETCH = 45;

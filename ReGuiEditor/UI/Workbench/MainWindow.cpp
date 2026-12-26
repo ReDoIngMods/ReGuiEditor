@@ -1,5 +1,7 @@
 #include "MainWindow.hpp"
 
+#include <UI/Widgets/ResourcePickerDialog.hpp>
+
 #include "InputRecorder.hpp"
 #include "OutputPanel.hpp"
 #include "ProcessStats.hpp"
@@ -37,6 +39,7 @@
 
 #include <GameGui/Background/BackgroundImageHelper.hpp>
 #include <GameGui/GameGui.hpp>
+#include <GameGui/Resources/ResourcePreview.hpp>
 
 #include <Platform/Config/Config.hpp>
 #include <Platform/Steam/UgcCatalog.hpp>
@@ -69,6 +72,9 @@
 #include <QtWidgets/QStyle>
 
 #include <algorithm>
+#include <array>
+#include <map>
+#include <memory>
 #include <filesystem>
 #include <format>
 #include <initializer_list>
@@ -115,9 +121,12 @@ ui::MainWindow::MainWindow(const MainWindowDeps& deps) :
 	this->explorer_ = new ExplorerPanel(deps.document, this->menus_, this->icons_, this);
 	this->toolbox_ = new ToolboxPanel(deps.document, this->icons_, deps.lua, this);
 	this->properties_ = new PropertiesPanel(deps.document, this->icons_, this);
-	this->properties_->setValuePicker([this](const std::string& picker, int mode, const QString& droppedPath) -> std::optional<std::string> {
+	this->properties_->setValuePicker([this](const std::string& picker, int mode, const QString& droppedPath, const std::string& property) -> std::optional<std::string> {
 		if (picker == "video")
 			return this->pickVideo(mode, droppedPath);
+
+		if (picker == "skin" || picker == "font")
+			return this->pickResource(picker == "skin", property);
 
 		return std::nullopt;
 	});
@@ -305,6 +314,7 @@ void ui::MainWindow::registerCommands() {
 	addPanel("panel.output", "Output", "Ctrl+3", this->output_);
 	addPanel("panel.toolbox", "Toolbox", "Ctrl+4", this->toolbox_);
 
+	commands.add({ "edit.rename", "Rename", { "F2" }, [&document]() -> bool { return document.getSelection().getNode() != nullptr; }, {}, [this]() -> void { this->explorer_->renameSelected(); } });
 	commands.add({ "edit.addWidget", "Add Widget...", { "Ctrl+Shift+A" }, hasLayout, {}, [this]() -> void { this->explorer_->addWidget(); } });
 
 	commands.add({ "view.resetLayout", "Reset Layout", {}, {}, {}, [this]() -> void { this->arrangeDocks(); } });
@@ -497,7 +507,7 @@ void ui::MainWindow::buildMenus() {
 	addCommands(fileMenu, { "", "file.convertVideo", "file.runScript", "", "file.settings", "", "file.exit" });
 
 	QMenu* editMenu = bar->addMenu("&Edit");
-	addCommands(editMenu, { "edit.undo", "edit.redo", "", "edit.addWidget", "", "edit.cut", "edit.copy", "edit.paste", "", "edit.delete" });
+	addCommands(editMenu, { "edit.undo", "edit.redo", "", "edit.addWidget", "edit.rename", "", "edit.cut", "edit.copy", "edit.paste", "", "edit.delete" });
 
 	QMenu* viewMenu = bar->addMenu("&View");
 	QMenu* panelsMenu = viewMenu->addMenu("Panels");
@@ -775,6 +785,147 @@ std::optional<std::string> ui::MainWindow::convertVideoFile(const QString& file)
 		return std::nullopt;
 
 	return dialog.getConvertedPath();
+}
+
+std::optional<std::string> ui::MainWindow::pickResource(bool isSkin, const std::string& property) {
+	constexpr int TEMPLATE_PREVIEW_WIDTH = 160;
+	constexpr int TEMPLATE_PREVIEW_HEIGHT = 40;
+
+	editor::Selection& selection = this->deps_.document.getSelection();
+
+	QString current;
+	if (const size_t index = selection.findPropertyIndex(property); index != static_cast<size_t>(-1) && index < selection.getValues().size())
+		current = QString::fromStdString(selection.getValues()[index].text);
+
+	// What the widget is drawn with in MyGUI says which skins are made for it.
+	std::string widgetType;
+	if (const editor::LayoutTreeNode* node = selection.getNode()) {
+		if (const std::shared_ptr<const editor::PropertySchema> schema = this->deps_.document.getWidgetInfo(node->type))
+			widgetType = schema->widgetType;
+	}
+
+	std::vector<ResourcePickerDialog::Entry> entries;
+	ResourcePickerDialog::Options options;
+
+	const auto toImage = [](const gamegui::PreviewImage& picture) -> QImage {
+		if (picture.pixels.empty())
+			return QImage();
+
+		return QImage(picture.pixels.data(), static_cast<int>(picture.width), static_cast<int>(picture.height), static_cast<qsizetype>(picture.width) * 4, QImage::Format_RGBA8888).copy();
+	};
+
+	gamegui::ResourceCatalog& catalog = this->deps_.gameGui.getResources();
+	gamegui::ResourcePreview& preview = this->deps_.gameGui.getPreview();
+	if (isSkin) {
+		options.title = "Choose a skin";
+		options.headers = { "Made for", "Texture", "Size" };
+		options.internalText = "Also show the parts that skins are built from";
+		options.previewKind = ResourcePickerDialog::PreviewKind::Skin;
+		if (!widgetType.empty())
+			options.fitText = QString("Only skins for a %1").arg(QString::fromStdString(widgetType));
+
+		auto skins = std::make_shared<std::map<QString, gamegui::SkinInfo>>();
+		for (const gamegui::SkinInfo& skin : catalog.getSkins()) {
+			(*skins)[QString::fromStdString(skin.name)] = skin;
+
+			ResourcePickerDialog::Entry& entry = entries.emplace_back();
+			entry.name = QString::fromStdString(skin.name);
+			entry.source = QString::fromStdString(skin.source);
+			entry.isFit = widgetType.empty() || skin.widgetTypes.empty() || std::ranges::find(skin.widgetTypes, widgetType) != skin.widgetTypes.end();
+			// A template has no size of its own; a button-like size shows it well.
+			if (skin.width > 0 && skin.height > 0)
+				entry.defaultSize = QSize(skin.width, skin.height);
+			else if (skin.isTemplate)
+				entry.defaultSize = QSize(TEMPLATE_PREVIEW_WIDTH, TEMPLATE_PREVIEW_HEIGHT);
+
+			QStringList types;
+			for (const std::string& type : skin.widgetTypes)
+				types << QString::fromStdString(type);
+
+			// Nothing in the game's layouts uses it alone, so it is a part of another skin. What a mod adds is always shown.
+			entry.isInternal = skin.widgetTypes.empty() && skin.source == gamegui::ResourceCatalog::GAME_SOURCE;
+
+			const QString texture = skin.isTemplate ? QString("Template") : skin.texture.empty() ? QString("None") : QString::fromStdString(skin.texture);
+			entry.cells = { types.join(", "), texture, skin.width > 0 ? QString("%1 x %2").arg(skin.width).arg(skin.height) : QString() };
+		}
+
+		options.provider = [skins, widgetType, &catalog, &preview, toImage](const QString& name, const QSize& size, const QString&, int state) -> ResourcePickerDialog::Picture {
+			ResourcePickerDialog::Picture picture;
+			const auto found = skins->find(name);
+			if (found == skins->end())
+				return picture;
+
+			const gamegui::SkinInfo& skin = found->second;
+
+			// The widget it is drawn on: the type being edited if the skin is made for it, else the one the game's layouts use it on.
+			std::string type = "Widget";
+			if (std::ranges::find(skin.widgetTypes, widgetType) != skin.widgetTypes.end())
+				type = widgetType;
+			else if (!skin.widgetTypes.empty())
+				type = skin.widgetTypes.front();
+
+			const gamegui::PreviewImage drawn = preview.renderSkin(skin.name, type, size.width(), size.height(), static_cast<gamegui::SkinState>(state));
+			picture.image = toImage(drawn);
+			picture.error = QString::fromStdString(drawn.error);
+
+			for (const std::array<int, 4>& part : catalog.getSkinParts(skin.name, size.width(), size.height()))
+				picture.parts.emplace_back(part[0], part[1], part[2], part[3]);
+
+			QStringList lines;
+			lines << QString("<b>%1</b>").arg(name.toHtmlEscaped());
+			lines << QString("Kind: %1").arg(skin.isTemplate ? "template, a skin of a widget with parts" : "skin");
+			lines << QString("Drawn on a: %1").arg(QString::fromStdString(type).toHtmlEscaped());
+			if (!skin.isTemplate) {
+				lines << QString("Texture: %1").arg(skin.texture.empty() ? QString("none") : QString::fromStdString(skin.texture).toHtmlEscaped());
+				lines << QString("Made for a size of: %1 x %2").arg(skin.width).arg(skin.height);
+				lines << QString("Pieces: %1, states: %2").arg(skin.partCount).arg(skin.stateCount);
+			}
+
+			lines << QString("From: %1").arg(QString::fromStdString(skin.source).toHtmlEscaped());
+			picture.info = lines.join("<br>");
+			return picture;
+		};
+	} else {
+		options.title = "Choose a font";
+		options.headers = { "Size", "Spacing", "File", "Characters" };
+		options.previewKind = ResourcePickerDialog::PreviewKind::Font;
+
+		auto fonts = std::make_shared<std::map<QString, gamegui::FontInfo>>();
+		for (const gamegui::FontInfo& font : catalog.getFonts()) {
+			(*fonts)[QString::fromStdString(font.name)] = font;
+
+			ResourcePickerDialog::Entry& entry = entries.emplace_back();
+			entry.name = QString::fromStdString(font.name);
+			entry.source = QString::fromStdString(font.source);
+
+			const QString characters = QString::fromStdString(font.characters);
+			entry.cells = { QString::number(font.size), QString::number(font.letterSpacing), QString::fromStdString(font.file), font.hasAllCharacters ? QString("All of the file") : characters.left(40) };
+			entry.toolTip = font.hasAllCharacters ? QString() : characters;
+		}
+
+		options.provider = [fonts, &preview, toImage](const QString& name, const QSize& size, const QString& text, int) -> ResourcePickerDialog::Picture {
+			ResourcePickerDialog::Picture picture;
+			const auto found = fonts->find(name);
+			if (found == fonts->end())
+				return picture;
+
+			const gamegui::FontInfo& font = found->second;
+			const gamegui::PreviewImage drawn = preview.renderText(font.name, text.toStdString(), size.width(), size.height());
+			picture.image = toImage(drawn);
+			picture.error = QString::fromStdString(drawn.error);
+
+			QStringList lines;
+			lines << QString("<b>%1</b>").arg(name.toHtmlEscaped());
+			lines << QString("File: %1").arg(QString::fromStdString(font.file).toHtmlEscaped());
+			lines << QString("Size: %1, letter spacing: %2").arg(font.size).arg(font.letterSpacing);
+			lines << QString("Characters: %1").arg(font.hasAllCharacters ? QString("all of the font file") : QString::number(QString::fromStdString(font.characters).size()));
+			lines << QString("From: %1").arg(QString::fromStdString(font.source).toHtmlEscaped());
+			picture.info = lines.join("<br>");
+			return picture;
+		};
+	}
+
+	return ResourcePickerDialog::pick(this, this->icons_, std::move(entries), current, options);
 }
 
 std::optional<std::string> ui::MainWindow::pickVideo(int mode, const QString& droppedPath) {

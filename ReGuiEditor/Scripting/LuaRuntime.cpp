@@ -208,6 +208,8 @@ bool scripting::LuaRuntime::unloadAddon(Addon& addon, std::string& error) {
 	if (this->loader_)
 		(void)this->loader_->callVoid("unloadAddon", id);
 
+	this->deps_.gameGui.getResources().unload(this->getModName(addon.id));
+
 	addon.instance = nullptr;
 	std::erase_if(this->luaVirtualMachines_, [&](const std::unique_ptr<LuaVm>& vm) -> bool { return vm->getModLocalId() == addon.id; });
 
@@ -348,7 +350,53 @@ scripting::LuaClassInstance* scripting::LuaRuntime::loadMod(const base::Uuid& mo
 		return nullptr;
 	}
 
+	this->loadModResources(modLocalId);
 	return classInstance;
+}
+
+std::string scripting::LuaRuntime::getModName(const base::Uuid& modLocalId) const {
+	for (const std::shared_ptr<platform::UgcMod>& mod : this->deps_.ugc.getMods()) {
+		if (mod->getLocalId() == modLocalId)
+			return mod->getName();
+	}
+
+	return modLocalId.toString();
+}
+
+void scripting::LuaRuntime::loadModResources(const base::Uuid& modLocalId) {
+	// The widget database lists widget sets; a set may name resource files next to its types and widgets.
+	constexpr const char* DATABASE_PATH = "$CONTENT_DATA/ReGui/Widgets/Database/widgets.widgetdb";
+
+	base::JSONValue database;
+	if (!this->deps_.fileSystem.readJsonFile(scripting::LuaUtils::resolveContentData(DATABASE_PATH, modLocalId), database))
+		return;
+
+	const auto readList = [](const base::JSONValue& value, std::vector<std::string>& output) -> void {
+		base::JSONArray list;
+		if (!value.get(list))
+			return;
+
+		for (const base::JSONValue& entry : list) {
+			if (const std::string* text = entry.get<std::string>())
+				output.push_back(*text);
+		}
+	};
+
+	std::vector<std::string> sets;
+	readList(database["widgetSetList"], sets);
+
+	const std::string source = this->getModName(modLocalId);
+	for (const std::string& setPath : sets) {
+		base::JSONValue set;
+		if (!this->deps_.fileSystem.readJsonFile(scripting::LuaUtils::resolveContentData(setPath, modLocalId), set))
+			continue;
+
+		std::vector<std::string> files;
+		readList(set["resourceList"], files);
+
+		for (const std::string& file : files)
+			(void)this->deps_.gameGui.getResources().load(scripting::LuaUtils::resolveContentData(file, modLocalId), source);
+	}
 }
 
 void scripting::LuaRuntime::tick() {

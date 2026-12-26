@@ -149,6 +149,7 @@ QVariant ui::LayoutTreeModel::data(const QModelIndex& index, int role) const {
 	case Qt::ToolTipRole:
 		return QString::fromStdString(node.typeDisplayName);
 	case NAME_ROLE:
+	case Qt::EditRole:
 		return QString::fromStdString(node.name);
 	case TYPE_ROLE:
 		return QString::fromStdString(node.typeDisplayName);
@@ -163,7 +164,7 @@ Qt::ItemFlags ui::LayoutTreeModel::flags(const QModelIndex& index) const {
 
 	// The root cannot be moved or deleted.
 	const editor::LayoutTreeNode* node = this->nodeFor(index);
-	Qt::ItemFlags flags = Qt::ItemIsEnabled | Qt::ItemIsSelectable;
+	Qt::ItemFlags flags = Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsEditable;
 	if (node != this->getRoot())
 		flags |= Qt::ItemIsDragEnabled;
 
@@ -171,6 +172,22 @@ Qt::ItemFlags ui::LayoutTreeModel::flags(const QModelIndex& index) const {
 		flags |= Qt::ItemIsDropEnabled;
 
 	return flags;
+}
+
+bool ui::LayoutTreeModel::setData(const QModelIndex& index, const QVariant& value, int role) {
+	if (role != Qt::EditRole || !index.isValid())
+		return false;
+
+	editor::Selection& selection = this->document_.getSelection();
+	const editor::LayoutTreeNode& node = *this->nodeFor(index);
+	const QString name = value.toString().trimmed();
+	if (name.isEmpty() || selection.getId() != node.uniqueId || name.toStdString() == node.name)
+		return false;
+
+	editor::PropertyValue property;
+	property.hasValue = true;
+	property.text = name.toStdString();
+	return selection.setPropertyValue("name", property);
 }
 
 Qt::DropActions ui::LayoutTreeModel::supportedDropActions() const {

@@ -76,6 +76,9 @@ namespace scripting {
 		LuaVm* createVM(const base::Uuid& modLocalId);
 		LuaClassInstance* loadMod(const base::Uuid& modLocalId);
 		void findAddons();
+		// The skins and fonts of the mod's widget sets (`resourceList`), which its widgets can then use.
+		void loadModResources(const base::Uuid& modLocalId);
+		[[nodiscard]] std::string getModName(const base::Uuid& modLocalId) const;
 		void loadAddon(Addon& addon);
 		[[nodiscard]] bool unloadAddon(Addon& addon, std::string& error);
 		[[nodiscard]] bool isAddonDisabled(const base::Uuid& id) const;

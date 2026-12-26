@@ -61,5 +61,8 @@ namespace ui {
 
 		// Opens the search popup for a new widget in the place the user means: the selected container, or the root. It comes up in the middle of the window.
 		void addWidget();
+
+		// Edits the name of the selected widget in its row.
+		void renameSelected();
 	};
 }

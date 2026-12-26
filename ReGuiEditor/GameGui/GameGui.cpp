@@ -193,6 +193,9 @@ bool gamegui::GameGui::initializeLocalization() {
 		return false;
 	}
 
+	this->resources_ = std::make_unique<ResourceCatalog>(*this->dataManager_, *this->fontManager_, this->deps_.fileSystem);
+	this->preview_ = std::make_unique<ResourcePreview>(*this->renderManager_, this->deps_.renderer);
+
 	return true;
 }
 
@@ -253,6 +256,8 @@ void gamegui::GameGui::shutdown() {
 	this->blurRegistry_.reset();
 	this->blurRenderer_.reset();
 	this->blurManager_.reset();
+	this->preview_.reset();
+	this->resources_.reset();
 	this->fontManager_.reset();
 	this->languageManager_.reset();
 	this->resolutionManager_.reset();

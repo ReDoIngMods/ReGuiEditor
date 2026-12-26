@@ -6,12 +6,12 @@
 #include <QtGui/QFocusEvent>
 #include <QtWidgets/QLineEdit>
 
-ui::SelectAllOnFocus::SelectAllOnFocus(QLineEdit& edit) : QObject(&edit) {
+ui::SelectAllOnFocus::SelectAllOnFocus(QLineEdit& edit, bool selectsOnClick) : QObject(&edit), selectsOnClick_(selectsOnClick) {
 	edit.installEventFilter(this);
 }
 
-void ui::SelectAllOnFocus::install(QLineEdit* edit) {
-	new SelectAllOnFocus(*edit);
+void ui::SelectAllOnFocus::install(QLineEdit* edit, Click click) {
+	new SelectAllOnFocus(*edit, click == Click::SelectAll);
 }
 
 bool ui::SelectAllOnFocus::eventFilter(QObject* object, QEvent* event) {
@@ -21,7 +21,7 @@ bool ui::SelectAllOnFocus::eventFilter(QObject* object, QEvent* event) {
 	case QEvent::FocusIn:
 		// A click places the cursor after the focus came, so the selection waits for the button to come up.
 		if (static_cast<QFocusEvent*>(event)->reason() == Qt::MouseFocusReason)
-			this->isArmed_ = true;
+			this->isArmed_ = this->selectsOnClick_;
 		else
 			QTimer::singleShot(0, edit, &QLineEdit::selectAll);
 

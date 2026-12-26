@@ -59,12 +59,16 @@ namespace ui {
 		struct Drag {
 			int edges = 0;
 			QPointF startMouse = { 0.0, 0.0 };
+			bool isDragging = false;                        // The mouse went past the click slop; until then a press and a release are a click and move nothing.
 			editor::WidgetBounds startBounds;               // The box around all selected widgets.
 			std::vector<editor::WidgetBounds> startMembers; // Each selected widget, in the order of Selection::getIds().
 			editor::EdgeDeltas deltas;                      // Of the box.
 			std::vector<editor::EdgeDeltas> memberDeltas;   // Of each widget.
 			std::vector<editor::EdgeDeltas> applied;        // What the widgets already moved by while dragging; the undo group is open once this is not empty.
 		};
+
+		// The mouse travel in pixels up to which a press on a selected widget is still a click, which picks what is under it.
+		static constexpr double CLICK_SLOP = 4.0;
 
 		editor::Document& document_;
 		std::optional<Drag> drag_;

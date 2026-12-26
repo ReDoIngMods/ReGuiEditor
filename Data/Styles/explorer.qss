@@ -25,3 +25,5 @@
 #AddWidgetList::item, #ToolboxList::item { min-height: 30px; padding-left: 6px; border: 0; }
 #AddWidgetList::item:hover, #ToolboxList::item:hover { background: #2B2D31; }
 #AddWidgetList::item:selected, #ToolboxList::item:selected { background: $ACCENT_FILL; color: white; }
+#ToolboxHint { background: #202227; color: #E3E5E8; border-top: 1px solid #141517; }
+#ToolboxHint:disabled { color: #8B8F96; }

@@ -72,6 +72,8 @@ namespace ui {
 		[[nodiscard]] int columnCount(const QModelIndex& parent = {}) const override;
 		[[nodiscard]] QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
 		[[nodiscard]] Qt::ItemFlags flags(const QModelIndex& index) const override;
+		// A new name for the selected widget; the row of another widget cannot be renamed.
+		bool setData(const QModelIndex& index, const QVariant& value, int role = Qt::EditRole) override;
 
 		[[nodiscard]] Qt::DropActions supportedDropActions() const override;
 		[[nodiscard]] QStringList mimeTypes() const override;

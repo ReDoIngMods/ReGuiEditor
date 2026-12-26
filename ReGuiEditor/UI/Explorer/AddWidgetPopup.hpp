@@ -22,6 +22,8 @@ namespace ui {
 	public:
 		// The role of a list item that holds the type name of its widget.
 		static constexpr int TYPE_ROLE = Qt::UserRole + 1;
+		static constexpr int HEADER_ROLE = Qt::UserRole + 2; // On the row of a category: its name.
+		static constexpr int DESCRIPTION_ROLE = Qt::UserRole + 3;
 
 		// Fills a list with the types that contain `needle`, in a section per category; the headers cannot be selected. Selects the first type.
 		static void fillList(QListWidget& list, IconCache& icons, const std::vector<editor::WidgetTypeInfo>& types, const QString& needle);

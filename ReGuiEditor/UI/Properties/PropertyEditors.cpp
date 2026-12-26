@@ -4,6 +4,7 @@
 #include "ColorEditor.hpp"
 #include "CompoundEditor.hpp"
 #include "EnumEditor.hpp"
+#include "MultilineEditor.hpp"
 #include "NumbersEditor.hpp"
 #include "ObjectEditor.hpp"
 #include "StringEditor.hpp"
@@ -22,6 +23,8 @@ bool ui::PropertyEditor::hasInputFocus() const {
 ui::PropertyEditor* ui::createPropertyEditor(const editor::PropertyDescriptor& descriptor, IconCache& icons, QWidget* parent) {
 	const std::string& type = descriptor.type;
 
+	if (type == "String" && descriptor.picker == "multiline")
+		return new MultilineEditor(icons, QString::fromStdString(descriptor.displayName), parent);
 	if (type == "String")
 		return new StringEditor(descriptor.picker, parent);
 	if (type == "Enum")

@@ -18,7 +18,7 @@ ui::StringEditor::StringEditor(const std::string& picker, QWidget* parent) : Pro
 	this->edit_ = new QLineEdit(this);
 	fixHeight(this->edit_, LINE_HEIGHT);
 	this->edit_->setObjectName("PropertyInput");
-	SelectAllOnFocus::install(this->edit_);
+	SelectAllOnFocus::install(this->edit_, SelectAllOnFocus::Click::PlaceCaret);
 
 	auto* layout = new QHBoxLayout(this);
 	layout->setContentsMargins(0, 0, 0, 0);
@@ -29,20 +29,27 @@ ui::StringEditor::StringEditor(const std::string& picker, QWidget* parent) : Pro
 		auto* button = new QToolButton(this);
 		button->setObjectName("PropertyPicker");
 		button->setText("...");
-		button->setToolTip("Choose a video (or drop a file here)");
-		button->setPopupMode(QToolButton::InstantPopup);
 		fixSize(button, CONTROL_HEIGHT, CONTROL_HEIGHT);
-
-		auto* menu = new QMenu(button);
-		QObject::connect(menu->addAction("Choose a converted video (.revideo)..."), &QAction::triggered, this, [this] { Q_EMIT this->onPickRequested(0); });
-		QObject::connect(menu->addAction("Convert a video file..."), &QAction::triggered, this, [this] { Q_EMIT this->onPickRequested(1); });
-		button->setMenu(menu);
 		layout->addWidget(button);
 
-		this->setAcceptDrops(true);
-		this->edit_->setAcceptDrops(false);
-		this->edit_->installEventFilter(this);
-		this->installEventFilter(this);
+		if (picker == "video") {
+			button->setToolTip("Choose a video (or drop a file here)");
+			button->setPopupMode(QToolButton::InstantPopup);
+
+			auto* menu = new QMenu(button);
+			QObject::connect(menu->addAction("Choose a converted video (.revideo)..."), &QAction::triggered, this, [this] { Q_EMIT this->onPickRequested(0); });
+			QObject::connect(menu->addAction("Convert a video file..."), &QAction::triggered, this, [this] { Q_EMIT this->onPickRequested(1); });
+			button->setMenu(menu);
+
+			this->setAcceptDrops(true);
+			this->edit_->setAcceptDrops(false);
+			this->edit_->installEventFilter(this);
+			this->installEventFilter(this);
+		} else {
+			// A list of what is there: the field stays editable for a name that is not in it.
+			button->setToolTip(picker == "font" ? "Choose a font from the list" : "Choose a skin from the list");
+			QObject::connect(button, &QToolButton::clicked, this, [this] { Q_EMIT this->onPickRequested(0); });
+		}
 	}
 
 	QObject::connect(this->edit_, &QLineEdit::textEdited, this, [this] { this->edited_ = true; });

@@ -26,6 +26,7 @@
 #include <Render/Resources/Shaders/PixelShader.hpp>
 #include <Render/Resources/Shaders/VertexShader.hpp>
 
+#include <MyGui/MyGUI_ILayer.h>
 #include <MyGui/MyGUI_DataManager.h>
 #include <MyGui/MyGUI_Gui.h>
 #include <MyGui/MyGUI_ITexture.h>
@@ -436,6 +437,18 @@ void gamegui::MyGuiRenderManager::drawOneFrame() {
 	this->end();
 
 	this->needsUpdate_ = false;
+}
+
+void gamegui::MyGuiRenderManager::renderLayer(rend::RenderView* view, MyGUI::ILayer* layer) {
+	const rend::RefCountPtr<rend::RenderView> previous = this->renderView_;
+	this->renderView_ = view;
+
+	this->begin();
+	if (this->isActive_)
+		layer->renderToTarget(this, true);
+	this->end();
+
+	this->renderView_ = previous;
 }
 
 void gamegui::MyGuiRenderManager::setViewSize(int _width, int _height) {

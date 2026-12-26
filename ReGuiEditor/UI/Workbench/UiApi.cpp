@@ -342,6 +342,13 @@ static void sendMouse(QWidget* window, const QPoint& global, QEvent::Type type, 
 	QApplication::sendEvent(receiver, &event);
 }
 
+// A drag keeps going to the widget it started on, like a real mouse grab, even when the mouse leaves it.
+static void sendMouseTo(QWidget* receiver, const QPoint& global, QEvent::Type type, Qt::MouseButton button, Qt::MouseButtons buttons) {
+	const QPointF local = receiver->mapFromGlobal(global);
+	QMouseEvent event(type, local, local, QPointF(global), button, buttons, Qt::NoModifier);
+	QApplication::sendEvent(receiver, &event);
+}
+
 struct NamedQtKey {
 	const char* name;
 	Qt::Key key;
@@ -536,6 +543,52 @@ void ui::registerUiApi(scripting::ApiRegistry& api, QWidget& mainWindow) {
 			result["clicked"] = JSONValue(description);
 			result["x"] = JSONValue(point.x());
 			result["y"] = JSONValue(point.y());
+			return ApiResult::ok(JSONValue(std::move(result)));
+		});
+
+	ApiHelpers::add(api, "ui.drag", "Presses a mouse button at one point of the editor, moves to another and releases, by sending the mouse events inside the program, so the real mouse is not moved. This is what moves and resizes a selected widget in the viewport, or drags a splitter. Points are on the screen, in the units of `rect` of `ui.windows`.",
+		{ ApiHelpers::param("x", "integer", "Where the drag starts: X on the screen.", true),
+		  ApiHelpers::param("y", "integer", "Where the drag starts: Y on the screen.", true),
+		  ApiHelpers::param("toX", "integer", "Where the drag ends: X on the screen.", true),
+		  ApiHelpers::param("toY", "integer", "Where the drag ends: Y on the screen.", true),
+		  ApiHelpers::param("steps", "integer", "How many moves the mouse makes on the way, 1 to 200; 10 when left out.", false),
+		  ApiHelpers::param("button", "string", "The mouse button; left when left out.", false, { "left", "right", "middle" }) },
+		"table", "The start and end points.", false, false,
+		[](const JSONValue& arguments) -> ApiResult {
+			const QPoint from(static_cast<int>(ApiHelpers::getNumber(arguments, "x", 0.0)), static_cast<int>(ApiHelpers::getNumber(arguments, "y", 0.0)));
+			const QPoint to(static_cast<int>(ApiHelpers::getNumber(arguments, "toX", 0.0)), static_cast<int>(ApiHelpers::getNumber(arguments, "toY", 0.0)));
+			const int steps = std::clamp(static_cast<int>(ApiHelpers::getNumber(arguments, "steps", 10.0)), 1, 200);
+
+			const std::string buttonName = ApiHelpers::getString(arguments, "button", "left");
+			const Qt::MouseButton button = buttonName == "right" ? Qt::RightButton : buttonName == "middle" ? Qt::MiddleButton : Qt::LeftButton;
+
+			QPointer<QWidget> window = windowAt(from);
+			QPointer<QWidget> receiver = widgetIn(window, from);
+			if (!receiver)
+				return ApiResult::fail(std::format("Nothing of the editor is at ({}, {}).", from.x(), from.y()));
+
+			lastWindow = receiver->window();
+
+			QTimer::singleShot(0, qApp, [receiver, from, to, steps, button]() -> void {
+				base::Automation::mark();
+
+				if (!receiver)
+					return;
+
+				sendMouseTo(receiver, from, QEvent::MouseMove, Qt::NoButton, Qt::NoButton);
+				sendMouseTo(receiver, from, QEvent::MouseButtonPress, button, button);
+				for (int step = 1; step <= steps && receiver; ++step)
+					sendMouseTo(receiver, from + (to - from) * step / steps, QEvent::MouseMove, Qt::NoButton, button);
+
+				if (receiver)
+					sendMouseTo(receiver, to, QEvent::MouseButtonRelease, button, Qt::NoButton);
+			});
+
+			JSONObject result;
+			result["x"] = JSONValue(from.x());
+			result["y"] = JSONValue(from.y());
+			result["toX"] = JSONValue(to.x());
+			result["toY"] = JSONValue(to.y());
 			return ApiResult::ok(JSONValue(std::move(result)));
 		});
 

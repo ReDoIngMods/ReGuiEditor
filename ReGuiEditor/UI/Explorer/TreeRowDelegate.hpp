@@ -32,6 +32,12 @@ namespace ui {
 		TreeRowDelegate(IconCache& icons, QObject* parent) : QStyledItemDelegate(parent), icons_(icons) {}
 
 		void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
+
+		// Renaming: the field sits where the name is drawn, after the picture.
+		[[nodiscard]] QWidget* createEditor(QWidget* parent, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
+		void setEditorData(QWidget* editor, const QModelIndex& index) const override;
+		void setModelData(QWidget* editor, QAbstractItemModel* model, const QModelIndex& index) const override;
+		void updateEditorGeometry(QWidget* editor, const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 		[[nodiscard]] QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override;
 	};
 }

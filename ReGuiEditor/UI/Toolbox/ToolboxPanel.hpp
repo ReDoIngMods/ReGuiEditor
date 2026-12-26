@@ -5,8 +5,10 @@
 #include <QtWidgets/QDockWidget>
 #include <QtWidgets/QListWidget>
 
+#include <set>
 #include <vector>
 
+class QLabel;
 class QLineEdit;
 
 namespace editor {
@@ -38,11 +40,15 @@ namespace ui {
 
 		QLineEdit* search_ = nullptr;
 		ToolboxList* list_ = nullptr;
+		QLabel* hint_ = nullptr; // What the widget under the mouse is for.
 		QString tool_;
+		std::set<QString> folded_; // The categories that are closed.
 		std::vector<editor::WidgetTypeInfo> types_;
 
 		void reload();
 		void fill();
+		void applyFolds();
+		void showHint(const QListWidgetItem* item);
 	public:
 		ToolboxPanel(editor::Document& document, IconCache& icons, scripting::LuaRuntime& lua, QWidget* parent);
 

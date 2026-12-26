@@ -235,37 +235,28 @@ size_t gamegui::JsonGuiInstance::computeHash(const base::JSONValue& node, const 
 
 void gamegui::JsonGuiInstance::applyProperties(JsonDomNode& dom, const base::JSONValue& node) {
 	MyGUI::Widget* widget = dom.widget;
-	const base::JSONValue* wordWrap = nullptr;
-
-	const auto forward = [&](const std::string& key, const base::JSONValue& value) -> void {
-		std::string propertyValue;
-		if (!gamegui::JsonGui::toPropertyValue(value, propertyValue)) {
-			LOG_WARNING(CATEGORY_GUI, "JsonGui: property '{}' of widget '{}' has an unsupported value type.", key, dom.name);
-			return;
-		}
-
-		widget->setProperty(key, propertyValue);
-	};
 
 	const base::JSONObject& object = node.as<base::JSONObject>();
 
-	// The length limit comes first, so that the caption is not cut by a limit that is set after it.
-	if (const auto limit = object.find("MaxTextLength"); limit != object.end())
-		forward(limit->first, limit->second);
+	// Properties depend on each other: a single-line box turns the new lines of its text into spaces for good, a length limit cuts the text that is already there, wrapping applies to the text.
+	// The order of the keys is not the order that works for every widget, so each key is set twice and the second round sees what the first one set.
+	constexpr int ROUNDS = 2;
+	for (int round = 0; round < ROUNDS; ++round) {
+		for (const auto& [key, value] : object) {
+			if (gamegui::JsonGui::isEngineKey(key) || (dom.behavior && dom.behavior->consumes(key)))
+				continue;
 
-	for (const auto& [key, value] : object) {
-		if (key == "MaxTextLength" || gamegui::JsonGui::isEngineKey(key) || (dom.behavior && dom.behavior->consumes(key)))
-			continue;
+			std::string propertyValue;
+			if (!gamegui::JsonGui::toPropertyValue(value, propertyValue)) {
+				if (round == 0)
+					LOG_WARNING(CATEGORY_GUI, "JsonGui: property '{}' of widget '{}' has an unsupported value type.", key, dom.name);
 
-		// The wrapping applies to the caption, so it is set again once everything is in.
-		if (key == "WordWrap")
-			wordWrap = &value;
+				continue;
+			}
 
-		forward(key, value);
+			widget->setProperty(key, propertyValue);
+		}
 	}
-
-	if (wordWrap)
-		forward("WordWrap", *wordWrap);
 
 	// An image sheet: the size of one tile, then which tile. They need the texture, which is set by now.
 	if (MyGUI::ImageBox* image = widget->castType<MyGUI::ImageBox>(false)) {
@@ -421,6 +412,12 @@ bool gamegui::JsonGuiInstance::syncNode(std::unique_ptr<JsonDomNode>& slot, cons
 	const std::string skin = gamegui::JsonGui::getString(node, "Skin");
 	const bool isPopup = parent && gamegui::JsonGui::getBool(node, "Popup");
 
+	// The game refuses a widget without a type or a skin, so the editor does too: a layout that shows here must show there.
+	if (gamegui::JsonGui::getString(node, "Type").empty() || skin.empty()) {
+		LOG_ERROR(CATEGORY_GUI, "JsonGui: Error parsing widget, Widget is missing Type or Skin. : '{}'", name);
+		return fail();
+	}
+
 	// A widget cannot change its type, skin or name: another one takes its place.
 	if (slot && (slot->type != type || slot->skin != skin || slot->name != name || slot->isPopup != isPopup))
 		(void)fail();
@@ -448,9 +445,6 @@ bool gamegui::JsonGuiInstance::syncNode(std::unique_ptr<JsonDomNode>& slot, cons
 		slot->name = name;
 		slot->isPopup = isPopup;
 		slot->behavior = createBehavior(*this, widget, type);
-
-		if (gamegui::JsonGui::isBlankSkin(skin) && parent)
-			gamegui::JsonGui::addBlankSkinOverlay(widget, skin);
 
 		created = true;
 	}

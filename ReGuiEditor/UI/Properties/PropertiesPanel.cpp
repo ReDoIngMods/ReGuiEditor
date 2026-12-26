@@ -48,7 +48,7 @@ ui::PropertiesPanel::PropertiesPanel(editor::Document& document, IconCache& icon
 	this->filter_->setClearButtonEnabled(true);
 	fixHeight(this->filter_, ROW_HEIGHT);
 	this->filter_->setObjectName("PropertiesFilter");
-	SelectAllOnFocus::install(this->filter_);
+	SelectAllOnFocus::install(this->filter_, SelectAllOnFocus::Click::PlaceCaret);
 
 	auto* filterBar = new QWidget(container);
 	filterBar->setObjectName("PropertiesFilterBar");
@@ -190,7 +190,7 @@ void ui::PropertiesPanel::rebuild(const editor::PropertySchema& schema) {
 						if (!this->valuePicker_)
 							return;
 
-						const std::optional<std::string> chosen = this->valuePicker_(picker, mode, droppedPath);
+						const std::optional<std::string> chosen = this->valuePicker_(picker, mode, droppedPath, name);
 						if (!chosen)
 							return;
 
@@ -266,7 +266,7 @@ void ui::PropertiesPanel::buildCustomSection(QWidget* content, QVBoxLayout* layo
 	this->customNameEdit_ = new QLineEdit(addRow);
 	this->customNameEdit_->setPlaceholderText("Name, like NeedMouse");
 	this->customNameEdit_->setObjectName("PropertyInput");
-	SelectAllOnFocus::install(this->customNameEdit_);
+	SelectAllOnFocus::install(this->customNameEdit_, SelectAllOnFocus::Click::PlaceCaret);
 	fixHeight(this->customNameEdit_, CONTROL_HEIGHT);
 	addLayout->addWidget(this->customNameEdit_, 1);
 

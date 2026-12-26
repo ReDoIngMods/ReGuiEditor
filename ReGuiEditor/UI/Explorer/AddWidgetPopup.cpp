@@ -63,13 +63,21 @@ void ui::AddWidgetPopup::fillList(QListWidget& list, IconCache& icons, const std
 		if (section != category) {
 			category = section;
 
+			// A header can be clicked (the toolbox folds the category), but never picked.
 			QListWidgetItem* header = new QListWidgetItem(category, &list);
-			header->setFlags(Qt::NoItemFlags);
+			header->setFlags(Qt::ItemIsEnabled);
+			header->setData(HEADER_ROLE, category);
 			header->setForeground(QColor(0x8B, 0x8F, 0x96));
+			QFont font = header->font();
+			font.setBold(true);
+			header->setFont(font);
 		}
 
 		QListWidgetItem* item = new QListWidgetItem(icons.icon(TreeRowDelegate::glyphPath(name), ICON_SIZE, TreeRowDelegate::glyphColor(name)), name, &list);
 		item->setData(TYPE_ROLE, QString::fromStdString(info.type));
+		item->setData(DESCRIPTION_ROLE, QString::fromStdString(info.description));
+		if (!info.description.empty())
+			item->setToolTip(QString::fromStdString(info.description));
 	}
 
 	for (int row = 0; row < list.count(); ++row) {

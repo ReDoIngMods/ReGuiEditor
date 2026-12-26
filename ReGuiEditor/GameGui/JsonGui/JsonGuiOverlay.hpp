@@ -4,9 +4,6 @@
 #include <string_view>
 
 namespace gamegui::JsonGui {
-	[[nodiscard]] bool isBlankSkin(std::string_view skin);
-
-	void addBlankSkinOverlay(MyGUI::Widget* widget, std::string_view skin);
-
+	// The dashed overlay texture and its shader. The overlay itself is made by sm.regui, which adds a child to each widget with a blank skin.
 	void registerOverlayShader();
 }

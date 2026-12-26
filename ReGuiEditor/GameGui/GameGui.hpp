@@ -9,6 +9,8 @@
 #include "Content/LanguageManager.hpp"
 #include "Content/ResolutionManager.hpp"
 #include "Fonts/FontManager.hpp"
+#include "Resources/ResourceCatalog.hpp"
+#include "Resources/ResourcePreview.hpp"
 #include "Containers/ContainerRegistry.hpp"
 #include <Effects/EffectSystem.hpp>
 #include "Preview/PreviewRenderer.hpp"
@@ -127,6 +129,8 @@ namespace gamegui {
 		std::unique_ptr<ResolutionManager> resolutionManager_;
 		std::unique_ptr<LanguageManager> languageManager_;
 		std::unique_ptr<FontManager> fontManager_;
+		std::unique_ptr<ResourceCatalog> resources_;
+		std::unique_ptr<ResourcePreview> preview_;
 
 		std::unique_ptr<BlurManager> blurManager_;
 		std::unique_ptr<BlurrySubSkinRenderer> blurRenderer_;
@@ -179,6 +183,12 @@ namespace gamegui {
 		[[nodiscard]] std::vector<std::pair<uint32_t, uint32_t>> getResolutions() const { return this->resolutionManager_ ? this->resolutionManager_->getResolutions() : std::vector<std::pair<uint32_t, uint32_t>>{}; }
 		[[nodiscard]] uint32_t getResolutionWidth() const { return this->resolutionManager_ ? this->resolutionManager_->getResolutionWidth() : 0; }
 		[[nodiscard]] uint32_t getResolutionHeight() const { return this->resolutionManager_ ? this->resolutionManager_->getResolutionHeight() : 0; }
+
+		// The skins and fonts that can be used, and the resource files of mods.
+		[[nodiscard]] ResourceCatalog& getResources() { return *this->resources_; }
+
+		// Pictures of a skin or of a text in a font, for the lists where one is chosen.
+		[[nodiscard]] ResourcePreview& getPreview() { return *this->preview_; }
 
 		[[nodiscard]] platform::AudioEngine& getAudio() { return this->deps_.audio; }
 		[[nodiscard]] effects::EffectSystem& getEffects() { return this->effects_; }

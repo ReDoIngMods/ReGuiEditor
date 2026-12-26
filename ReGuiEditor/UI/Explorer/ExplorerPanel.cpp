@@ -264,6 +264,21 @@ void ui::ExplorerPanel::addWidget() {
 	this->openAddWidgetPopup(*parentId, QPoint(center.x() - px(144), center.y() - px(180)));
 }
 
+void ui::ExplorerPanel::renameSelected() {
+	const std::optional<base::Uuid>& selected = this->document_.getSelection().getId();
+	if (!selected)
+		return;
+
+	const QModelIndex index = this->proxy_->mapFromSource(this->model_->indexForId(*selected));
+	if (!index.isValid())
+		return;
+
+	this->raise();
+	this->view_->setFocus();
+	this->view_->scrollTo(index);
+	this->view_->edit(index);
+}
+
 void ui::ExplorerPanel::fillCreateMenu(QMenu& menu, const base::Uuid& parentId) {
 	const std::vector<editor::WidgetTypeInfo> types = this->document_.getCreatableWidgetTypes(parentId);
 	if (types.empty()) {
@@ -320,6 +335,9 @@ void ui::ExplorerPanel::showContextMenu(const QPoint& viewportPosition) {
 	}
 
 	menu.addSeparator();
+	if (QAction* action = this->menus_.actionFor("edit.rename"))
+		menu.addAction(action);
+
 	if (QAction* action = this->menus_.actionFor("edit.delete"))
 		menu.addAction(action);
 

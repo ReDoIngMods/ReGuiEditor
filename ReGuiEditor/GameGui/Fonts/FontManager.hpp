@@ -40,6 +40,8 @@ namespace gamegui {
 
 		FT_Library ftLibrary_ = nullptr;
 		std::string lastFontXmlPath_;
+		// More font files, which mods add. They load after the game's and again whenever the fonts reload.
+		std::vector<std::string> extraFontXmls_;
 		FontCharsetRules charsetRules_;
 
 		// Everything the font XML defined, so that loading it again does not hit MyGUI's duplicate-name check.
@@ -48,6 +50,7 @@ namespace gamegui {
 		void createFreeTypeFont(MyGUI::IObject*& object);
 
 		void clearFonts();
+		[[nodiscard]] bool loadOneXml(const std::string& xmlFilePath);
 
 		// Text widgets only re-read their glyphs when told; setting the same font name again does that.
 		static void refreshText(MyGUI::Widget* widget);
@@ -61,6 +64,10 @@ namespace gamegui {
 		void cleanup();
 
 		[[nodiscard]] bool loadFontXml(const std::string& xmlFilePath);
+
+		// Adds a font file of a mod, or takes it away again. The fonts of every file stay through a reload.
+		[[nodiscard]] bool addFontXml(const std::string& xmlFilePath);
+		void removeFontXml(const std::string& xmlFilePath);
 
 		// Loads the current fonts again, e.g. after the MyGUI resolution changed their scale, and refreshes every text widget.
 		[[nodiscard]] bool reloadFonts();

@@ -20,6 +20,7 @@
 #include <Render/Resources/Shaders/PixelShader.hpp>
 #include <Render/Resources/Shaders/VertexShader.hpp>
 
+#include <MyGui/MyGUI_ILayer.h>
 #include <MyGui/MyGUI_IRenderTarget.h>
 #include <MyGui/MyGUI_ITexture.h>
 #include <MyGui/MyGUI_IVertexBuffer.h>
@@ -167,6 +168,9 @@ namespace gamegui {
 		void setRenderView(rend::RenderView* renderView) { this->renderView_ = renderView; }
 
 		void drawOneFrame();
+
+		// Draws one layer into another picture than the canvas, with what is on it as it is now. The canvas is not touched.
+		void renderLayer(rend::RenderView* view, MyGUI::ILayer* layer);
 		void setViewSize(int _width, int _height) override;
 
 		void destroyAllResources();

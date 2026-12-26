@@ -71,6 +71,8 @@
     <ClCompile Include="GameGui\Content\ResolutionManager.cpp" />
     <ClCompile Include="GameGui\Fonts\FontCharset.cpp" />
     <ClCompile Include="GameGui\Fonts\FontManager.cpp" />
+    <ClCompile Include="GameGui\Resources\ResourceCatalog.cpp" />
+    <ClCompile Include="GameGui\Resources\ResourcePreview.cpp" />
     <ClCompile Include="GameGui\Fonts\FreeTypeFont.cpp" />
     <ClCompile Include="GameGui\GameGui.cpp" />
     <ClCompile Include="GameGui\Content\KeyBindings.cpp" />
@@ -86,6 +88,9 @@
     <ClCompile Include="Editor\Files\RecentFiles.cpp" />
     <ClCompile Include="UI\Widgets\ConfirmDialog.cpp" />
     <ClCompile Include="UI\Widgets\JsonEditDialog.cpp" />
+    <ClCompile Include="UI\Widgets\ResourcePickerDialog.cpp" />
+    <ClCompile Include="UI\Widgets\TextEditDialog.cpp" />
+    <ClCompile Include="UI\Properties\MultilineEditor.cpp" />
     <ClCompile Include="UI\Widgets\ColorPickerDialog.cpp" />
     <ClCompile Include="UI\Widgets\SelectAllOnFocus.cpp" />
     <ClCompile Include="GameGui\JsonGui\Behaviors\Behaviors.cpp" />
@@ -315,6 +320,8 @@
     <ClInclude Include="GameGui\Fonts\FontCacheEntry.hpp" />
     <ClInclude Include="GameGui\Fonts\FontCharset.hpp" />
     <ClInclude Include="GameGui\Fonts\FontManager.hpp" />
+    <ClInclude Include="GameGui\Resources\ResourceCatalog.hpp" />
+    <ClInclude Include="GameGui\Resources\ResourcePreview.hpp" />
     <ClInclude Include="GameGui\Fonts\FreeTypeFont.hpp" />
     <ClInclude Include="GameGui\GameGui.hpp" />
     <ClInclude Include="GameGui\Containers\ContainerRegistry.hpp" />
@@ -325,6 +332,9 @@
     <ClInclude Include="Editor\Files\RecentFiles.hpp" />
     <ClInclude Include="UI\Widgets\ConfirmDialog.hpp" />
     <ClInclude Include="UI\Widgets\JsonEditDialog.hpp" />
+    <ClInclude Include="UI\Widgets\ResourcePickerDialog.hpp" />
+    <ClInclude Include="UI\Widgets\TextEditDialog.hpp" />
+    <ClInclude Include="UI\Properties\MultilineEditor.hpp" />
     <ClInclude Include="UI\Widgets\ColorPickerDialog.hpp" />
     <ClInclude Include="UI\Widgets\SelectAllOnFocus.hpp" />
     <ClInclude Include="GameGui\Content\KeyBindings.hpp" />

@@ -215,10 +215,19 @@ void ui::SelectionGizmo::move(const ViewportCamera& camera, const QSizeF& render
 		return;
 	}
 
+	// Snapping would move a widget that is off the grid on a mere click, so nothing moves before the mouse has travelled.
+	Drag& drag = *this->drag_;
+	if (!drag.isDragging) {
+		const QPointF travel = mouse - drag.startMouse;
+		if (travel.x() * travel.x() + travel.y() * travel.y() <= CLICK_SLOP * CLICK_SLOP)
+			return;
+
+		drag.isDragging = true;
+	}
+
 	this->updateDeltas(camera, renderTargetSize, snapStep, mouse);
 
 	// The widgets follow the mouse: only what is new since the last move is applied.
-	Drag& drag = *this->drag_;
 	std::vector<editor::EdgeDeltas> step(drag.memberDeltas.size());
 	bool isMoving = false;
 	for (size_t index = 0; index < step.size(); ++index) {

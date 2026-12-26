@@ -52,6 +52,7 @@ namespace editor {
 	// is the order of the PropertyValue vector that goes with it.
 	struct PropertySchema {
 		std::vector<PropertyGroupSchema> groups;
+		std::string widgetType; // The MyGUI widget the type is drawn with, like TextBox; empty for a type that is not a widget.
 
 		[[nodiscard]] bool operator==(const PropertySchema& other) const = default;
 
@@ -90,6 +91,7 @@ namespace editor {
 		std::string category = "Widgets"; // "Widgets" or "UI Components" unless the class sets its own.
 		bool isComponent = false;         // A component goes into the selected widget instead of being drawn on the canvas.
 		std::string mod;                  // The id of the mod that defined the type: sm.regui or an addon.
+		std::string description;          // What the type is for, from its documentation.
 	};
 
 	// How far the edges of a widget move, in layout units.

@@ -3,6 +3,7 @@
 #include <UI/Explorer/AddWidgetPopup.hpp>
 #include <UI/Explorer/LayoutTreeModel.hpp>
 #include <UI/Widgets/IconCache.hpp>
+#include <UI/Widgets/Scale.hpp>
 #include <UI/Widgets/Spacing.hpp>
 
 #include <Editor/Document/Document.hpp>
@@ -10,6 +11,7 @@
 #include <Scripting/LuaRuntime.hpp>
 
 #include <QtCore/QMimeData>
+#include <QtWidgets/QLabel>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QPushButton>
@@ -67,13 +69,36 @@ ui::ToolboxPanel::ToolboxPanel(editor::Document& document, IconCache& icons, scr
 	this->list_->setDragDropMode(QAbstractItemView::DragOnly);
 	this->list_->setDefaultDropAction(Qt::CopyAction);
 	this->list_->setToolTip("Pick a widget, then press and drag on the canvas to draw it. You can also drag it onto the Explorer or the canvas.");
+	this->list_->setMouseTracking(true);
 	layout->addWidget(this->list_, 1);
 
+	// The text under the list says what the widget under the mouse (or the picked one) is for, so that nothing has to be tried out to find out.
+	this->hint_ = new QLabel(body);
+	this->hint_->setObjectName("ToolboxHint");
+	this->hint_->setWordWrap(true);
+	this->hint_->setMargin(SPACE_2);
+	this->hint_->setMinimumHeight(px(SPACE_4 * 4));
+	this->hint_->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+	layout->addWidget(this->hint_);
+
 	this->setWidget(body);
+	this->showHint(nullptr);
+
+	QObject::connect(this->list_, &QListWidget::itemEntered, this, [this](QListWidgetItem* item) -> void { this->showHint(item); });
+	QObject::connect(this->list_, &QListWidget::currentItemChanged, this, [this](QListWidgetItem* item) -> void { this->showHint(item); });
 
 	QObject::connect(this->search_, &QLineEdit::textChanged, this, [this]() -> void { this->fill(); });
 	// A click picks the type and keeps it picked; clicking it again lets go of it.
 	QObject::connect(this->list_, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) -> void {
+		// A category header folds or opens its widgets.
+		if (const QString header = item->data(AddWidgetPopup::HEADER_ROLE).toString(); !header.isEmpty()) {
+			if (!this->folded_.erase(header))
+				this->folded_.insert(header);
+
+			this->applyFolds();
+			return;
+		}
+
 		const QString type = item->data(AddWidgetPopup::TYPE_ROLE).toString();
 		if (type.isEmpty())
 			return;
@@ -125,8 +150,8 @@ void ui::ToolboxPanel::fill() {
 		return std::ranges::any_of(addons, [&](const scripting::LuaRuntime::AddonInfo& addon) -> bool { return addon.loaded && addon.id.toString() == info.mod; });
 	};
 
-	// Widgets, then UI Components, then every other category by name.
-	const auto categoryRank = [](const std::string& category) -> int { return category == "Widgets" ? 0 : category == "UI Components" ? 1 : 2; };
+	// What a type was not given a category for comes first, then the categories by name, and the UI components last, as they do not go on the canvas.
+	const auto categoryRank = [](const std::string& category) -> int { return category == "Widgets" ? 0 : category == "UI Components" ? 2 : 1; };
 
 	std::vector<editor::WidgetTypeInfo> shown;
 	const auto append = [&](const auto& matches, const std::string& addonName) -> void {
@@ -168,6 +193,52 @@ void ui::ToolboxPanel::fill() {
 	}
 
 	AddWidgetPopup::fillList(*this->list_, this->icons_, shown, this->search_->text().trimmed());
+	this->applyFolds();
 	this->list_->setCurrentRow(-1);
 	this->clearTool();
+}
+
+void ui::ToolboxPanel::applyFolds() {
+	// A search shows what it found, whatever is folded.
+	const bool isSearching = !this->search_->text().trimmed().isEmpty();
+
+	QListWidgetItem* header = nullptr;
+	int count = 0;
+	bool isFolded = false;
+
+	const auto finish = [&]() -> void {
+		if (!header)
+			return;
+
+		const QString name = header->data(AddWidgetPopup::HEADER_ROLE).toString();
+		header->setText(QString("%1  %2  (%3)").arg(QString(QChar(isFolded ? 0x25B8 : 0x25BE)), name).arg(count));
+	};
+
+	for (int row = 0; row < this->list_->count(); ++row) {
+		QListWidgetItem* item = this->list_->item(row);
+		if (item->data(AddWidgetPopup::HEADER_ROLE).isValid()) {
+			finish();
+			header = item;
+			count = 0;
+			isFolded = !isSearching && this->folded_.contains(item->data(AddWidgetPopup::HEADER_ROLE).toString());
+			continue;
+		}
+
+		++count;
+		item->setHidden(isFolded);
+	}
+
+	finish();
+}
+
+void ui::ToolboxPanel::showHint(const QListWidgetItem* item) {
+	const QString description = item ? item->data(AddWidgetPopup::DESCRIPTION_ROLE).toString() : QString();
+	if (description.isEmpty()) {
+		this->hint_->setText("Hover a widget to see what it is for. Click one, then drag on the canvas to draw it.");
+		this->hint_->setEnabled(false);
+		return;
+	}
+
+	this->hint_->setText(QString("<b>%1</b><br>%2").arg(item->text().toHtmlEscaped(), description.toHtmlEscaped()));
+	this->hint_->setEnabled(true);
 }
